@@ -83,7 +83,10 @@ export function runTaskOpen(slug: string): void {
     copyFileSync(draft.spec, join(target, "spec.md"));
     if (existsSync(draft.interview)) copyFileSync(draft.interview, join(target, "entrevista.md"));
     run("git", ["add", names.specsDir], { cwd: names.worktree });
-    run("git", ["commit", "--quiet", "-m", `docs: plano del task #${number} (${check.title})`], { cwd: names.worktree });
+    // Conventional Commits: encabezado corto "tipo(scope): descripción"; el título completo va en el cuerpo.
+    run("git", ["commit", "--quiet", "-m", `docs(spec): plano del task #${number}`, "-m", check.title!], {
+      cwd: names.worktree,
+    });
     run("git", ["push", "--quiet", "-u", "origin", names.branch], { cwd: names.worktree });
     ok(`Plano archivado en ${names.specsDir}/ y subido`);
 
