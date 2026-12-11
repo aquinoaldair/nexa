@@ -7,6 +7,7 @@ No escribiste este código y no sabes por qué se hizo así. Juzga solo lo que v
 - El plano (lo que se prometió): `{{archivo_plano}}`
 - Los cambios (todo lo que el trabajo agregó o modificó respecto a la rama base): `{{archivo_cambios}}`
 - Puedes leer cualquier otro archivo del proyecto si necesitas contexto.
+- nexa ya corrió las pruebas del proyecto (build, lint y test) y pasaron. No necesitas correrlas ni mencionarlas: tu trabajo es lo que las pruebas no ven, como criterios sin probar, tests borrados o debilitados, o cosas fuera de alcance.
 
 ## Qué hacer
 
