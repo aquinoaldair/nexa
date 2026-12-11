@@ -18,7 +18,7 @@ import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
 import { run } from "../exec.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
-import { isConventional, parseMergeTreeConflicts, parseTaskBranch, tail } from "../tasks/checks.js";
+import { failureSummary, isConventional, parseMergeTreeConflicts, parseTaskBranch } from "../tasks/checks.js";
 
 const COMMAND_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -163,7 +163,7 @@ function runProjectCommand(root: string, name: string, cmd: string): { ok: boole
   if (r.status === 0) return { ok: true, detail: `${cmd} · ${secs}s` };
   return {
     ok: false,
-    detail: `${cmd} · falló (código ${r.status}) en ${secs}s\n${indent(tail(output))}\n      Log completo: ${NEXA_DIR}/check/${name}.log`,
+    detail: `${cmd} · falló (código ${r.status}) en ${secs}s\n${indent(failureSummary(output))}\n      Log completo: ${NEXA_DIR}/check/${name}.log`,
   };
 }
 

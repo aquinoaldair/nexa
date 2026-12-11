@@ -28,7 +28,21 @@ export function parseMergeTreeConflicts(output: string): string[] {
   return files;
 }
 
-// Los últimos N renglones de una salida larga: lo que normalmente explica por qué algo falló.
+// Los últimos N renglones de una salida larga.
 export function tail(text: string, n = 15): string {
   return text.trimEnd().split("\n").slice(-n).join("\n");
+}
+
+// Lo que explica POR QUÉ falló algo. Muchas herramientas ponen el resumen al final ("# fail 2")
+// y el detalle arriba, así que primero buscamos los renglones que suelen marcar un fallo
+// (de node, jest/vitest, phpunit, tsc...). Si no hay ninguno, usamos los últimos renglones.
+const FAILURE_LINE = /^\s*(not ok\b|FAIL\b|FAILED\b|✗|×|✖)|\berror\b|AssertionError|expected/i;
+
+export function failureSummary(text: string, max = 12): string {
+  const lines = text.trimEnd().split("\n");
+  const hits = lines.filter((l) => FAILURE_LINE.test(l)).map((l) => l.trimEnd());
+  if (hits.length === 0) return tail(text, max);
+  const shown = hits.slice(0, max);
+  if (hits.length > max) shown.push(`… y ${hits.length - max} renglones más en el log`);
+  return shown.join("\n");
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isConventional, parseMergeTreeConflicts, parseTaskBranch, tail } from "./checks.js";
+import { failureSummary, isConventional, parseMergeTreeConflicts, parseTaskBranch, tail } from "./checks.js";
 
 describe("isConventional", () => {
   it.each([
@@ -39,6 +39,27 @@ describe("parseMergeTreeConflicts", () => {
   it("con choques devuelve los archivos, sin los mensajes", () => {
     const out = "abc123\nsrc/score.js\npackage.json\n\nAuto-merging src/score.js\nCONFLICT (content): ...\n";
     expect(parseMergeTreeConflicts(out)).toEqual(["src/score.js", "package.json"]);
+  });
+});
+
+describe("failureSummary", () => {
+  it("muestra los renglones de fallo aunque el resumen esté al final", () => {
+    const out = [
+      "ok 1 - CA-2: gana el local",
+      "not ok 2 - CA-1: un marcador recién creado es empate",
+      "  error: 'Expected values to be strictly equal'",
+      "ok 3 - CA-3",
+      "# pass 6",
+      "# fail 2",
+    ].join("\n");
+    const s = failureSummary(out);
+    expect(s).toContain("not ok 2 - CA-1");
+    expect(s).toContain("Expected values");
+    expect(s).not.toContain("ok 3");
+  });
+
+  it("si no reconoce fallos, usa los últimos renglones", () => {
+    expect(failureSummary("uno\ndos\ntres", 2)).toBe("dos\ntres");
   });
 });
 
