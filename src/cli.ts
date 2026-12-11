@@ -4,9 +4,10 @@
 
 import { Command } from "commander";
 import { createRequire } from "node:module";
+import { runAgentsList, runAgentsPreview, runAgentsTest } from "./commands/agents.js";
 import { runConfig } from "./commands/config.js";
 import { runInit } from "./commands/init.js";
-import { ConfigError } from "./config/load.js";
+import { NexaError } from "./errors.js";
 
 // Leemos la versión desde package.json para no duplicarla.
 const require = createRequire(import.meta.url);
@@ -31,12 +32,36 @@ program
   .option("--json", "salida en JSON")
   .action((opts) => runConfig(opts));
 
-// Errores esperados (config inválida, etc.) se muestran limpios, sin stack trace.
+// Subcomandos agrupados: nexa agents list | preview | test
+const agents = program.command("agents").description("Agentes de IA configurados");
+
+agents
+  .command("list")
+  .description("Lista los agentes y qué roles usa cada uno")
+  .action(() => runAgentsList());
+
+agents
+  .command("preview")
+  .description("Muestra el comando exacto que se ejecutaría para un rol, sin ejecutarlo")
+  .argument("<rol>", "planner | spec_writer | coder | reviewer")
+  .argument("[prompt]", "texto de prueba", "Hola")
+  .option("--interactive", "usa la plantilla interactiva en vez de la headless")
+  .action((rol, prompt, opts) => runAgentsPreview(rol, prompt, { mode: opts.interactive ? "interactive" : "headless" }));
+
+agents
+  .command("test")
+  .description("Pide a cada agente que responda OK (llamada real a la IA)")
+  .argument("[agentes...]", "nombres de agentes; por defecto todos")
+  .option("-t, --timeout <segundos>", "tiempo máximo por agente", "120")
+  .action((names, opts) => runAgentsTest(names, opts));
+
+// Errores esperados (NexaError) se muestran limpios, sin stack trace.
 // Cualquier otro error sí muestra el stack: es un bug de nexa.
+// parseAsync (no parse) para que también atrape errores de comandos asíncronos como `agents test`.
 try {
-  program.parse();
+  await program.parseAsync();
 } catch (e) {
-  if (e instanceof ConfigError) {
+  if (e instanceof NexaError) {
     console.error(`✗ ${e.message}`);
     process.exit(1);
   }

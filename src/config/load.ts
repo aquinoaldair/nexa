@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { ZodError, ZodType } from "zod";
+import { ConfigError } from "../errors.js";
 import { DEFAULT_AGENTS, DEFAULT_BASE_BRANCH, DEFAULT_ROLES } from "./defaults.js";
 import { findRepoRoot, globalConfigPath, PROJECT_CONFIG_FILE } from "./paths.js";
 import {
@@ -15,8 +16,8 @@ import {
   type ResolvedConfig,
 } from "./schema.js";
 
-// Error "amigable": el CLI lo imprime tal cual, sin stack trace.
-export class ConfigError extends Error {}
+// ConfigError vive en errors.ts; lo re-exportamos para quien ya lo importaba desde aquí.
+export { ConfigError };
 
 // Convierte los errores de zod en líneas legibles: "roles.coder.agent: Required".
 function formatZodError(file: string, err: ZodError): string {

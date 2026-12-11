@@ -1,0 +1,94 @@
+// runAgent: la ÚNICA puerta por la que nexa ejecuta una IA.
+// El resto de nexa solo dice "que el rol X haga esto"; no sabe qué CLI hay detrás.
+
+import { spawn } from "node:child_process";
+import { AgentError, ConfigError } from "../errors.js";
+import type { Agent, ResolvedConfig, RoleName } from "../config/schema.js";
+import { buildArgv, resolveModel, type Mode } from "./template.js";
+
+// Linux limita cada argumento a 128 KiB. Dejamos margen y fallamos con un mensaje claro.
+// (Los prompts grandes, como un diff para el reviewer, se pasarán por archivo en un paso futuro.)
+const MAX_PROMPT_BYTES = 100_000;
+
+export interface AgentTarget {
+  agentName: string;
+  agent: Agent;
+  model?: string;
+}
+
+export interface AgentResult {
+  exitCode: number;
+  stdout: string; // vacío en modo interactivo: la salida va directo a tu terminal
+  stderr: string;
+  durationMs: number;
+}
+
+export interface RunOptions {
+  mode: Mode;
+  cwd?: string;
+  timeoutMs?: number; // solo aplica a headless; una conversación interactiva dura lo que tú quieras
+}
+
+// Rol -> agente + modelo, según la config ya combinada.
+export function resolveRole(config: ResolvedConfig, role: RoleName): AgentTarget {
+  const r = config.roles[role];
+  const agent = config.agents[r.agent];
+  if (!agent) throw new ConfigError(`El rol "${role}" usa el agente "${r.agent}", que no existe`);
+  return { agentName: r.agent, agent, model: resolveModel(r, agent) };
+}
+
+// Ejecuta un agente concreto. Útil directamente para `nexa agents test`.
+export function runTarget(target: AgentTarget, prompt: string, opts: RunOptions): Promise<AgentResult> {
+  if (Buffer.byteLength(prompt) > MAX_PROMPT_BYTES) {
+    throw new AgentError(`Prompt demasiado grande (${Buffer.byteLength(prompt)} bytes, máximo ${MAX_PROMPT_BYTES})`);
+  }
+
+  const [program, ...args] = buildArgv(target.agentName, target.agent, opts.mode, prompt, target.model);
+  const started = Date.now();
+
+  return new Promise((resolve, reject) => {
+    // spawn(programa, [args]) SIN shell: los argumentos llegan tal cual al programa.
+    const child = spawn(program, args, {
+      cwd: opts.cwd,
+      // headless: capturamos la salida.  interactive: el agente usa tu terminal directamente.
+      stdio: opts.mode === "headless" ? ["ignore", "pipe", "pipe"] : "inherit",
+    });
+
+    let stdout = "";
+    let stderr = "";
+    child.stdout?.on("data", (d) => (stdout += d));
+    child.stderr?.on("data", (d) => (stderr += d));
+
+    let timedOut = false;
+    const timer =
+      opts.mode === "headless" && opts.timeoutMs
+        ? setTimeout(() => {
+            timedOut = true;
+            child.kill("SIGTERM"); // solo matamos el proceso que nosotros lanzamos
+          }, opts.timeoutMs)
+        : undefined;
+
+    child.on("error", (err: NodeJS.ErrnoException) => {
+      clearTimeout(timer);
+      reject(
+        err.code === "ENOENT"
+          ? new AgentError(`"${program}" no está instalado o no está en el PATH`)
+          : new AgentError(`No se pudo ejecutar "${program}": ${err.message}`),
+      );
+    });
+
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (timedOut) {
+        reject(new AgentError(`"${program}" no terminó en ${Math.round(opts.timeoutMs! / 1000)}s (timeout)`));
+        return;
+      }
+      resolve({ exitCode: code ?? 1, stdout, stderr, durationMs: Date.now() - started });
+    });
+  });
+}
+
+// La función que usarán los pasos siguientes.
+export function runAgent(config: ResolvedConfig, role: RoleName, prompt: string, opts: RunOptions): Promise<AgentResult> {
+  return runTarget(resolveRole(config, role), prompt, opts);
+}
