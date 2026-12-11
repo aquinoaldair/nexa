@@ -5,6 +5,7 @@
 import { Command } from "commander";
 import { createRequire } from "node:module";
 import { runAgentsList, runAgentsPreview, runAgentsTest } from "./commands/agents.js";
+import { runCheckSpec } from "./commands/check-spec.js";
 import { runConfig } from "./commands/config.js";
 import { runInit } from "./commands/init.js";
 import { NexaError } from "./errors.js";
@@ -31,6 +32,13 @@ program
   .description("Muestra la configuración final combinada")
   .option("--json", "salida en JSON")
   .action((opts) => runConfig(opts));
+
+program
+  .command("check-spec")
+  .description("Revisa que un spec tenga todas sus partes (sin IA)")
+  .argument("<archivo>", "ruta al spec.md")
+  .option("--json", "salida en JSON (para otros programas)")
+  .action((file, opts) => runCheckSpec(file, opts));
 
 // Subcomandos agrupados: nexa agents list | preview | test
 const agents = program.command("agents").description("Agentes de IA configurados");
