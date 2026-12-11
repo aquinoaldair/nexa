@@ -1,0 +1,56 @@
+// El Pull Request: título y cuerpo. Lógica pura, sin ejecutar nada.
+
+import type { Evaluation } from "../review/review.js";
+
+type PassedReview = Extract<Evaluation, { valid: true }>;
+
+// El tipo del PR sale de los commits del task, según lo que más pesa:
+// si hay un feat, es feat aunque también haya fixes; el plano (docs) pesa lo menos.
+const TYPE_PRIORITY = ["feat", "fix", "perf", "refactor", "test", "build", "ci", "style", "chore", "revert", "docs"];
+
+export function prType(commitSubjects: string[]): string {
+  const types = new Set(commitSubjects.map((s) => /^([a-z]+)/.exec(s)?.[1]).filter(Boolean));
+  return TYPE_PRIORITY.find((t) => types.has(t)) ?? "chore";
+}
+
+// "Agregar `getLeader`…" -> "feat: agregar `getLeader`…" (Conventional Commits, como tus commits)
+export function prTitle(commitSubjects: string[], specTitle: string): string {
+  const t = specTitle.trim();
+  return `${prType(commitSubjects)}: ${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+}
+
+export interface PrBodyInput {
+  issue: number;
+  specUrl: string;
+  sha: string;
+  review: PassedReview;
+  checks: { name: string; ok: boolean; skipped?: boolean; detail: string }[];
+}
+
+// Celda de tabla en markdown: un solo renglón y sin romper columnas.
+const cell = (s: string) => s.replace(/\s+/g, " ").replace(/\|/g, "\\|").trim();
+
+export function prBody({ issue, specUrl, sha, review, checks }: PrBodyInput): string {
+  const lines: string[] = [];
+  lines.push(`Closes #${issue}`, "");
+  lines.push(`📐 [Plano del task](${specUrl})`, "");
+  lines.push("## Inspector: criterio por criterio", "");
+  lines.push("| | Criterio | Evidencia |", "|---|---|---|");
+  for (const c of review.review.criterios) lines.push(`| ${c.cumple ? "✅" : "❌"} | ${c.id} | ${cell(c.evidencia)} |`);
+  lines.push("", `> ${cell(review.review.resumen)}`, "");
+  if (review.suggestions.length) {
+    lines.push("**Sugerencias (opcionales):**", "");
+    for (const h of review.suggestions) {
+      const where = h.archivo ? `\`${h.archivo}${h.linea ? `:${h.linea}` : ""}\` · ` : "";
+      lines.push(`- ${where}${cell(h.problema)}${h.como_arreglar ? ` → ${cell(h.como_arreglar)}` : ""}`);
+    }
+    lines.push("");
+  }
+  lines.push("## Control de calidad", "");
+  for (const c of checks) {
+    const mark = c.skipped ? "·" : c.ok ? "✅" : "❌";
+    lines.push(`- ${mark} **${c.name}** — ${cell(c.detail.split("\n")[0])}`);
+  }
+  lines.push("", "---", `_Verificado y revisado en el commit ${sha.slice(0, 7)}. Creado con nexa._`, "");
+  return lines.join("\n");
+}

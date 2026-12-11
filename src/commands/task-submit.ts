@@ -3,7 +3,8 @@
 //   1. Control de calidad sin IA (task check). Si no pasa, no se molesta al inspector.
 //   2. El inspector (rol reviewer) revisa contra el plano y llena un formulario.
 //      nexa revisa el formulario y calcula el veredicto: PASA o NO PASA.
-//   3. Publicar (push + PR)  ← paso 9, aún no construido.
+//   3. Publicar: sube EXACTAMENTE el commit revisado y abre (o actualiza) el PR que cierra el issue.
+//      nexa nunca une el PR ni usa --force: eso lo decides tú.
 //
 // El inspector solo mira: nexa le prepara los cambios en un archivo (no necesita correr comandos)
 // y compara el git status antes y después. Si tocó algún archivo, la revisión se anula.
@@ -14,12 +15,13 @@ import { runAgent } from "../agents/run.js";
 import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
-import { run } from "../exec.js";
+import { run, tryRun } from "../exec.js";
 import { renderPrompt } from "../prompts/render.js";
 import { evaluateReview, type Evaluation, type Finding } from "../review/review.js";
 import { checkSpec } from "../spec/check.js";
 import { parseTaskBranch } from "../tasks/checks.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
+import { prBody, prTitle } from "../tasks/pr.js";
 import { gitChanges, newChanges } from "../tasks/git.js";
 import { checkTask, printLine } from "./task-check.js";
 
@@ -112,9 +114,66 @@ export async function runTaskSubmit(): Promise<void> {
     return;
   }
 
-  // ---------- 3. Publicar ----------
   console.log(`\n✓ PASA · commit ${sha.slice(0, 7)} revisado por el inspector`);
-  console.log("  3. Publicar (push + PR) llega en el paso 9: por ahora nexa se detiene aquí.");
+
+  // ---------- 3. Publicar ----------
+  console.log("\n3. Publicar");
+  const git = (...args: string[]) => run("git", args, { cwd: root });
+  const branch = `task/${task.number}-${task.slug}`;
+
+  // Solo se publica lo que se revisó: si hubo commits durante la revisión, hay que revisar de nuevo.
+  const head = git("rev-parse", "HEAD");
+  if (head !== sha) {
+    throw new NexaError(`Hubo commits durante la revisión (revisado ${sha.slice(0, 7)}, ahora ${head.slice(0, 7)}). Vuelve a correr: nexa task submit`);
+  }
+
+  // Subir exactamente ese commit. Sin --force: si GitHub tiene algo que tú no, nexa se detiene.
+  try {
+    run("git", ["push", "--quiet", "origin", `${sha}:refs/heads/${branch}`], { cwd: root });
+  } catch (e) {
+    throw new NexaError(
+      `No pude subir la rama ${branch}. Si GitHub tiene commits que tú no tienes, tráelos (git pull), ` +
+        `revisa y vuelve a entregar. nexa nunca usa --force.\n  ${(e as Error).message}`,
+    );
+  }
+  console.log(`  ✓ Rama subida: ${branch} @ ${sha.slice(0, 7)}`);
+
+  const repoUrl = (JSON.parse(run("gh", ["repo", "view", "--json", "url"], { cwd: root })) as { url: string }).url;
+  const subjects = git("log", "--no-merges", "--format=%s", `${base}..${sha}`).split("\n").filter(Boolean);
+  const title = prTitle(subjects, spec.title!);
+  const body = prBody({
+    issue: task.number,
+    specUrl: `${repoUrl}/blob/${branch}/${specRel}`,
+    sha,
+    review: evaluation,
+    checks: check.checks,
+  });
+
+  // ¿Ya hay un PR abierto para esta rama? (pasa al volver a entregar después de corregir)
+  const open = JSON.parse(
+    tryRun("gh", ["pr", "list", "--head", branch, "--state", "open", "--json", "number,url"], { cwd: root }) ?? "[]",
+  ) as { number: number; url: string }[];
+
+  let prUrl: string;
+  if (open.length) {
+    // Con la API directa y no con `gh pr edit`: algunas versiones de gh fallan al editar
+    // porque intentan leer "Projects (classic)", que GitHub ya retiró.
+    run("gh", ["api", "-X", "PATCH", `repos/{owner}/{repo}/pulls/${open[0].number}`, "--input", "-"], {
+      cwd: root,
+      input: JSON.stringify({ title, body }),
+    });
+    prUrl = open[0].url;
+    console.log(`  ✓ PR #${open[0].number} actualizado con el nuevo reporte`);
+  } else {
+    prUrl = run("gh", ["pr", "create", "--base", config.base_branch, "--head", branch, "--title", title, "--body-file", "-"], {
+      cwd: root,
+      input: body,
+    });
+    console.log(`  ✓ PR creado: ${title}`);
+  }
+
+  console.log(`\n✓ ENTREGADO · ${prUrl}`);
+  console.log(`  Revisa el PR y únelo tú cuando te convenza: al unirlo se cierra el issue #${task.number}.`);
 }
 
 function printReview(e: Extract<Evaluation, { valid: true }>) {
