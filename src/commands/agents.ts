@@ -1,6 +1,7 @@
 // `nexa agents list | preview | test`
 
 import { loadConfig } from "../config/load.js";
+import { findRepoRoot } from "../config/paths.js";
 import { ROLE_NAMES, type RoleName } from "../config/schema.js";
 import { ConfigError } from "../errors.js";
 import { resolveRole, runTarget, type AgentTarget } from "../agents/run.js";
@@ -39,6 +40,16 @@ export async function runAgentsTest(names: string[], opts: { timeout: string }):
   const selected = names.length ? names : Object.keys(config.agents);
   for (const n of selected) {
     if (!config.agents[n]) throw new ConfigError(`Agente desconocido "${n}". Agentes: ${Object.keys(config.agents).join(", ")}`);
+  }
+
+  // Algunos agentes (como codex) se niegan a trabajar fuera de un repo git, como medida de
+  // seguridad: ahí sus cambios no se pueden deshacer. No desactivamos esa protección;
+  // avisamos antes, y la prueba sigue para los agentes que no la tienen.
+  if (!findRepoRoot()) {
+    console.log(
+      "⚠ No estás dentro de un repo git. Algunos agentes (como codex) se niegan a trabajar fuera de uno.\n" +
+        "  Si alguno falla por eso, corre este comando dentro de un repo.\n",
+    );
   }
 
   const timeoutMs = Number(opts.timeout) * 1000;
