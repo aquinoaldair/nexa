@@ -10,6 +10,7 @@ import { runConfig } from "./commands/config.js";
 import { runInit } from "./commands/init.js";
 import { runTaskNew } from "./commands/task-new.js";
 import { runTaskOpen } from "./commands/task-open.js";
+import { runTaskCheck } from "./commands/task-check.js";
 import { NexaError } from "./errors.js";
 
 // Leemos la versión desde package.json para no duplicarla.
@@ -42,7 +43,7 @@ program
   .option("--json", "salida en JSON (para otros programas)")
   .action((file, opts) => runCheckSpec(file, opts));
 
-// Subcomandos agrupados: nexa task new | open | run | list  (open, run y list llegan en pasos siguientes)
+// Subcomandos agrupados: nexa task new | open | check | submit | run  (submit y run llegan en pasos siguientes)
 const task = program.command("task").description("Planear y ejecutar tasks");
 
 task
@@ -59,6 +60,12 @@ task
   .description("Hace oficial un plano aprobado: issue en GitHub, rama, mesa de trabajo y plano archivado")
   .argument("<nombre>", "nombre del borrador (la carpeta dentro de .nexa/drafts/)")
   .action((slug) => runTaskOpen(slug));
+
+task
+  .command("check")
+  .description("Control de calidad sin IA, dentro de la mesa de trabajo: orden, commits, choques y pruebas")
+  .option("--json", "salida en JSON (para otros programas)")
+  .action((opts) => runTaskCheck(opts));
 
 // Subcomandos agrupados: nexa agents list | preview | test
 const agents = program.command("agents").description("Agentes de IA configurados");

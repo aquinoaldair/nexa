@@ -85,7 +85,7 @@ function projectTemplate(baseBranch: string, cmds: DetectedCommands): string {
 # Rama contra la que se crean las ramas de cada task y los PRs.
 base_branch: ${baseBranch}
 
-# Comandos que \`nexa gate\` corre para verificar el trabajo.
+# Comandos que \`nexa task check\` corre para verificar el trabajo.
 # Detectados desde: ${cmds.source}
 commands:
 ${commandLine("build", cmds.build)}
