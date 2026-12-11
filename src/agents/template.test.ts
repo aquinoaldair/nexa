@@ -34,7 +34,7 @@ describe("buildArgv", () => {
   });
 
   it("con modelo, {model_flag} se expande en dos piezas", () => {
-    expect(buildArgv("claude", claude, "headless", "hola", "opus")).toEqual(["claude", "-p", "--model", "opus", "hola"]);
+    expect(buildArgv("claude", claude, "headless", "hola", { model: "opus" })).toEqual(["claude", "-p", "--model", "opus", "hola"]);
   });
 
   it("un prompt peligroso llega intacto como UNA sola pieza", () => {
@@ -44,7 +44,7 @@ describe("buildArgv", () => {
   });
 
   it("si el prompt contiene {model}, no se reemplaza", () => {
-    const argv = buildArgv("claude", claude, "headless", "usa la variable {model} aquí", "opus");
+    const argv = buildArgv("claude", claude, "headless", "usa la variable {model} aquí", { model: "opus" });
     expect(argv.at(-1)).toBe("usa la variable {model} aquí");
   });
 
@@ -60,7 +60,40 @@ describe("buildArgv", () => {
 
   it("falla si se pide modelo y la plantilla no tiene {model_flag}", () => {
     const agent: Agent = { ...claude, headless: "claude -p {prompt}" };
-    expect(() => buildArgv("claude", agent, "headless", "x", "opus")).toThrow(/no tiene \{model_flag\}/);
+    expect(() => buildArgv("claude", agent, "headless", "x", { model: "opus" })).toThrow(/no tiene \{model_flag\}/);
+  });
+});
+
+describe("buildArgv con permisos (llaves)", () => {
+  const withKeys: Agent = {
+    ...claude,
+    headless: "claude -p {model_flag} {permission_flag} {prompt}",
+    permissions: { write: "--permission-mode acceptEdits", full: "--permission-mode bypassPermissions" },
+  };
+
+  it("sin permiso pedido, {permission_flag} desaparece", () => {
+    expect(buildArgv("claude", withKeys, "headless", "hola")).toEqual(["claude", "-p", "hola"]);
+  });
+
+  it("con permiso write, se expande con los flags del agente", () => {
+    expect(buildArgv("claude", withKeys, "headless", "hola", { permission: "write" })).toEqual([
+      "claude", "-p", "--permission-mode", "acceptEdits", "hola",
+    ]);
+  });
+
+  it("modelo y permiso juntos", () => {
+    expect(buildArgv("claude", withKeys, "headless", "hola", { model: "opus", permission: "full" })).toEqual([
+      "claude", "-p", "--model", "opus", "--permission-mode", "bypassPermissions", "hola",
+    ]);
+  });
+
+  it("falla si se necesita un permiso y la plantilla no tiene {permission_flag}", () => {
+    expect(() => buildArgv("claude", claude, "headless", "x", { permission: "write" })).toThrow(/no tiene \{permission_flag\}/);
+  });
+
+  it("falla si el agente no define ese nivel", () => {
+    const noFull: Agent = { ...withKeys, permissions: { write: "--permission-mode acceptEdits" } };
+    expect(() => buildArgv("claude", noFull, "headless", "x", { permission: "full" })).toThrow(/permissions\.full/);
   });
 });
 

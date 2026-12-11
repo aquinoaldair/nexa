@@ -103,22 +103,34 @@ const GLOBAL_TEMPLATE = `# Configuración global de nexa (de TU máquina; no va 
 # Todo lo que no definas aquí sale de los valores por defecto de nexa.
 
 # Cómo invocar cada CLI de IA. Placeholders:
-#   {prompt}      instrucciones que nexa genera
-#   {model_flag}  se reemplaza por model_flag (con {model}) o desaparece si no hay modelo
+#   {prompt}           instrucciones que nexa genera
+#   {model_flag}       se reemplaza por model_flag (con {model}) o desaparece si no hay modelo
+#   {permission_flag}  se reemplaza por permissions.<nivel> o desaparece si el rol no pide llaves
+# Niveles de permiso (qué nivel recibe cada rol lo decide nexa, no esta config):
+#   write = leer el proyecto y escribir archivos · full = además ejecutar comandos
 agents:
   claude:
     interactive: "claude {model_flag} {prompt}"
-    headless: "claude -p {model_flag} {prompt}"
+    headless: "claude -p {model_flag} {permission_flag} {prompt}"
     model_flag: "--model {model}"
+    permissions:
+      write: "--permission-mode acceptEdits"
+      full: "--permission-mode bypassPermissions"
     # default_model: sonnet
   codex:
     interactive: "codex {model_flag} {prompt}"
-    headless: "codex exec {model_flag} {prompt}"
+    headless: "codex exec {model_flag} {permission_flag} {prompt}"
     model_flag: "--model {model}"
+    permissions:
+      write: "--sandbox workspace-write"
+      full: "--sandbox danger-full-access"
   opencode:
     interactive: "opencode {model_flag} --prompt {prompt}"
-    headless: "opencode run {model_flag} {prompt}"
+    headless: "opencode run {model_flag} {permission_flag} {prompt}"
     model_flag: "--model {model}"   # formato proveedor/modelo
+    permissions:
+      write: "--auto"   # opencode no distingue niveles desde la línea de comandos
+      full: "--auto"
 
 # Qué agente (y opcionalmente qué modelo) usa cada rol, por defecto.
 # Prioridad del modelo: roles.<rol>.model > agents.<agente>.default_model > default del CLI.

@@ -8,16 +8,31 @@ import { z } from "zod";
 export const ROLE_NAMES = ["planner", "spec_writer", "coder", "reviewer"] as const;
 export type RoleName = (typeof ROLE_NAMES)[number];
 
+// Niveles de permiso ("llaves"). Qué nivel recibe cada rol lo decide nexa, no la config:
+//   write  leer el proyecto y escribir archivos (spec_writer, reviewer)
+//   full   además ejecutar comandos, como los tests (coder)
+export const PERMISSION_LEVELS = ["write", "full"] as const;
+export type PermissionLevel = (typeof PERMISSION_LEVELS)[number];
+
 // Un agente = cómo invocar un CLI de IA en sus dos modos.
-// Placeholders que nexa reemplaza en el paso 3:
-//   {prompt}      el texto con las instrucciones
-//   {model_flag}  se sustituye por `model_flag` (con {model} rellenado) o desaparece si no hay modelo
+// Placeholders que nexa reemplaza:
+//   {prompt}           el texto con las instrucciones
+//   {model_flag}       se sustituye por `model_flag` (con {model} rellenado) o desaparece si no hay modelo
+//   {permission_flag}  se sustituye por permissions.<nivel> o desaparece si el rol no pide llaves
 export const AgentSchema = z
   .object({
     interactive: z.string().min(1),
     headless: z.string().min(1),
     model_flag: z.string().min(1).optional(),
     default_model: z.string().min(1).optional(),
+    // Cómo traduce ESTE agente cada nivel a sus propios flags.
+    permissions: z
+      .object({
+        write: z.string().min(1).optional(),
+        full: z.string().min(1).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict(); // .strict() = un campo desconocido (p. ej. un typo) es error, no se ignora en silencio
 export type Agent = z.infer<typeof AgentSchema>;

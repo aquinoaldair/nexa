@@ -3,7 +3,8 @@
 
 import { spawn } from "node:child_process";
 import { AgentError, ConfigError } from "../errors.js";
-import type { Agent, ResolvedConfig, RoleName } from "../config/schema.js";
+import { ROLE_PERMISSIONS } from "../config/defaults.js";
+import type { Agent, PermissionLevel, ResolvedConfig, RoleName } from "../config/schema.js";
 import { buildArgv, resolveModel, type Mode } from "./template.js";
 
 // Linux limita cada argumento a 128 KiB. Dejamos margen y fallamos con un mensaje claro.
@@ -27,6 +28,7 @@ export interface RunOptions {
   mode: Mode;
   cwd?: string;
   timeoutMs?: number; // solo aplica a headless; una conversación interactiva dura lo que tú quieras
+  permission?: PermissionLevel; // las llaves; runAgent las pone según el rol
 }
 
 // Rol -> agente + modelo, según la config ya combinada.
@@ -43,7 +45,10 @@ export function runTarget(target: AgentTarget, prompt: string, opts: RunOptions)
     throw new AgentError(`Prompt demasiado grande (${Buffer.byteLength(prompt)} bytes, máximo ${MAX_PROMPT_BYTES})`);
   }
 
-  const [program, ...args] = buildArgv(target.agentName, target.agent, opts.mode, prompt, target.model);
+  const [program, ...args] = buildArgv(target.agentName, target.agent, opts.mode, prompt, {
+    model: target.model,
+    permission: opts.permission,
+  });
   const started = Date.now();
 
   return new Promise((resolve, reject) => {
@@ -89,6 +94,14 @@ export function runTarget(target: AgentTarget, prompt: string, opts: RunOptions)
 }
 
 // La función que usarán los pasos siguientes.
-export function runAgent(config: ResolvedConfig, role: RoleName, prompt: string, opts: RunOptions): Promise<AgentResult> {
-  return runTarget(resolveRole(config, role), prompt, opts);
+// Las llaves NO vienen del que llama: salen de ROLE_PERMISSIONS según el rol, y solo en headless
+// (en interactivo tú apruebas cada acción en la conversación).
+export function runAgent(
+  config: ResolvedConfig,
+  role: RoleName,
+  prompt: string,
+  opts: Omit<RunOptions, "permission">,
+): Promise<AgentResult> {
+  const permission = opts.mode === "headless" ? ROLE_PERMISSIONS[role] : undefined;
+  return runTarget(resolveRole(config, role), prompt, { ...opts, permission });
 }

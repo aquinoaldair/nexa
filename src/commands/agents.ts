@@ -1,6 +1,7 @@
 // `nexa agents list | preview | test`
 
 import { loadConfig } from "../config/load.js";
+import { ROLE_PERMISSIONS } from "../config/defaults.js";
 import { findRepoRoot } from "../config/paths.js";
 import { ROLE_NAMES, type RoleName } from "../config/schema.js";
 import { ConfigError } from "../errors.js";
@@ -24,12 +25,14 @@ export function runAgentsPreview(role: string, prompt: string, opts: { mode: Mod
   }
   const config = loadConfig();
   const t = resolveRole(config, role as RoleName);
-  const argv = buildArgv(t.agentName, t.agent, opts.mode, prompt, t.model);
+  const permission = opts.mode === "headless" ? ROLE_PERMISSIONS[role as RoleName] : undefined;
+  const argv = buildArgv(t.agentName, t.agent, opts.mode, prompt, { model: t.model, permission });
 
   console.log(`rol:     ${role}`);
   console.log(`agente:  ${t.agentName}`);
   console.log(`modelo:  ${t.model ?? "(default del CLI)"}`);
   console.log(`modo:    ${opts.mode}`);
+  console.log(`llaves:  ${permission ?? "ninguna (en interactivo tú apruebas cada acción)"}`);
   console.log("argv (cada línea es UN argumento que recibe el programa):");
   argv.forEach((a, i) => console.log(`  [${i}] ${JSON.stringify(a)}`));
 }
