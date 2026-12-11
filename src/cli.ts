@@ -9,6 +9,7 @@ import { runCheckSpec } from "./commands/check-spec.js";
 import { runConfig } from "./commands/config.js";
 import { runInit } from "./commands/init.js";
 import { runTaskNew } from "./commands/task-new.js";
+import { runTaskOpen } from "./commands/task-open.js";
 import { NexaError } from "./errors.js";
 
 // Leemos la versión desde package.json para no duplicarla.
@@ -52,6 +53,12 @@ task
   .option("--reuse-interview", "reutiliza la entrevista existente y solo vuelve a dibujar el plano")
   .option("-f, --force", "borra el borrador existente y empieza de cero")
   .action((idea, opts) => runTaskNew(idea, opts));
+
+task
+  .command("open")
+  .description("Hace oficial un plano aprobado: issue en GitHub, rama, mesa de trabajo y plano archivado")
+  .argument("<nombre>", "nombre del borrador (la carpeta dentro de .nexa/drafts/)")
+  .action((slug) => runTaskOpen(slug));
 
 // Subcomandos agrupados: nexa agents list | preview | test
 const agents = program.command("agents").description("Agentes de IA configurados");
