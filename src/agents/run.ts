@@ -51,6 +51,12 @@ export function runTarget(target: AgentTarget, prompt: string, opts: RunOptions)
   });
   const started = Date.now();
 
+  // En interactivo, Ctrl+C es para la IA (p. ej. cancelar su respuesta), no para matar a nexa.
+  // Mientras ella tiene la terminal, nexa ignora esa señal; al terminar, la vuelve a escuchar.
+  const ignoreSigint = () => {};
+  if (opts.mode === "interactive") process.on("SIGINT", ignoreSigint);
+  const restore = () => process.off("SIGINT", ignoreSigint);
+
   return new Promise((resolve, reject) => {
     // spawn(programa, [args]) SIN shell: los argumentos llegan tal cual al programa.
     const child = spawn(program, args, {
@@ -75,6 +81,7 @@ export function runTarget(target: AgentTarget, prompt: string, opts: RunOptions)
 
     child.on("error", (err: NodeJS.ErrnoException) => {
       clearTimeout(timer);
+      restore();
       reject(
         err.code === "ENOENT"
           ? new AgentError(`"${program}" no está instalado o no está en el PATH`)
@@ -84,6 +91,7 @@ export function runTarget(target: AgentTarget, prompt: string, opts: RunOptions)
 
     child.on("close", (code) => {
       clearTimeout(timer);
+      restore();
       if (timedOut) {
         reject(new AgentError(`"${program}" no terminó en ${Math.round(opts.timeoutMs! / 1000)}s (timeout)`));
         return;

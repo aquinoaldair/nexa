@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ConfigError } from "../errors.js";
 import { findRepoRoot, globalConfigPath, PROJECT_CONFIG_FILE } from "../config/paths.js";
+import { ensureGitignored } from "../tasks/drafts.js";
 
 interface DetectedCommands {
   build?: string;
@@ -157,7 +158,10 @@ export function runInit(opts: { force?: boolean }): void {
     console.log(`+ Creado ${projectFile}  (comandos detectados desde: ${cmds.source})`);
   }
 
-  // 2) Config global (solo si no existe: nunca pisamos tus cambios)
+  // 2) Los borradores de nexa (.nexa/) nunca se suben a git
+  if (ensureGitignored(root)) console.log("+ Agregado .nexa/ a .gitignore");
+
+  // 3) Config global (solo si no existe: nunca pisamos tus cambios)
   const globalFile = globalConfigPath();
   if (existsSync(globalFile)) {
     console.log(`= ${globalFile} ya existe, no se toca`);
