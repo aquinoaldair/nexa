@@ -75,7 +75,10 @@ function hasContent(file: string): boolean {
 
 async function interview(config: ReturnType<typeof loadConfig>, root: string, idea: string, draft: DraftPaths) {
   const agent = config.roles.planner.agent;
-  console.log(`\n▶ Entrevista con ${agent}. Platica con la IA; cuando termine, cierra la sesión para continuar.\n`);
+  console.log(`\n▶ Entrevista con ${agent}.`);
+  console.log("  1. Contesta las preguntas de la IA (suelen ser 3 o 4 rondas).");
+  console.log('  2. Cuando diga "Listo, el resumen quedó en…", cierra la sesión (por ejemplo con /exit).');
+  console.log("  Si cierras antes, no se guarda nada y tendrás que empezar de nuevo.\n");
 
   const prompt = renderPrompt("planner", { idea, archivo_entrevista: draft.rel.interview });
   const r = await runAgent(config, "planner", prompt, { mode: "interactive", cwd: root });
