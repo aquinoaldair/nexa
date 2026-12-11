@@ -1,0 +1,27 @@
+{
+  "name": "nexa",
+  "version": "0.1.0",
+  "description": "Mini framework personal: create-task y execute-task con Claude Code + GitHub",
+  "type": "module",
+  "bin": {
+    "nexa": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "commander": "^12.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}
