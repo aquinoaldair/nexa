@@ -1,0 +1,77 @@
+// La "forma" de la configuración de nexa, definida con zod.
+// zod valida datos en tiempo de ejecución y además nos da los tipos de TypeScript gratis
+// (z.infer), así la validación y los tipos nunca se desincronizan.
+
+import { z } from "zod";
+
+// Los cuatro roles donde interviene una IA. Todo lo demás en nexa es código determinista.
+export const ROLE_NAMES = ["planner", "spec_writer", "coder", "reviewer"] as const;
+export type RoleName = (typeof ROLE_NAMES)[number];
+
+// Un agente = cómo invocar un CLI de IA en sus dos modos.
+// Placeholders que nexa reemplaza en el paso 3:
+//   {prompt}      el texto con las instrucciones
+//   {model_flag}  se sustituye por `model_flag` (con {model} rellenado) o desaparece si no hay modelo
+export const AgentSchema = z
+  .object({
+    interactive: z.string().min(1),
+    headless: z.string().min(1),
+    model_flag: z.string().min(1).optional(),
+    default_model: z.string().min(1).optional(),
+  })
+  .strict(); // .strict() = un campo desconocido (p. ej. un typo) es error, no se ignora en silencio
+export type Agent = z.infer<typeof AgentSchema>;
+
+// Un rol apunta a un agente y, opcionalmente, a un modelo.
+export const RoleSchema = z
+  .object({
+    agent: z.string().min(1),
+    model: z.string().min(1).optional(),
+  })
+  .strict();
+export type Role = z.infer<typeof RoleSchema>;
+
+// En los archivos, cada rol es opcional: solo escribes los que quieres cambiar.
+const PartialRolesSchema = z
+  .object({
+    planner: RoleSchema.optional(),
+    spec_writer: RoleSchema.optional(),
+    coder: RoleSchema.optional(),
+    reviewer: RoleSchema.optional(),
+  })
+  .strict();
+
+// ~/.config/nexa/config.yml — datos de TU máquina.
+export const GlobalConfigSchema = z
+  .object({
+    agents: z.record(z.string(), AgentSchema.partial()).optional(),
+    roles: PartialRolesSchema.optional(),
+  })
+  .strict();
+export type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
+
+// .nexa.yml — datos de ESTE proyecto (se versiona en git: nunca secretos aquí).
+export const ProjectConfigSchema = z
+  .object({
+    base_branch: z.string().min(1).optional(),
+    commands: z
+      .object({
+        build: z.string().min(1).optional(),
+        lint: z.string().min(1).optional(),
+        test: z.string().min(1).optional(),
+      })
+      .strict()
+      .optional(),
+    roles: PartialRolesSchema.optional(),
+  })
+  .strict();
+export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
+
+// La configuración final, ya combinada: aquí todo rol existe y todo agente está completo.
+export interface ResolvedConfig {
+  agents: Record<string, Agent>;
+  roles: Record<RoleName, Role>;
+  base_branch: string;
+  commands: { build?: string; lint?: string; test?: string };
+  sources: { global: string | null; project: string | null };
+}

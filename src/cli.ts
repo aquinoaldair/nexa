@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // Punto de entrada del CLI `nexa`.
-// Cada paso del plan agregará aquí un subcomando nuevo (init, check-spec, normalize, gate...).
+// Aquí solo se REGISTRAN los comandos; la lógica de cada uno vive en src/commands/.
 
 import { Command } from "commander";
 import { createRequire } from "node:module";
+import { runConfig } from "./commands/config.js";
+import { runInit } from "./commands/init.js";
+import { ConfigError } from "./config/load.js";
 
 // Leemos la versión desde package.json para no duplicarla.
 const require = createRequire(import.meta.url);
@@ -13,15 +16,29 @@ const program = new Command();
 
 program
   .name("nexa")
-  .description("Mini framework personal: create-task y execute-task con Claude Code + GitHub")
+  .description("Mini framework personal: create-task y execute-task con agentes de IA + GitHub")
   .version(pkg.version);
 
-// Comando de prueba para confirmar que la instalación global funciona.
 program
-  .command("hello")
-  .description("Comprueba que nexa está instalado")
-  .action(() => {
-    console.log(`nexa ${pkg.version} funcionando en: ${process.cwd()}`);
-  });
+  .command("init")
+  .description("Crea .nexa.yml en este repo (y la config global si no existe)")
+  .option("-f, --force", "sobrescribe .nexa.yml si ya existe")
+  .action((opts) => runInit(opts));
 
-program.parse();
+program
+  .command("config")
+  .description("Muestra la configuración final combinada")
+  .option("--json", "salida en JSON")
+  .action((opts) => runConfig(opts));
+
+// Errores esperados (config inválida, etc.) se muestran limpios, sin stack trace.
+// Cualquier otro error sí muestra el stack: es un bug de nexa.
+try {
+  program.parse();
+} catch (e) {
+  if (e instanceof ConfigError) {
+    console.error(`✗ ${e.message}`);
+    process.exit(1);
+  }
+  throw e;
+}
