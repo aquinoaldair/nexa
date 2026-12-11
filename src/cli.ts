@@ -7,8 +7,8 @@ import { createRequire } from "node:module";
 import { runAgentsList, runAgentsPreview, runAgentsTest } from "./commands/agents.js";
 import { runCheckSpec } from "./commands/check-spec.js";
 import { runConfig } from "./commands/config.js";
-import { runCreateTask } from "./commands/create-task.js";
 import { runInit } from "./commands/init.js";
+import { runTaskNew } from "./commands/task-new.js";
 import { NexaError } from "./errors.js";
 
 // Leemos la versión desde package.json para no duplicarla.
@@ -19,7 +19,7 @@ const program = new Command();
 
 program
   .name("nexa")
-  .description("Mini framework personal: create-task y execute-task con agentes de IA + GitHub")
+  .description("Mini framework personal: planea y ejecuta tasks con agentes de IA + GitHub")
   .version(pkg.version);
 
 program
@@ -41,14 +41,17 @@ program
   .option("--json", "salida en JSON (para otros programas)")
   .action((file, opts) => runCheckSpec(file, opts));
 
-program
-  .command("create-task")
+// Subcomandos agrupados: nexa task new | open | run | list  (open, run y list llegan en pasos siguientes)
+const task = program.command("task").description("Planear y ejecutar tasks");
+
+task
+  .command("new")
   .description("De una idea a un plano (spec) aprobado: entrevista, dibujante e inspector")
   .argument("<idea>", 'lo que quieres hacer, entre comillas. Ej: "agregar el marcador"')
   .option("--slug <nombre>", "nombre del borrador (por defecto, sale de la idea)")
   .option("--reuse-interview", "reutiliza la entrevista existente y solo vuelve a dibujar el plano")
   .option("-f, --force", "borra el borrador existente y empieza de cero")
-  .action((idea, opts) => runCreateTask(idea, opts));
+  .action((idea, opts) => runTaskNew(idea, opts));
 
 // Subcomandos agrupados: nexa agents list | preview | test
 const agents = program.command("agents").description("Agentes de IA configurados");

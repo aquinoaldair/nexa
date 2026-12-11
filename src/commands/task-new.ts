@@ -1,4 +1,4 @@
-// `nexa create-task "<idea>"`: de una idea a un plano (spec) aprobado por el inspector.
+// `nexa task new "<idea>"`: de una idea a un plano (spec) aprobado por el inspector.
 //
 //   1. borrador     .nexa/drafts/<slug>/  (y .nexa/ en .gitignore)
 //   2. entrevista   planner, INTERACTIVO: platica contigo y escribe entrevista.md
@@ -22,13 +22,13 @@ import { draftPaths, ensureGitignored, slugify, type DraftPaths } from "../tasks
 const MAX_CORRECTIONS = 2; // 1 intento + 2 correcciones = 3 en total
 const SPEC_WRITER_TIMEOUT_MS = 10 * 60 * 1000;
 
-interface CreateTaskOptions {
+interface TaskNewOptions {
   slug?: string;
   reuseInterview?: boolean;
   force?: boolean;
 }
 
-export async function runCreateTask(idea: string, opts: CreateTaskOptions): Promise<void> {
+export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<void> {
   // --- 1. Preparar el borrador ---
   const root = findRepoRoot();
   if (!root) throw new NexaError("No estás dentro de un repo git. nexa trabaja con ramas y PRs: corre `git init` primero.");
@@ -42,7 +42,7 @@ export async function runCreateTask(idea: string, opts: CreateTaskOptions): Prom
 
   if (opts.reuseInterview) {
     if (!hasContent(draft.interview)) {
-      throw new NexaError(`--reuse-interview: no existe ${draft.rel.interview}. Corre create-task sin esa opción.`);
+      throw new NexaError(`--reuse-interview: no existe ${draft.rel.interview}. Corre "nexa task new" sin esa opción.`);
     }
     console.log(`= Reutilizando la entrevista de ${draft.rel.interview}`);
   } else {
@@ -183,5 +183,5 @@ function printSummary(draft: DraftPaths, result: CheckResult) {
   console.log(`    entrevista.md   el resumen de la plática`);
   console.log(`    spec.md         el plano: revísalo, puedes editarlo a mano`);
   console.log(`\n  Si lo editas, vuelve a revisarlo con: nexa check-spec ${draft.rel.spec}`);
-  console.log("  Siguiente paso (paso 6, aún no construido): convertirlo en issue y rama en GitHub.");
+  console.log(`  Siguiente: nexa task open ${draft.slug}   (paso 6, aún no construido: issue y rama en GitHub)`);
 }
