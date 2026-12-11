@@ -11,6 +11,7 @@ import { runInit } from "./commands/init.js";
 import { runTaskNew } from "./commands/task-new.js";
 import { runTaskOpen } from "./commands/task-open.js";
 import { runTaskCheck } from "./commands/task-check.js";
+import { runTaskSubmit } from "./commands/task-submit.js";
 import { NexaError } from "./errors.js";
 
 // Leemos la versión desde package.json para no duplicarla.
@@ -66,6 +67,11 @@ task
   .description("Control de calidad sin IA, dentro de la mesa de trabajo: orden, commits, choques y pruebas")
   .option("--json", "salida en JSON (para otros programas)")
   .action((opts) => runTaskCheck(opts));
+
+task
+  .command("submit")
+  .description("Entrega el trabajo: control de calidad, revisión del inspector contra el plano y (paso 9) PR")
+  .action(() => runTaskSubmit());
 
 // Subcomandos agrupados: nexa agents list | preview | test
 const agents = program.command("agents").description("Agentes de IA configurados");

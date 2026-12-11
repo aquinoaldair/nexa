@@ -50,7 +50,7 @@ export function runTaskCheck(opts: { json?: boolean }): void {
   if (!verdict.ok) process.exitCode = 1;
 }
 
-function printLine(c: CheckLine) {
+export function printLine(c: CheckLine) {
   const mark = c.skipped ? "·" : c.ok ? "✓" : "✗";
   console.log(`  ${mark} ${c.name.padEnd(22)} ${c.detail}`);
 }

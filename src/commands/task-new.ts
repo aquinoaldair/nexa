@@ -8,7 +8,6 @@
 //
 // La IA solo aparece en 2 y 3. Todo lo demás es código de nexa, siempre igual.
 
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { runAgent } from "../agents/run.js";
 import { loadConfig } from "../config/load.js";
@@ -18,6 +17,7 @@ import { renderPrompt } from "../prompts/render.js";
 import { checkSpec, type CheckResult, type Finding } from "../spec/check.js";
 import { specFormatDescription } from "../spec/format.js";
 import { draftPaths, ensureGitignored, slugify, type DraftPaths } from "../tasks/drafts.js";
+import { gitChanges } from "../tasks/git.js";
 
 const MAX_CORRECTIONS = 2; // 1 intento + 2 correcciones = 3 en total
 const SPEC_WRITER_TIMEOUT_MS = 10 * 60 * 1000;
@@ -157,12 +157,6 @@ function correctionsBlock(draft: DraftPaths, problems: string[]): string {
     "",
     ...problems.map((p) => `- ${p}`),
   ].join("\n");
-}
-
-// Archivos con cambios según git (sin .nexa/, que está ignorado).
-function gitChanges(root: string): Set<string> {
-  const out = execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: root, encoding: "utf8" });
-  return new Set(out.split("\n").filter(Boolean));
 }
 
 // Avisa de archivos cambiados respecto a la foto inicial; cada archivo se avisa una sola vez.

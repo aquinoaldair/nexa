@@ -134,12 +134,15 @@ agents:
       full: "--auto"
 
 # Qué agente (y opcionalmente qué modelo) usa cada rol, por defecto.
+# Para usar otro agente en todo (por ejemplo codex), cambia "claude" en estas 4 líneas.
+# El reviewer puede ser el mismo agente que el coder: corre en una sesión nueva, sin ver
+# el razonamiento del coder, así que revisa con ojos frescos.
 # Prioridad del modelo: roles.<rol>.model > agents.<agente>.default_model > default del CLI.
 roles:
   planner: { agent: claude }
   spec_writer: { agent: claude }
   coder: { agent: claude }
-  reviewer: { agent: codex }
+  reviewer: { agent: claude }
 `;
 
 export function runInit(opts: { force?: boolean }): void {

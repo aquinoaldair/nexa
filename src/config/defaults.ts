@@ -42,7 +42,7 @@ export const DEFAULT_ROLES: Record<RoleName, Role> = {
   planner: { agent: "claude" },
   spec_writer: { agent: "claude" },
   coder: { agent: "claude" },
-  reviewer: { agent: "codex" },
+  reviewer: { agent: "claude" },
 };
 
 // Las llaves de cada rol cuando trabaja SOLO (headless). Fijas en el código a propósito:
