@@ -76,17 +76,40 @@ Intento 1/5
 
 ## Instalación
 
+nexa se instala como un clon de git **parado en una versión publicada**, en una carpeta solo para eso:
+
 ```bash
-git clone https://github.com/aquinoaldair/nexa.git
-cd nexa
-npm install
+git clone https://github.com/aquinoaldair/nexa.git ~/.local/share/nexa
+cd ~/.local/share/nexa
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -1)"   # la versión más nueva
+npm ci
 npm run build
 npm link          # deja el comando `nexa` disponible en toda la máquina
 
+nexa --version
 nexa agents test  # comprueba que tus agentes responden (llamada real a la IA)
 ```
 
-Para actualizar después: `git pull && npm install && npm run build`.
+### Actualizar
+
+```bash
+nexa update --check   # ¿hay una versión nueva? muestra qué cambió, sin tocar nada
+nexa update           # cambia a la versión nueva; si algo falla, regresa sola a la de antes
+```
+
+Las versiones y sus cambios están en [CHANGELOG.md](CHANGELOG.md).
+
+### Si además programas nexa
+
+Usa **otra** carpeta para programar: `nexa update` se niega a tocar una copia que está en una rama o tiene cambios sin commit. Para probar tus cambios sin perder la versión publicada, un alias:
+
+```bash
+git clone https://github.com/aquinoaldair/nexa.git ~/personal/nexa
+cd ~/personal/nexa && npm ci && npm run build
+echo 'alias nexa-dev="node $HOME/personal/nexa/dist/cli.js"' >> ~/.zshrc
+```
+
+`nexa` es la versión publicada; `nexa-dev`, la que estás programando.
 
 ## Usarlo en un proyecto
 
@@ -282,7 +305,7 @@ mi-proyecto-tasks/                  ← mesas de trabajo, AL LADO del repo
 ## Desarrollo
 
 ```bash
-npm run dev                 # recompila a dist/ cada vez que guardas (tsc --watch)
+npm run dev                 # recompila a dist/ cada vez que guardas (tsc --watch); pruébalo con nexa-dev
 npm run typecheck
 npm test                    # vitest
 npm run build               # compila a dist/ y deja ejecutable dist/cli.js
