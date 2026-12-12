@@ -115,11 +115,39 @@ echo 'alias nexa-dev="node $HOME/personal/nexa/dist/cli.js"' >> ~/.zshrc
 
 ```bash
 cd ~/mi-proyecto           # debe ser un repo git, con su remoto en GitHub
-nexa init                  # crea .nexa.yml (detecta build/lint/test) y agrega .nexa/ al .gitignore
+nexa init                  # reconoce el stack, crea .nexa.yml y agrega .nexa/ al .gitignore
 git add .nexa.yml .gitignore && git commit -m "chore: configuración de nexa" && git push
 ```
 
 La primera vez, `nexa init` también crea la configuración global en `~/.config/nexa/config.yml`.
+
+### Conectar y listo: las recetas por stack
+
+`nexa init` funciona como una computadora que reconoce una impresora: mira el proyecto, sabe qué stack es y escribe los comandos que ese stack necesita. No eliges nada de una lista.
+
+```
+$ nexa init
++ Creado .nexa.yml  (detectado: Laravel 12 + Vite (npm))
+
+Antes de tu primer task:
+  ⚠ No encontré pruebas (busqué PHPUnit ni Pest). …
+```
+
+| Stack | Cómo lo reconoce | Qué propone |
+|---|---|---|
+| Laravel | `artisan` + `laravel/framework` | `composer install`; `.env` desde `.env.example` + `php artisan key:generate`; `php artisan test` si hay PHPUnit o Pest y collision; Pint como lint si está instalado |
+| PHP | `composer.json` | `composer install`; `composer test`/`composer lint` si existen, si no `vendor/bin/pest` o `vendor/bin/phpunit` |
+| JavaScript / TypeScript | `package.json` (React, Vue, Next.js, Nuxt, Svelte, Vite) | instalar con el gestor de su lockfile (npm, pnpm, yarn); los scripts `build`, `lint` y `test` (no el `test` de relleno de `npm init`) |
+| Flutter / Dart | `pubspec.yaml` | `pub get`, `analyze`; `test` solo si hay carpeta `test/` |
+
+Reglas de las recetas:
+
+- **Solo propone lo que existe.** Si no hay con qué correr pruebas, `test` queda comentado en vez de un comando que fallaría siempre.
+- **Tu `.env` real no llega a la mesa** si hay un `.env.example`: la mesa arma el suyo desde el ejemplo.
+- **Te avisa lo que falta:** pruebas, una base de datos de verdad en las pruebas de Laravel, herramientas que no están en tu máquina (nexa corre los comandos aquí, no dentro de Docker).
+- **Proyecto sin pruebas:** haz que el primer task las agregue y que ese mismo task ponga `test:` en `.nexa.yml`. La revisión lee el `.nexa.yml` del task, así que las pruebas nuevas se corren desde ese primer PR.
+
+Todo se puede cambiar a mano en `.nexa.yml`; `nexa init --force` lo vuelve a generar.
 
 **Recomendado:** en GitHub, en Settings → General → Pull Requests, deja solo **"Squash and merge"**, con *Default commit message* = *Pull request title*. Así cada task entra a `main` como **un solo commit**, con el título convencional que escribe nexa.
 
@@ -256,15 +284,15 @@ La mesa de trabajo de cada task es un `git worktree`: **solo trae lo que está e
 | Stack | `setup` típico |
 |---|---|
 | React / Vue | `npm ci` (o `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`) |
-| Laravel | `composer install && npm ci && cp "$NEXA_REPO_ROOT/.env" .env` |
+| Laravel | `composer install && npm ci && cp .env.example .env && php artisan key:generate` |
 | Flutter | `flutter pub get` |
 
 - **Cuándo corre:** al final de `task open`, antes del primer intento de `task run` si la mesa no está lista, y en `task check` cuando cambian los archivos de dependencias (`package.json`, `composer.lock`, `pubspec.yaml`…). A mano: `nexa task setup`.
 - **`$NEXA_REPO_ROOT`** es tu carpeta principal, para copiar desde ahí lo que git no trae.
 - Si setup deja archivos que git no ignora, falla y te dice cuáles: agrégalos a `.gitignore`.
-- `nexa init` lo propone según lo que encuentre en el proyecto.
+- `nexa init` lo propone según el stack (ver [las recetas por stack](#conectar-y-listo-las-recetas-por-stack)).
 
-> **Ojo con el `.env`:** copiarlo trae tus secretos locales a la mesa, donde la IA trabaja con la llave `full` (puede correr comandos). Para las pruebas, mejor un `.env` con valores falsos; en Laravel, por ejemplo, con una base SQLite en memoria.
+> **Ojo con el `.env`:** copiar el tuyo (`cp "$NEXA_REPO_ROOT/.env" .env`) trae tus secretos locales a la mesa, donde la IA trabaja con la llave `full` (puede correr comandos). Por eso `nexa init` arma el `.env` desde `.env.example` cuando existe, y solo copia el tuyo si no hay ejemplo. Para las pruebas, mejor valores falsos; en Laravel, por ejemplo, una base SQLite en memoria.
 
 ### Agregar otro agente
 

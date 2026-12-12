@@ -1,0 +1,162 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { detectProject } from "./detect.js";
+
+// Un proyecto de prueba con los archivos dados (y un repo git, para saber qué se ignora).
+function project(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), "nexa-detect-"));
+  execFileSync("git", ["init", "--quiet"], { cwd: dir });
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), content);
+  }
+  return dir;
+}
+
+// Por defecto, como si todas las herramientas estuvieran instaladas.
+const detect = (files: Record<string, string>, hasTool = (_: string) => true) => detectProject(project(files), { hasTool });
+
+const pkg = (scripts: Record<string, string>, devDependencies: Record<string, string> = {}) =>
+  JSON.stringify({ scripts, devDependencies });
+
+const composer = (require: Record<string, string>, requireDev: Record<string, string> = {}, scripts = {}) =>
+  JSON.stringify({ require, "require-dev": requireDev, scripts });
+
+// Un Laravel como lo crea `laravel new`.
+const laravelSkeleton = {
+  artisan: "",
+  "composer.json": composer(
+    { php: "^8.2", "laravel/framework": "^12.0" },
+    { "laravel/pint": "^1.13", "nunomaduro/collision": "^8.6", "phpunit/phpunit": "^11.5" },
+  ),
+  "composer.lock": JSON.stringify({ packages: [{ name: "laravel/framework", version: "v12.55.1" }], "packages-dev": [] }),
+  "package.json": pkg({ build: "vite build", dev: "vite" }, { vite: "^6.0" }),
+  "package-lock.json": "{}",
+  ".env.example": "APP_KEY=\nDB_CONNECTION=sqlite\n",
+  ".env": "APP_KEY=base64:secreto\n",
+  ".gitignore": ".env\n",
+  "phpunit.xml": '<env name="DB_CONNECTION" value="sqlite"/>',
+};
+
+describe("detectProject: Laravel", () => {
+  it("un Laravel completo queda listo sin tocar nada", () => {
+    const d = detect(laravelSkeleton);
+    expect(d.stacks).toEqual(["Laravel 12", "Vite (npm)"]);
+    expect(d).toMatchObject({
+      setup: "composer install && npm ci && cp .env.example .env && php artisan key:generate",
+      build: "npm run build",
+      lint: "vendor/bin/pint --test",
+      test: "php artisan test",
+      env: "example",
+    });
+    expect(d.warnings).toEqual([]);
+  });
+
+  it("sin PHPUnit no propone pruebas y avisa que faltan", () => {
+    const d = detect({
+      ...laravelSkeleton,
+      "composer.json": composer({ "laravel/framework": "12.55.1" }),
+    });
+    expect(d.test).toBeUndefined();
+    expect(d.lint).toBeUndefined();
+    expect(d.warnings.join("\n")).toContain("No encontré pruebas (busqué PHPUnit ni Pest)");
+  });
+
+  it("PHPUnit sin collision: usa vendor/bin/phpunit, porque `php artisan test` no existiría", () => {
+    const d = detect({ ...laravelSkeleton, "composer.json": composer({ "laravel/framework": "^11.0" }, { "phpunit/phpunit": "^11" }) });
+    expect(d.test).toBe("vendor/bin/phpunit");
+  });
+
+  it("Pest", () => {
+    const d = detect({ "composer.json": composer({ php: "^8.2" }, { "pestphp/pest": "^3" }) });
+    expect(d).toMatchObject({ stacks: ["PHP (composer)"], test: "vendor/bin/pest" });
+  });
+
+  it("los scripts de composer ganan", () => {
+    const d = detect({ "composer.json": composer({}, { "laravel/pint": "^1" }, { test: "phpunit", lint: "pint --test" }) });
+    expect(d).toMatchObject({ test: "composer test", lint: "composer lint" });
+  });
+
+  it("la versión sale del composer.json si no hay composer.lock", () => {
+    const { "composer.lock": _, ...noLock } = laravelSkeleton;
+    expect(detect(noLock).stacks[0]).toBe("Laravel 12");
+  });
+
+  it("avisa si las pruebas usarían una base de datos de verdad", () => {
+    const d = detect({ ...laravelSkeleton, ".env.example": "DB_CONNECTION=pgsql\n", "phpunit.xml": "<phpunit/>" });
+    expect(d.warnings.join("\n")).toContain("usarían la base pgsql");
+  });
+});
+
+describe("detectProject: JavaScript", () => {
+  it("React con npm", () => {
+    const d = detect({
+      "package.json": pkg({ build: "vite build", lint: "eslint .", test: "vitest" }, { react: "^19", vite: "^6" }),
+      "package-lock.json": "{}",
+    });
+    expect(d).toMatchObject({ stacks: ["React + Vite (npm)"], setup: "npm ci", build: "npm run build", lint: "npm run lint", test: "npm test" });
+  });
+
+  it("Vue con pnpm", () => {
+    const d = detect({ "package.json": pkg({ test: "vitest" }, { vue: "^3" }), "pnpm-lock.yaml": "" });
+    expect(d).toMatchObject({ stacks: ["Vue (pnpm)"], setup: "pnpm install --frozen-lockfile", test: "pnpm run test" });
+  });
+
+  it("el test de relleno de `npm init` no cuenta como prueba", () => {
+    const d = detect({ "package.json": pkg({ test: 'echo "Error: no test specified" && exit 1' }) });
+    expect(d.test).toBeUndefined();
+    expect(d.warnings.join("\n")).toContain("No encontré pruebas");
+  });
+
+  it("arma el .env desde .env.example", () => {
+    const d = detect({ "package.json": pkg({ test: "vitest" }), ".env": "X=1", ".env.example": "X=", ".gitignore": ".env\n" });
+    expect(d).toMatchObject({ setup: "npm install && cp .env.example .env", env: "example" });
+  });
+
+  it("sin .env.example copia el tuyo, y avisa", () => {
+    const d = detect({ "package.json": pkg({ test: "vitest" }), ".env": "X=1", ".gitignore": ".env\n" });
+    expect(d).toMatchObject({ setup: 'npm install && cp "$NEXA_REPO_ROOT/.env" .env', env: "copy" });
+    expect(d.warnings.join("\n")).toContain("copia tu .env");
+  });
+
+  it("no toca un .env que git sí versiona", () => {
+    const d = detect({ "package.json": pkg({ test: "vitest" }), ".env": "X=1" });
+    expect(d.env).toBeUndefined();
+    expect(d.setup).toBe("npm install");
+  });
+});
+
+describe("detectProject: Flutter y Dart", () => {
+  it("Flutter con pruebas", () => {
+    const d = detect({ "pubspec.yaml": "name: app\nflutter:\n  uses-material-design: true\n", "test/app_test.dart": "" });
+    expect(d).toMatchObject({ stacks: ["Flutter"], setup: "flutter pub get", lint: "flutter analyze", test: "flutter test" });
+  });
+
+  it("Flutter sin carpeta test/: no propone `flutter test` (fallaría)", () => {
+    const d = detect({ "pubspec.yaml": "name: app\nflutter:\n" });
+    expect(d.test).toBeUndefined();
+    expect(d.warnings.join("\n")).toContain("una carpeta test/");
+  });
+
+  it("Dart sin Flutter", () => {
+    const d = detect({ "pubspec.yaml": "name: cli\n", "test/a_test.dart": "" });
+    expect(d).toMatchObject({ stacks: ["Dart"], setup: "dart pub get", test: "dart test" });
+  });
+});
+
+describe("detectProject: avisos generales", () => {
+  it("proyecto no reconocido", () => {
+    const d = detect({ "README.md": "hola" });
+    expect(d.setup).toBeUndefined();
+    expect(d.warnings).toEqual(["No reconocí el tipo de proyecto: llena los comandos a mano en .nexa.yml."]);
+  });
+
+  it("avisa de las herramientas que faltan en tu máquina, y de Docker", () => {
+    const d = detect({ ...laravelSkeleton, "compose.yaml": "" }, (t) => t !== "php" && t !== "composer");
+    expect(d.warnings.join("\n")).toContain("No encontré php, composer en tu máquina");
+    expect(d.warnings.join("\n")).toContain("aunque el proyecto tenga Docker");
+  });
+});

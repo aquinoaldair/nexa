@@ -1,104 +1,13 @@
-// `nexa init`: crea .nexa.yml en el repo actual (detectando comandos) y, si falta,
-// la config global con los agentes por defecto.
+// `nexa init`: crea .nexa.yml en el repo actual (con las recetas por stack de project/detect.ts)
+// y, si falta, la config global con los agentes por defecto.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ConfigError } from "../errors.js";
 import { findRepoRoot, globalConfigPath, PROJECT_CONFIG_FILE } from "../config/paths.js";
+import { detectProject, type Detection } from "../project/detect.js";
 import { ensureGitignored } from "../tasks/drafts.js";
-
-export interface DetectedCommands {
-  setup?: string;
-  build?: string;
-  lint?: string;
-  test?: string;
-  copiesEnv: boolean; // setup copia el .env de tu carpeta principal (para avisarlo en el archivo)
-  source: string; // de dónde los sacamos, para decírselo al usuario
-}
-
-// Lee un JSON sin reventar si está mal formado.
-function readJson(file: string): Record<string, unknown> | null {
-  try {
-    return JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
-}
-
-// Mira qué tipo de proyecto es y propone sus comandos. Un proyecto puede tener varias partes
-// (Laravel trae composer.json Y package.json), así que se combinan en vez de quedarse con la primera.
-export function detectCommands(root: string): DetectedCommands {
-  const has = (f: string) => existsSync(join(root, f));
-  const setup: string[] = [];
-  const sources: string[] = [];
-  let build: string | undefined;
-  let lint: string | undefined;
-  let test: string | undefined;
-
-  // PHP / Laravel
-  const composer = readJson(join(root, "composer.json"));
-  if (composer) {
-    sources.push("composer.json");
-    setup.push("composer install");
-    const scripts = (composer.scripts ?? {}) as Record<string, unknown>;
-    if (has("artisan")) test = "php artisan test";
-    else if (scripts.test) test = "composer test";
-    if (scripts.lint) lint = "composer lint";
-  }
-
-  // JavaScript / TypeScript (React, Vue, Node...)
-  const pkg = readJson(join(root, "package.json"));
-  if (pkg) {
-    // El lockfile delata qué gestor de paquetes usa el proyecto.
-    const pm = has("pnpm-lock.yaml") ? "pnpm" : has("yarn.lock") ? "yarn" : "npm";
-    sources.push(`package.json (${pm})`);
-    setup.push(
-      pm === "pnpm"
-        ? "pnpm install --frozen-lockfile"
-        : pm === "yarn"
-          ? "yarn install --frozen-lockfile"
-          : has("package-lock.json")
-            ? "npm ci"
-            : "npm install",
-    );
-    const scripts = (pkg.scripts ?? {}) as Record<string, string>;
-    const run = (s: string) => (pm === "npm" && s === "test" ? "npm test" : `${pm} run ${s}`);
-    if (scripts.build) build = run("build");
-    if (scripts.lint && !lint) lint = run("lint");
-    if (scripts.test && !test) test = run("test");
-  }
-
-  // Flutter / Dart
-  if (has("pubspec.yaml")) {
-    sources.push("pubspec.yaml");
-    setup.push("flutter pub get");
-    lint ??= "flutter analyze";
-    test ??= "flutter test";
-  }
-
-  // Un .env que git ignora no llega a la mesa: se copia desde tu carpeta principal.
-  const copiesEnv = has(".env") && isGitignored(root, ".env");
-  if (copiesEnv) setup.push('cp "$NEXA_REPO_ROOT/.env" .env');
-
-  return {
-    setup: setup.length ? setup.join(" && ") : undefined,
-    build,
-    lint,
-    test,
-    copiesEnv,
-    source: sources.length ? sources.join(" + ") : "ninguno (proyecto no reconocido)",
-  };
-}
-
-function isGitignored(root: string, file: string): boolean {
-  try {
-    execFileSync("git", ["check-ignore", "--quiet", file], { cwd: root, stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 // La rama principal: la que apunta origin/HEAD; si no hay remoto, la rama actual.
 function detectBaseBranch(root: string): string {
@@ -120,29 +29,36 @@ function commandLine(name: string, value: string | undefined): string {
   return value ? `  ${name}: ${JSON.stringify(value)}` : `  # ${name}: ""   # no detectado`;
 }
 
-function projectTemplate(baseBranch: string, cmds: DetectedCommands): string {
+function envComment(env: Detection["env"]): string {
+  if (env === "example") {
+    return `
+#          El .env de la mesa se arma desde .env.example: tu .env real no llega a donde trabaja la IA.`;
+  }
+  if (env === "copy") {
+    return `
+#          OJO: copia tu .env a la mesa, donde trabaja la IA. Si tiene secretos reales, mejor crea
+#          un .env.example con valores falsos y vuelve a correr \`nexa init --force\`.`;
+  }
+  return "";
+}
+
+function projectTemplate(baseBranch: string, d: Detection): string {
   return `# Configuración de nexa para este proyecto.
 # Este archivo SE VERSIONA en git: nunca pongas secretos aquí.
 
 # Rama contra la que se crean las ramas de cada task y los PRs.
 base_branch: ${baseBranch}
 
-# Comandos del proyecto. Detectados desde: ${cmds.source}
+# Comandos del proyecto. Detectado: ${d.stacks.length ? d.stacks.join(" + ") : "ningún stack conocido"}
 #   setup: prepara la mesa de trabajo de cada task (la mesa solo trae lo que está en git:
 #          dependencias, .env y demás hay que instalarlos o copiarlos). Corre al abrir el task
-#          y otra vez cuando cambian los archivos de dependencias. $NEXA_REPO_ROOT es tu carpeta.${
-    cmds.copiesEnv
-      ? `
-#          OJO: copia tu .env a la mesa, donde trabaja la IA. Si tiene secretos reales, mejor usa
-#          un .env de pruebas con valores falsos.`
-      : ""
-  }
+#          y otra vez cuando cambian los archivos de dependencias. $NEXA_REPO_ROOT es tu carpeta.${envComment(d.env)}
 #   build, lint, test: lo que \`nexa task check\` corre para verificar el trabajo.
 commands:
-${commandLine("setup", cmds.setup)}
-${commandLine("build", cmds.build)}
-${commandLine("lint", cmds.lint)}
-${commandLine("test", cmds.test)}
+${commandLine("setup", d.setup)}
+${commandLine("build", d.build)}
+${commandLine("lint", d.lint)}
+${commandLine("test", d.test)}
 
 # (Opcional) Límites. coder_minutes: hasta cuánto puede trabajar el coder en un intento antes
 # de que nexa lo corte (por defecto 15). Súbelo si el proyecto tarda en instalar o compilar.
@@ -210,12 +126,15 @@ export function runInit(opts: { force?: boolean }): void {
 
   // 1) Config del proyecto
   const projectFile = join(root, PROJECT_CONFIG_FILE);
+  let warnings: string[] = [];
   if (existsSync(projectFile) && !opts.force) {
     console.log(`= ${projectFile} ya existe (usa --force para sobrescribirlo)`);
   } else {
-    const cmds = detectCommands(root);
-    writeFileSync(projectFile, projectTemplate(detectBaseBranch(root), cmds));
-    console.log(`+ Creado ${projectFile}  (comandos detectados desde: ${cmds.source})`);
+    const detection = detectProject(root);
+    writeFileSync(projectFile, projectTemplate(detectBaseBranch(root), detection));
+    const stack = detection.stacks.length ? detection.stacks.join(" + ") : "ningún stack conocido";
+    console.log(`+ Creado ${projectFile}  (detectado: ${stack})`);
+    warnings = detection.warnings;
   }
 
   // 2) Los borradores de nexa (.nexa/) nunca se suben a git
@@ -231,5 +150,9 @@ export function runInit(opts: { force?: boolean }): void {
     console.log(`+ Creado ${globalFile}`);
   }
 
+  if (warnings.length) {
+    console.log("\nAntes de tu primer task:");
+    for (const w of warnings) console.log(`  ⚠ ${w}`);
+  }
   console.log("\nRevisa los archivos y luego corre `nexa config` para ver la configuración final.");
 }
