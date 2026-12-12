@@ -13,6 +13,7 @@ import { runTaskOpen } from "./commands/task-open.js";
 import { runTaskCheck } from "./commands/task-check.js";
 import { runTaskSubmit } from "./commands/task-submit.js";
 import { runTaskRun } from "./commands/task-run.js";
+import { runTaskHistory } from "./commands/task-history.js";
 import { runTaskSetup } from "./commands/task-setup.js";
 import { runUpdate } from "./commands/update.js";
 import { NexaError } from "./errors.js";
@@ -92,6 +93,12 @@ task
   .description("Todo el ciclo con IA: el coder programa, nexa revisa y corrige hasta 5 veces, y abre el PR")
   .argument("<numero>", "número del task (el del issue), por ejemplo 3")
   .action((n) => runTaskRun(n));
+
+task
+  .command("history")
+  .description("Resumen de las corridas de task run en este repo: intentos, qué falla y cuánto tarda")
+  .option("--json", "el resumen completo en JSON")
+  .action((opts) => runTaskHistory(opts));
 
 // Subcomandos agrupados: nexa agents list | preview | test
 const agents = program.command("agents").description("Agentes de IA configurados");

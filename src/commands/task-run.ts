@@ -8,6 +8,8 @@
 //     5. PASA                      → publicar el PR y terminar
 //
 //   Si se agotan los intentos: se detiene sin PR y deja todo en la mesa para que tú decidas.
+//
+// Cada intento deja una línea en el historial (<repo>/.nexa/historial.jsonl); ver nexa task history.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,15 +17,17 @@ import { runAgent, type AgentResult } from "../agents/run.js";
 import { findRepoRoot } from "../config/paths.js";
 import { AgentError, NexaError } from "../errors.js";
 import { renderPrompt } from "../prompts/render.js";
+import { run } from "../exec.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
 import { feedbackFromCheck, feedbackFromReview, feedbackFromTimeout } from "../tasks/feedback.js";
+import { nexaVersion, parseNumstat, recordAttempt, type AttemptEntry, type DiffStats } from "../tasks/history.js";
 import { worksRoot } from "../tasks/names.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { runSetup, setupReason } from "../tasks/setup.js";
 import { checkTask, printLine } from "./task-check.js";
 import { printReview, publishWork, reviewerLabel, reviewWork, taskContext, type TaskContext } from "./task-submit.js";
 
-const MAX_ATTEMPTS = 5;
+export const MAX_ATTEMPTS = 5;
 
 export async function runTaskRun(numberArg: string): Promise<void> {
   const number = Number(numberArg);
@@ -57,75 +61,121 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   const logDir = join(root, NEXA_DIR, "run");
   mkdirSync(logDir, { recursive: true });
 
+  // El historial: una línea por intento, en el repo principal para que sobreviva a la mesa.
+  const historyRoot = mainRepoRoot(root);
+  const runStarted = new Date().toISOString();
+  const record = (
+    attempt: number,
+    resultado: AttemptEntry["resultado"],
+    seg: AttemptEntry["seg"],
+    extra: Partial<AttemptEntry> = {},
+  ) =>
+    recordAttempt(historyRoot, {
+      v: 1,
+      at: new Date().toISOString(),
+      corrida: runStarted,
+      nexa: nexaVersion(),
+      task: number,
+      titulo: ctx.spec.title!,
+      intento: attempt,
+      coder: { agente: coder.agent, ...(coder.model ? { modelo: coder.model } : {}) },
+      resultado,
+      seg,
+      cambio: diffStats(root, config.base_branch),
+      ...extra,
+    });
+
   let feedback = "";
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     console.log(`\nIntento ${attempt}/${MAX_ATTEMPTS}`);
-
-    // ---------- 1. El coder programa ----------
-    const prompt = renderPrompt("coder", {
-      numero: String(number),
-      rama: ctx.branch,
-      titulo: ctx.spec.title!,
-      archivo_plano: ctx.specRel,
-      comandos: commandsList(ctx),
-      correcciones: feedback,
-    });
-    console.log(`  ▶ Coder ${attempt === 1 ? "programando" : "corrigiendo"}...`);
-    const started = Date.now();
-    let r: AgentResult;
+    const attemptStarted = Date.now();
+    let coderSec = 0;
+    let reviewSec: number | undefined;
+    const seg = () => ({ coder: coderSec, ...(reviewSec !== undefined ? { revisor: reviewSec } : {}), total: secondsSince(attemptStarted) });
     try {
-      r = await runAgent(config, "coder", prompt, { mode: "headless", cwd: root, timeoutMs: minutes * 60_000 });
-    } catch (e) {
-      if (e instanceof AgentError && /timeout/.test(e.message)) {
-        console.log(`  ✗ Se acabó el tiempo (${minutes} min). Lo que tenga commit se conserva.`);
-        feedback = feedbackFromTimeout(minutes);
+      // ---------- 1. El coder programa ----------
+      const prompt = renderPrompt("coder", {
+        numero: String(number),
+        rama: ctx.branch,
+        titulo: ctx.spec.title!,
+        archivo_plano: ctx.specRel,
+        comandos: commandsList(ctx),
+        correcciones: feedback,
+      });
+      console.log(`  ▶ Coder ${attempt === 1 ? "programando" : "corrigiendo"}...`);
+      const started = Date.now();
+      let r: AgentResult;
+      try {
+        r = await runAgent(config, "coder", prompt, { mode: "headless", cwd: root, timeoutMs: minutes * 60_000 });
+      } catch (e) {
+        if (e instanceof AgentError && /timeout/.test(e.message)) {
+          console.log(`  ✗ Se acabó el tiempo (${minutes} min). Lo que tenga commit se conserva.`);
+          coderSec = secondsSince(started);
+          record(attempt, "tiempo", seg());
+          feedback = feedbackFromTimeout(minutes);
+          continue;
+        }
+        throw e;
+      }
+      coderSec = secondsSince(started);
+      writeFileSync(join(logDir, `intento-${attempt}.log`), `# exit ${r.exitCode}\n\n${r.stdout}\n\n# stderr\n${r.stderr}`);
+      console.log(`    (${formatDuration(Date.now() - started)})`);
+      if (r.exitCode !== 0) {
+        // Un error del propio agente (sin sesión, sin cuota...) no lo arregla otro intento.
+        throw new NexaError(
+          `El coder terminó con error (código ${r.exitCode}):\n  ${r.stderr.trim().split("\n").slice(-5).join("\n  ")}\n` +
+            `  Salida completa: ${join(NEXA_DIR, "run", `intento-${attempt}.log`)}`,
+        );
+      }
+
+      // ---------- 2. ¿Tocó el plano? ----------
+      if (!existsSync(specPath) || readFileSync(specPath, "utf8") !== specOriginal) {
+        throw new NexaError(
+          `El coder modificó el plano (${ctx.specRel}). El contrato solo lo cambias tú, así que nexa se detiene.\n` +
+            `  Revisa qué hizo con git diff y git log en ${root}, descarta ese cambio y vuelve a correr: nexa task run ${number}`,
+        );
+      }
+
+      // ---------- 3. Control de calidad ----------
+      console.log("  Control de calidad");
+      const check = checkTask(root, (c) => printLine(c, "    "));
+      if (!check.ok) {
+        record(attempt, "falla_check", seg(), { checks_fallidos: check.checks.filter((c) => !c.ok && !c.skipped).map((c) => c.name) });
+        feedback = feedbackFromCheck(check.checks);
         continue;
       }
+
+      // ---------- 4. El inspector ----------
+      console.log(`  ${reviewerLabel(ctx)}`);
+      const reviewStarted = Date.now();
+      const evaluation = await reviewWork(ctx, check.sha);
+      reviewSec = secondsSince(reviewStarted);
+      const reviewFacts = {
+        criterios_fallidos: evaluation.failedCriteria.map((c) => c.id),
+        hallazgos_bloquean: evaluation.blocking.length,
+        sugerencias: evaluation.suggestions.length,
+      };
+      printReview(evaluation, "    ");
+      if (evaluation.verdict === "NO_PASA") {
+        console.log("    ✗ NO PASA");
+        record(attempt, "no_pasa", seg(), reviewFacts);
+        feedback = feedbackFromReview(evaluation);
+        continue;
+      }
+      console.log(`    ✓ PASA · commit ${check.sha.slice(0, 7)}`);
+
+      // ---------- 5. Publicar ----------
+      console.log("  Publicar");
+      const prUrl = await publishWork(ctx, check, evaluation);
+      record(attempt, "entregado", seg(), { ...reviewFacts, pr: prUrl });
+      console.log(`\n✓ ENTREGADO en ${attempt} intento${attempt === 1 ? "" : "s"} · ${prUrl}`);
+      console.log(`  Revisa el PR y únelo tú cuando te convenza: al unirlo se cierra el issue #${number}.`);
+      return;
+    } catch (e) {
+      // Algo detuvo la corrida: queda en el historial con su motivo, y el error sigue su camino.
+      record(attempt, "error", seg(), { detalle: firstLine(e) });
       throw e;
     }
-    writeFileSync(join(logDir, `intento-${attempt}.log`), `# exit ${r.exitCode}\n\n${r.stdout}\n\n# stderr\n${r.stderr}`);
-    console.log(`    (${formatDuration(Date.now() - started)})`);
-    if (r.exitCode !== 0) {
-      // Un error del propio agente (sin sesión, sin cuota...) no lo arregla otro intento.
-      throw new NexaError(
-        `El coder terminó con error (código ${r.exitCode}):\n  ${r.stderr.trim().split("\n").slice(-5).join("\n  ")}\n` +
-          `  Salida completa: ${join(NEXA_DIR, "run", `intento-${attempt}.log`)}`,
-      );
-    }
-
-    // ---------- 2. ¿Tocó el plano? ----------
-    if (!existsSync(specPath) || readFileSync(specPath, "utf8") !== specOriginal) {
-      throw new NexaError(
-        `El coder modificó el plano (${ctx.specRel}). El contrato solo lo cambias tú, así que nexa se detiene.\n` +
-          `  Revisa qué hizo con git diff y git log en ${root}, descarta ese cambio y vuelve a correr: nexa task run ${number}`,
-      );
-    }
-
-    // ---------- 3. Control de calidad ----------
-    console.log("  Control de calidad");
-    const check = checkTask(root, (c) => printLine(c, "    "));
-    if (!check.ok) {
-      feedback = feedbackFromCheck(check.checks);
-      continue;
-    }
-
-    // ---------- 4. El inspector ----------
-    console.log(`  ${reviewerLabel(ctx)}`);
-    const evaluation = await reviewWork(ctx, check.sha);
-    printReview(evaluation, "    ");
-    if (evaluation.verdict === "NO_PASA") {
-      console.log("    ✗ NO PASA");
-      feedback = feedbackFromReview(evaluation);
-      continue;
-    }
-    console.log(`    ✓ PASA · commit ${check.sha.slice(0, 7)}`);
-
-    // ---------- 5. Publicar ----------
-    console.log("  Publicar");
-    const prUrl = await publishWork(ctx, check, evaluation);
-    console.log(`\n✓ ENTREGADO en ${attempt} intento${attempt === 1 ? "" : "s"} · ${prUrl}`);
-    console.log(`  Revisa el PR y únelo tú cuando te convenza: al unirlo se cierra el issue #${number}.`);
-    return;
   }
 
   // ---------- Se agotaron los intentos ----------
@@ -153,6 +203,26 @@ function findWorktree(number: number): string {
 function commandsList(ctx: TaskContext): string {
   const cmds = (["build", "lint", "test"] as const).filter((k) => ctx.config.commands[k]).map((k) => `   - ${k}: \`${ctx.config.commands[k]}\``);
   return cmds.length ? cmds.join("\n") : "   (este proyecto no tiene comandos configurados en .nexa.yml)";
+}
+
+// El tamaño del cambio contra la base, sin contar el plano. Si git no puede decirlo, se omite.
+function diffStats(root: string, baseBranch: string): DiffStats | undefined {
+  try {
+    return parseNumstat(run("git", ["diff", "--numstat", `origin/${baseBranch}...HEAD`, "--", ".", ":(exclude)specs"], { cwd: root }));
+  } catch {
+    return undefined;
+  }
+}
+
+function secondsSince(ms: number): number {
+  return Math.round((Date.now() - ms) / 1000);
+}
+
+// El motivo en una línea. Si la primera termina en ":", la causa viene en la siguiente.
+function firstLine(e: unknown): string {
+  const lines = (e instanceof Error ? e.message : String(e)).split("\n").map((l) => l.trim()).filter(Boolean);
+  const head = lines[0] ?? "error";
+  return (head.endsWith(":") && lines[1] ? `${head} ${lines[1]}` : head).slice(0, 160);
 }
 
 function formatDuration(ms: number): string {

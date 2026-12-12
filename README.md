@@ -138,7 +138,8 @@ La primera vez, `nexa init` también crea la configuración global en `~/.config
 | `nexa task setup` | Corre `commands.setup` a mano dentro de la mesa: para una mesa creada antes de configurarlo o para repararla. | No |
 | `nexa task check [--json]` | Control de calidad dentro de la mesa de trabajo (ver abajo). Rápido; córrelo las veces que quieras. | No |
 | `nexa task submit` | `task check`, luego el inspector y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). | Sí |
-| `nexa task run <n>` | Todo el ciclo: coder → check → inspector → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier mesa de trabajo. | Sí |
+| `nexa task run <n>` | Todo el ciclo: coder → check → inspector → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier mesa de trabajo. Cada intento queda en el historial. | Sí |
+| `nexa task history [--json]` | Resumen del historial de `task run` en este repo: intentos para entregar, qué falla más, cuánto tarda y cuántas entregas no tocaron pruebas (ver abajo). | No |
 
 ### Utilidades
 
@@ -165,6 +166,28 @@ La primera vez, `nexa init` también crea la configuración global en `~/.config
 | build / lint / test | ¿Pasan los comandos de `.nexa.yml`? Solo se corren si todo lo anterior pasó. |
 
 El veredicto se guarda atado al commit exacto (`.nexa/check/<sha>.json`): si cambias una línea, hay que revisar de nuevo.
+
+### El historial de `task run`
+
+Como la bitácora de un jefe de obra: cada intento de `task run` deja una línea en `.nexa/historial.jsonl` del repo principal, así sobrevive cuando borras la mesa. Sirve para mejorar nexa y tus planos con datos, no con impresiones.
+
+Cada línea guarda el task, el número de intento, el coder (agente y modelo), cómo terminó (`entregado`, `falla_check`, `no_pasa`, `tiempo` o `error`), los segundos del coder y del inspector, el tamaño del cambio contra la base (sin `specs/`), qué revisiones o criterios fallaron y, si se entregó, el PR.
+
+```
+$ nexa task history
+  Corridas: 6 · entregadas 4 · agotadas 1 · detenidas 1
+  Intentos para entregar: promedio 2.3 (1, 2, 2, 4)
+  Tiempo para entregar:   mediana 14m 10s
+  Entregas sin archivos de prueba: 1 de 4
+
+  Lo que más hace fallar un intento
+      5 × task check: test
+      3 × revisor: criterio sin cumplir
+```
+
+- **Solo vive en tu máquina:** nada sale a internet.
+- **Los archivos de prueba se reconocen por el nombre** (`*.test.ts`, `*Test.php`, `*_test.dart`, `tests/`…). Es una aproximación.
+- **No mide tokens ni costo:** los agentes corren en modo texto y no lo reportan.
 
 ---
 
@@ -300,7 +323,8 @@ mi-proyecto/
 │   ├── check/                      ← veredictos de task check y logs de las pruebas
 │   ├── setup/  setup.json          ← log de setup y la huella de las dependencias (en cada mesa)
 │   ├── review/                     ← cambios preparados y formularios del inspector
-│   └── run/                        ← salida de cada intento del coder
+│   ├── run/                        ← salida de cada intento del coder
+│   └── historial.jsonl             ← una línea por intento de task run (en el repo principal)
 └── specs/<n>-<nombre>/             ← el plano archivado (en la rama del task)
 
 mi-proyecto-tasks/                  ← mesas de trabajo, AL LADO del repo
