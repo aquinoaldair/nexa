@@ -78,6 +78,12 @@ export const ProjectConfigSchema = z
       .strict()
       .optional(),
     roles: PartialRolesSchema.optional(),
+    limits: z
+      .object({
+        coder_minutes: z.number().int().min(1).max(240).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
@@ -88,5 +94,6 @@ export interface ResolvedConfig {
   roles: Record<RoleName, Role>;
   base_branch: string;
   commands: { build?: string; lint?: string; test?: string };
+  limits: { coder_minutes: number };
   sources: { global: string | null; project: string | null };
 }

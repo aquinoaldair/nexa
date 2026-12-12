@@ -1,0 +1,148 @@
+// `nexa task run <número>`: todo el ciclo con IA. nexa hace de jefe de obra:
+//
+//   por cada intento (máximo 5):
+//     1. El coder programa en la mesa de trabajo (sesión nueva, llave "full", con límite de tiempo)
+//     2. ¿Tocó el plano?            → se detiene en seco (el contrato solo lo cambias tú)
+//     3. task check                → si no pasa, sus ✗ son las correcciones del siguiente intento
+//     4. El inspector              → si NO PASA, sus hallazgos son las correcciones
+//     5. PASA                      → publicar el PR y terminar
+//
+//   Si se agotan los intentos: se detiene sin PR y deja todo en la mesa para que tú decidas.
+
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { runAgent, type AgentResult } from "../agents/run.js";
+import { findRepoRoot } from "../config/paths.js";
+import { AgentError, NexaError } from "../errors.js";
+import { run } from "../exec.js";
+import { renderPrompt } from "../prompts/render.js";
+import { NEXA_DIR } from "../tasks/drafts.js";
+import { feedbackFromCheck, feedbackFromReview, feedbackFromTimeout } from "../tasks/feedback.js";
+import { worksRoot } from "../tasks/names.js";
+import { checkTask, printLine } from "./task-check.js";
+import { printReview, publishWork, reviewerLabel, reviewWork, taskContext, type TaskContext } from "./task-submit.js";
+
+const MAX_ATTEMPTS = 5;
+
+export async function runTaskRun(numberArg: string): Promise<void> {
+  const number = Number(numberArg);
+  if (!Number.isInteger(number) || number < 1) throw new NexaError(`"${numberArg}" no es un número de task. Ejemplo: nexa task run 3`);
+
+  const root = findWorktree(number);
+  const ctx = taskContext(root);
+  const { config } = ctx;
+  const minutes = config.limits.coder_minutes;
+  const coder = config.roles.coder;
+
+  console.log(`Task #${number}: ${ctx.spec.title}`);
+  console.log(`  Mesa:   ${root}`);
+  console.log(`  Coder:  ${coder.agent}${coder.model ? ` · ${coder.model}` : ""} (hasta ${minutes} min por intento, máximo ${MAX_ATTEMPTS} intentos)`);
+
+  // La foto del plano: si cambia, el coder tocó el contrato.
+  const specPath = join(root, ctx.specRel);
+  const specOriginal = readFileSync(specPath, "utf8");
+  const logDir = join(root, NEXA_DIR, "run");
+  mkdirSync(logDir, { recursive: true });
+
+  let feedback = "";
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    console.log(`\nIntento ${attempt}/${MAX_ATTEMPTS}`);
+
+    // ---------- 1. El coder programa ----------
+    const prompt = renderPrompt("coder", {
+      numero: String(number),
+      rama: ctx.branch,
+      titulo: ctx.spec.title!,
+      archivo_plano: ctx.specRel,
+      comandos: commandsList(ctx),
+      correcciones: feedback,
+    });
+    console.log(`  ▶ Coder ${attempt === 1 ? "programando" : "corrigiendo"}...`);
+    const started = Date.now();
+    let r: AgentResult;
+    try {
+      r = await runAgent(config, "coder", prompt, { mode: "headless", cwd: root, timeoutMs: minutes * 60_000 });
+    } catch (e) {
+      if (e instanceof AgentError && /timeout/.test(e.message)) {
+        console.log(`  ✗ Se acabó el tiempo (${minutes} min). Lo que tenga commit se conserva.`);
+        feedback = feedbackFromTimeout(minutes);
+        continue;
+      }
+      throw e;
+    }
+    writeFileSync(join(logDir, `intento-${attempt}.log`), `# exit ${r.exitCode}\n\n${r.stdout}\n\n# stderr\n${r.stderr}`);
+    console.log(`    (${formatDuration(Date.now() - started)})`);
+    if (r.exitCode !== 0) {
+      // Un error del propio agente (sin sesión, sin cuota...) no lo arregla otro intento.
+      throw new NexaError(
+        `El coder terminó con error (código ${r.exitCode}):\n  ${r.stderr.trim().split("\n").slice(-5).join("\n  ")}\n` +
+          `  Salida completa: ${join(NEXA_DIR, "run", `intento-${attempt}.log`)}`,
+      );
+    }
+
+    // ---------- 2. ¿Tocó el plano? ----------
+    if (!existsSync(specPath) || readFileSync(specPath, "utf8") !== specOriginal) {
+      throw new NexaError(
+        `El coder modificó el plano (${ctx.specRel}). El contrato solo lo cambias tú, así que nexa se detiene.\n` +
+          `  Revisa qué hizo con git diff y git log en ${root}, descarta ese cambio y vuelve a correr: nexa task run ${number}`,
+      );
+    }
+
+    // ---------- 3. Control de calidad ----------
+    console.log("  Control de calidad");
+    const check = checkTask(root, (c) => printLine(c, "    "));
+    if (!check.ok) {
+      feedback = feedbackFromCheck(check.checks);
+      continue;
+    }
+
+    // ---------- 4. El inspector ----------
+    console.log(`  ${reviewerLabel(ctx)}`);
+    const evaluation = await reviewWork(ctx, check.sha);
+    printReview(evaluation, "    ");
+    if (evaluation.verdict === "NO_PASA") {
+      console.log("    ✗ NO PASA");
+      feedback = feedbackFromReview(evaluation);
+      continue;
+    }
+    console.log(`    ✓ PASA · commit ${check.sha.slice(0, 7)}`);
+
+    // ---------- 5. Publicar ----------
+    console.log("  Publicar");
+    const prUrl = await publishWork(ctx, check, evaluation);
+    console.log(`\n✓ ENTREGADO en ${attempt} intento${attempt === 1 ? "" : "s"} · ${prUrl}`);
+    console.log(`  Revisa el PR y únelo tú cuando te convenza: al unirlo se cierra el issue #${number}.`);
+    return;
+  }
+
+  // ---------- Se agotaron los intentos ----------
+  const reportRel = join(NEXA_DIR, "run", "ultimo-reporte.md");
+  writeFileSync(join(root, reportRel), feedback);
+  process.exitCode = 1;
+  console.log(`\n✗ Se agotaron los ${MAX_ATTEMPTS} intentos sin pasar. No se abrió PR.`);
+  console.log(`  El trabajo quedó en: ${root}`);
+  console.log(`  Lo último que falló: ${reportRel}`);
+  console.log("  Puedes corregirlo a mano y entregar con nexa task submit, o ajustar el plano si pedía algo imposible.");
+}
+
+// La mesa del task: <repo>-tasks/<n>-<nombre>/. Funciona desde el repo o desde cualquier mesa.
+function findWorktree(number: number): string {
+  const here = findRepoRoot();
+  if (!here) throw new NexaError("No estás dentro de un repo git.");
+  // --git-common-dir apunta al .git del repo principal, aunque estés dentro de una mesa.
+  const mainRoot = dirname(run("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: here }));
+  const dir = worksRoot(mainRoot);
+  const entry = existsSync(dir) ? readdirSync(dir).find((d) => d.startsWith(`${number}-`)) : undefined;
+  if (!entry) throw new NexaError(`No encuentro la mesa de trabajo del task #${number} en ${dir}. ¿Lo abriste con nexa task open?`);
+  return join(dir, entry);
+}
+
+function commandsList(ctx: TaskContext): string {
+  const cmds = (["build", "lint", "test"] as const).filter((k) => ctx.config.commands[k]).map((k) => `   - ${k}: \`${ctx.config.commands[k]}\``);
+  return cmds.length ? cmds.join("\n") : "   (este proyecto no tiene comandos configurados en .nexa.yml)";
+}
+
+function formatDuration(ms: number): string {
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+}

@@ -50,9 +50,9 @@ export function runTaskCheck(opts: { json?: boolean }): void {
   if (!verdict.ok) process.exitCode = 1;
 }
 
-export function printLine(c: CheckLine) {
+export function printLine(c: CheckLine, pad = "  ") {
   const mark = c.skipped ? "·" : c.ok ? "✓" : "✗";
-  console.log(`  ${mark} ${c.name.padEnd(22)} ${c.detail}`);
+  console.log(`${pad}${mark} ${c.name.padEnd(22)} ${c.detail}`);
 }
 
 // La revisión completa. `report` se llama con cada línea apenas está lista (para ver el avance).

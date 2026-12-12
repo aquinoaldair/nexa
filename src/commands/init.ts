@@ -92,6 +92,11 @@ ${commandLine("build", cmds.build)}
 ${commandLine("lint", cmds.lint)}
 ${commandLine("test", cmds.test)}
 
+# (Opcional) Límites. coder_minutes: hasta cuánto puede trabajar el coder en un intento antes
+# de que nexa lo corte (por defecto 15). Súbelo si el proyecto tarda en instalar o compilar.
+# limits:
+#   coder_minutes: 15
+
 # (Opcional) Sobrescribe qué agente/modelo usa cada rol SOLO en este proyecto.
 # Cada rol se reemplaza completo. Agentes definidos en ~/.config/nexa/config.yml
 # roles:

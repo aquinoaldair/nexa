@@ -54,4 +54,8 @@ export const ROLE_PERMISSIONS: Partial<Record<RoleName, PermissionLevel>> = {
   coder: "full",
 };
 
+// Hasta cuánto puede trabajar el coder en un intento antes de que nexa lo corte (un límite de
+// seguridad, no lo que se espera que tarde). Se puede cambiar por proyecto en .nexa.yml.
+export const DEFAULT_CODER_MINUTES = 15;
+
 export const DEFAULT_BASE_BRANCH = "main";

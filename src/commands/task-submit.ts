@@ -6,33 +6,56 @@
 //   3. Publicar: sube EXACTAMENTE el commit revisado y abre (o actualiza) el PR que cierra el issue.
 //      nexa nunca une el PR ni usa --force: eso lo decides tú.
 //
-// El inspector solo mira: nexa le prepara los cambios en un archivo (no necesita correr comandos)
-// y compara el git status antes y después. Si tocó algún archivo, la revisión se anula.
+// Las piezas 2 y 3 (reviewWork, publishWork) también las usa `nexa task run`.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runAgent } from "../agents/run.js";
 import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
+import type { ResolvedConfig } from "../config/schema.js";
 import { NexaError } from "../errors.js";
 import { run, tryRun } from "../exec.js";
 import { renderPrompt } from "../prompts/render.js";
 import { evaluateReview, type Evaluation, type Finding } from "../review/review.js";
-import { checkSpec } from "../spec/check.js";
+import { checkSpec, type CheckResult } from "../spec/check.js";
 import { parseTaskBranch } from "../tasks/checks.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
-import { prBody, prTitle } from "../tasks/pr.js";
 import { gitChanges, newChanges } from "../tasks/git.js";
-import { checkTask, printLine } from "./task-check.js";
+import { prBody, prTitle } from "../tasks/pr.js";
+import { checkTask, printLine, type CheckVerdict } from "./task-check.js";
 
 const REVIEWER_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_CORRECTIONS = 2; // si el formulario viene mal llenado, se le pide corregirlo hasta 2 veces
+
+export type PassedEvaluation = Extract<Evaluation, { valid: true }>;
+
+// Todo lo que hace falta saber de un task, a partir de su mesa de trabajo.
+export interface TaskContext {
+  root: string; // la mesa de trabajo
+  config: ResolvedConfig;
+  number: number;
+  slug: string;
+  branch: string;
+  specRel: string; // specs/<n>-<nombre>/spec.md
+  spec: CheckResult;
+}
+
+export function taskContext(root: string): TaskContext {
+  const branch = run("git", ["branch", "--show-current"], { cwd: root });
+  const task = parseTaskBranch(branch);
+  if (!task) throw new NexaError(`La rama "${branch}" no es task/<n>-<nombre>. Entra a la mesa de trabajo del task.`);
+  const specRel = join("specs", `${task.number}-${task.slug}`, "spec.md");
+  if (!existsSync(join(root, specRel))) throw new NexaError(`No encuentro el plano del task en ${specRel}`);
+  const spec = checkSpec(readFileSync(join(root, specRel), "utf8"));
+  if (!spec.ok) throw new NexaError(`El plano archivado no pasa el inspector de planos. Revísalo con: nexa check-spec ${specRel}`);
+  return { root, config: loadConfig(root), number: task.number, slug: task.slug, branch, specRel, spec };
+}
 
 export async function runTaskSubmit(): Promise<void> {
   const root = findRepoRoot();
   if (!root) throw new NexaError("No estás dentro de un repo git. Corre esto dentro de la mesa de trabajo de un task.");
 
-  // ---------- 1. Control de calidad sin IA ----------
   console.log("1. Control de calidad (task check)");
   const check = checkTask(root, printLine);
   if (!check.ok) {
@@ -40,31 +63,47 @@ export async function runTaskSubmit(): Promise<void> {
     console.log("\n✗ NO SE ENTREGA · el control de calidad no pasa. Arregla lo marcado con ✗ (puedes repetir con: nexa task check)");
     return;
   }
-  const sha = check.sha;
-  const task = parseTaskBranch(run("git", ["branch", "--show-current"], { cwd: root }))!;
+  const ctx = taskContext(root);
 
-  // ---------- 2. El inspector ----------
-  const config = loadConfig(root);
-  const reviewer = config.roles.reviewer;
-  console.log(`\n2. Inspector (${reviewer.agent}${reviewer.model ? ` · ${reviewer.model}` : ""})`);
+  console.log(`\n2. ${reviewerLabel(ctx)}`);
+  const evaluation = await reviewWork(ctx, check.sha);
+  printReview(evaluation);
+  if (evaluation.verdict === "NO_PASA") {
+    process.exitCode = 1;
+    console.log(`\n✗ NO PASA · corrige lo marcado, haz commit y vuelve a correr: nexa task submit`);
+    console.log(`  Formulario completo: ${join(NEXA_DIR, "review", `${check.sha}.json`)}`);
+    return;
+  }
+  console.log(`\n✓ PASA · commit ${check.sha.slice(0, 7)} revisado por el inspector`);
 
-  const specRel = join("specs", `${task.number}-${task.slug}`, "spec.md");
-  if (!existsSync(join(root, specRel))) throw new NexaError(`No encuentro el plano del task en ${specRel}`);
-  const spec = checkSpec(readFileSync(join(root, specRel), "utf8"));
-  if (!spec.ok) throw new NexaError(`El plano archivado no pasa el inspector de planos. Revísalo con: nexa check-spec ${specRel}`);
+  console.log("\n3. Publicar");
+  const prUrl = await publishWork(ctx, check, evaluation);
+  console.log(`\n✓ ENTREGADO · ${prUrl}`);
+  console.log(`  Revisa el PR y únelo tú cuando te convenza: al unirlo se cierra el issue #${ctx.number}.`);
+}
 
-  // Lo que el inspector va a leer: los cambios respecto a la base, preparados por nexa.
+export function reviewerLabel(ctx: TaskContext): string {
+  const r = ctx.config.roles.reviewer;
+  return `Inspector (${r.agent}${r.model ? ` · ${r.model}` : ""})`;
+}
+
+// ---------- 2. El inspector ----------
+// Devuelve un formulario bien llenado (con veredicto) o lanza un error si no se pudo.
+export async function reviewWork(ctx: TaskContext, sha: string): Promise<PassedEvaluation> {
+  const { root, config, specRel, spec } = ctx;
+
+  // Lo que el inspector va a leer: los cambios respecto a la base, preparados por nexa
+  // (con la llave "write" la IA puede leer y escribir, pero no correr comandos como git diff).
   const reviewDirRel = join(NEXA_DIR, "review");
   mkdirSync(join(root, reviewDirRel), { recursive: true });
   const diffRel = join(reviewDirRel, `${sha}.diff`);
   const formRel = join(reviewDirRel, `${sha}.json`);
-  const base = `origin/${config.base_branch}`;
-  writeFileSync(join(root, diffRel), run("git", ["diff", `${base}...HEAD`], { cwd: root }) + "\n");
+  writeFileSync(join(root, diffRel), run("git", ["diff", `origin/${config.base_branch}...HEAD`], { cwd: root }) + "\n");
   rmSync(join(root, formRel), { force: true }); // un formulario viejo de este mismo commit no cuenta
 
   const before = gitChanges(root);
+  const beforeHead = run("git", ["rev-parse", "HEAD"], { cwd: root });
   let problems: string[] = [];
-  let evaluation: Evaluation | null = null;
 
   for (let attempt = 0; attempt <= MAX_CORRECTIONS; attempt++) {
     const prompt = renderPrompt("reviewer", {
@@ -87,44 +126,38 @@ export async function runTaskSubmit(): Promise<void> {
           `\n  nexa no deshace nada por su cuenta: revisa esos cambios (git diff) y descártalos si no son tuyos.`,
       );
     }
+    if (run("git", ["rev-parse", "HEAD"], { cwd: root }) !== beforeHead) {
+      throw new NexaError("Hubo commits durante la revisión, así que se anula. Revisa el historial (git log) y vuelve a intentar.");
+    }
     if (r.exitCode !== 0) {
       throw new NexaError(`El inspector terminó con error (código ${r.exitCode}):\n  ${r.stderr.trim().split("\n").slice(-5).join("\n  ")}`);
     }
 
     const formPath = join(root, formRel);
-    evaluation = existsSync(formPath)
+    const evaluation: Evaluation = existsSync(formPath)
       ? evaluateReview(readFileSync(formPath, "utf8"), spec.criteria)
       : { valid: false, problems: [`no escribiste el archivo ${formRel}`] };
     console.log(`    (${Math.round((Date.now() - started) / 1000)}s)`);
-    if (evaluation.valid) break;
+    if (evaluation.valid) return evaluation;
     problems = evaluation.problems;
     console.log("  ✗ Formulario mal llenado:");
     problems.forEach((p) => console.log(`      - ${p}`));
   }
 
-  if (!evaluation || !evaluation.valid) {
-    throw new NexaError(`El inspector no llenó bien el formulario después de ${MAX_CORRECTIONS} correcciones. Vuelve a intentar: nexa task submit`);
-  }
+  throw new NexaError(`El inspector no llenó bien el formulario después de ${MAX_CORRECTIONS} correcciones. Vuelve a intentar.`);
+}
 
-  printReview(evaluation);
-  if (evaluation.verdict === "NO_PASA") {
-    process.exitCode = 1;
-    console.log(`\n✗ NO PASA · corrige lo marcado, haz commit y vuelve a correr: nexa task submit`);
-    console.log(`  Formulario completo: ${formRel}`);
-    return;
-  }
-
-  console.log(`\n✓ PASA · commit ${sha.slice(0, 7)} revisado por el inspector`);
-
-  // ---------- 3. Publicar ----------
-  console.log("\n3. Publicar");
+// ---------- 3. Publicar ----------
+// Sube exactamente el commit revisado y abre o actualiza el PR. Devuelve la URL del PR.
+export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluation: PassedEvaluation): Promise<string> {
+  const { root, config, branch, number, specRel, spec } = ctx;
+  const sha = check.sha;
   const git = (...args: string[]) => run("git", args, { cwd: root });
-  const branch = `task/${task.number}-${task.slug}`;
 
-  // Solo se publica lo que se revisó: si hubo commits durante la revisión, hay que revisar de nuevo.
+  // Solo se publica lo que se revisó: si hubo commits después, hay que revisar de nuevo.
   const head = git("rev-parse", "HEAD");
   if (head !== sha) {
-    throw new NexaError(`Hubo commits durante la revisión (revisado ${sha.slice(0, 7)}, ahora ${head.slice(0, 7)}). Vuelve a correr: nexa task submit`);
+    throw new NexaError(`Hubo commits después de la revisión (revisado ${sha.slice(0, 7)}, ahora ${head.slice(0, 7)}). Vuelve a entregar.`);
   }
 
   // Subir exactamente ese commit. Sin --force: si GitHub tiene algo que tú no, nexa se detiene.
@@ -139,22 +172,15 @@ export async function runTaskSubmit(): Promise<void> {
   console.log(`  ✓ Rama subida: ${branch} @ ${sha.slice(0, 7)}`);
 
   const repoUrl = (JSON.parse(run("gh", ["repo", "view", "--json", "url"], { cwd: root })) as { url: string }).url;
-  const subjects = git("log", "--no-merges", "--format=%s", `${base}..${sha}`).split("\n").filter(Boolean);
+  const subjects = git("log", "--no-merges", "--format=%s", `origin/${config.base_branch}..${sha}`).split("\n").filter(Boolean);
   const title = prTitle(subjects, spec.title!);
-  const body = prBody({
-    issue: task.number,
-    specUrl: `${repoUrl}/blob/${branch}/${specRel}`,
-    sha,
-    review: evaluation,
-    checks: check.checks,
-  });
+  const body = prBody({ issue: number, specUrl: `${repoUrl}/blob/${branch}/${specRel}`, sha, review: evaluation, checks: check.checks });
 
   // ¿Ya hay un PR abierto para esta rama? (pasa al volver a entregar después de corregir)
   const open = JSON.parse(
     tryRun("gh", ["pr", "list", "--head", branch, "--state", "open", "--json", "number,url"], { cwd: root }) ?? "[]",
   ) as { number: number; url: string }[];
 
-  let prUrl: string;
   if (open.length) {
     // Con la API directa y no con `gh pr edit`: algunas versiones de gh fallan al editar
     // porque intentan leer "Projects (classic)", que GitHub ya retiró.
@@ -162,36 +188,33 @@ export async function runTaskSubmit(): Promise<void> {
       cwd: root,
       input: JSON.stringify({ title, body }),
     });
-    prUrl = open[0].url;
     console.log(`  ✓ PR #${open[0].number} actualizado con el nuevo reporte`);
-  } else {
-    prUrl = run("gh", ["pr", "create", "--base", config.base_branch, "--head", branch, "--title", title, "--body-file", "-"], {
-      cwd: root,
-      input: body,
-    });
-    console.log(`  ✓ PR creado: ${title}`);
+    return open[0].url;
   }
-
-  console.log(`\n✓ ENTREGADO · ${prUrl}`);
-  console.log(`  Revisa el PR y únelo tú cuando te convenza: al unirlo se cierra el issue #${task.number}.`);
+  const url = run("gh", ["pr", "create", "--base", config.base_branch, "--head", branch, "--title", title, "--body-file", "-"], {
+    cwd: root,
+    input: body,
+  });
+  console.log(`  ✓ PR creado: ${title}`);
+  return url;
 }
 
-function printReview(e: Extract<Evaluation, { valid: true }>) {
+export function printReview(e: PassedEvaluation, pad = "  ") {
   for (const c of e.review.criterios) {
-    console.log(`  ${c.cumple ? "✓" : "✗"} ${c.id.padEnd(6)} ${oneLine(c.evidencia)}`);
+    console.log(`${pad}${c.cumple ? "✓" : "✗"} ${c.id.padEnd(6)} ${oneLine(c.evidencia)}`);
   }
   const show = (label: string, list: Finding[]) => {
     if (!list.length) return;
-    console.log(`\n  ${label}:`);
+    console.log(`\n${pad}${label}:`);
     for (const h of list) {
       const where = h.archivo ? `${h.archivo}${h.linea ? `:${h.linea}` : ""} · ` : "";
-      console.log(`    - ${where}${oneLine(h.problema)}`);
-      if (h.como_arreglar) console.log(`      → ${oneLine(h.como_arreglar)}`);
+      console.log(`${pad}  - ${where}${oneLine(h.problema)}`);
+      if (h.como_arreglar) console.log(`${pad}    → ${oneLine(h.como_arreglar)}`);
     }
   };
   show("Hallazgos que bloquean", e.blocking);
   show("Sugerencias (opcionales)", e.suggestions);
-  console.log(`\n  Resumen del inspector: ${oneLine(e.review.resumen)}`);
+  console.log(`\n${pad}Resumen del inspector: ${oneLine(e.review.resumen)}`);
 }
 
 function correctionsBlock(formRel: string, problems: string[]): string {

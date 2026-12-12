@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import type { ZodError, ZodType } from "zod";
 import { ConfigError } from "../errors.js";
-import { DEFAULT_AGENTS, DEFAULT_BASE_BRANCH, DEFAULT_ROLES } from "./defaults.js";
+import { DEFAULT_AGENTS, DEFAULT_BASE_BRANCH, DEFAULT_CODER_MINUTES, DEFAULT_ROLES } from "./defaults.js";
 import { findRepoRoot, globalConfigPath, PROJECT_CONFIG_FILE } from "./paths.js";
 import {
   AgentSchema,
@@ -82,6 +82,7 @@ export function loadConfig(cwd: string = process.cwd()): ResolvedConfig {
     roles,
     base_branch: project?.base_branch ?? DEFAULT_BASE_BRANCH,
     commands: project?.commands ?? {},
+    limits: { coder_minutes: project?.limits?.coder_minutes ?? DEFAULT_CODER_MINUTES },
     sources: {
       global: global ? globalFile : null,
       project: project ? projectFile : null,
