@@ -27,6 +27,18 @@ export function runUpdate(opts: { check?: boolean }): void {
     throw new NexaError(`nexa no está instalado desde un clon de git (${installRoot}). Reinstálalo como dice el README.`);
   }
 
+  // --- ¿Es la copia de desarrollo? ---
+  // Se revisa antes que la versión: después de un release, la copia de desarrollo ya trae la versión
+  // nueva en su package.json y diría «tienes la más nueva» aunque la instalación publicada siga atrás.
+  const branch = git("branch", "--show-current");
+  if (branch) {
+    throw new NexaError(
+      `Este nexa corre desde una copia de desarrollo (${installRoot}, rama ${branch}).\n` +
+        `  nexa update no cambia esa carpeta ni revisa la instalación publicada.\n` +
+        `  Para actualizar la publicada, corre nexa update con el nexa instalado (no con la copia de desarrollo).`,
+    );
+  }
+
   // --- ¿Hay una versión nueva? ---
   // --force: si una etiqueta se movió en GitHub, gana la de GitHub.
   git("fetch", "--quiet", "--tags", "--force", "origin");
@@ -47,14 +59,6 @@ export function runUpdate(opts: { check?: boolean }): void {
   }
 
   // --- ¿Es una instalación que se puede actualizar sola? ---
-  const branch = git("branch", "--show-current");
-  if (branch) {
-    throw new NexaError(
-      `Este nexa corre desde una copia de desarrollo (${installRoot}, rama ${branch}).\n` +
-        `  nexa update no cambia esa carpeta: ahí actualiza con git pull y npm run build.\n` +
-        `  Para una instalación que se actualiza sola, sigue «Instalación» en el README.`,
-    );
-  }
   const dirty = git("status", "--porcelain");
   if (dirty) {
     throw new NexaError(`La instalación de nexa tiene cambios sin commit, no la toco:\n${dirty}`);
