@@ -2,6 +2,12 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.2.0 — 2026-12-11
+
+### Nuevo
+
+- **update:** nexa update cambia la instalación a la última versión (b290cd8)
+
 ## v0.1.0 — 2026-12-11
 
 ### Nuevo
