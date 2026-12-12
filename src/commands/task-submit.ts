@@ -48,7 +48,7 @@ export function taskContext(root: string): TaskContext {
   const specRel = join("specs", `${task.number}-${task.slug}`, "spec.md");
   if (!existsSync(join(root, specRel))) throw new NexaError(`No encuentro el plano del task en ${specRel}`);
   const spec = checkSpec(readFileSync(join(root, specRel), "utf8"));
-  if (!spec.ok) throw new NexaError(`El plano archivado no pasa el inspector de planos. Revísalo con: nexa check-spec ${specRel}`);
+  if (!spec.ok) throw new NexaError(`El plano archivado no pasa check-spec. Revísalo con: nexa check-spec ${specRel}`);
   return { root, config: loadConfig(root), number: task.number, slug: task.slug, branch, specRel, spec };
 }
 
