@@ -112,7 +112,7 @@ export function runTaskOpen(slug: string): void {
   console.log(`\n✓ Task #${number} abierto: ${check.title}`);
   console.log(`  Issue: ${issueUrl}`);
   console.log(`  Mesa:  ${names.worktree}`);
-  console.log(`  Siguiente: nexa task run ${number}   (paso 10, aún no construido)`);
+  console.log(`  Siguiente: nexa task run ${number}   (la IA programa, nexa revisa y abre el PR)`);
 }
 
 function listDrafts(root: string): string[] {

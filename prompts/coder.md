@@ -15,7 +15,7 @@ El plano completo, lo que se acordó y cómo se va a revisar, está en:
 1. Lee el plano completo, en especial "Criterios de aceptación" y "Fuera de alcance". Si junto al plano hay un `entrevista.md`, léelo también para entender el contexto.
 2. Lee el código del proyecto que vas a tocar, para seguir su estilo.
 3. Implementa exactamente lo que pide el plano. Nada de lo que está en "Fuera de alcance", y no cambies código que no haga falta.
-4. Si el proyecto tiene pruebas, escribe al menos una por cada criterio, con el id en el nombre. Por ejemplo, una prueba llamada `CA-1: …`.
+4. Si el proyecto tiene pruebas, escribe al menos una por cada criterio, con el número del task y el id del criterio en el nombre. Por ejemplo, una prueba llamada `#{{numero}} CA-1: …`. Los criterios se numeran por task, así que otros tasks también tienen un CA-1.
 5. Corre los comandos del proyecto y asegúrate de que pasen:
 {{comandos}}
 6. Guarda todo en commits con formato Conventional Commits: `tipo(tema): descripción`, en minúsculas y en una línea corta. Por ejemplo: `feat(score): agregar removeGoal`. Al terminar no debe quedar nada sin commit (`git status` limpio).

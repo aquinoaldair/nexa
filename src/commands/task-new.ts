@@ -180,5 +180,5 @@ function printSummary(draft: DraftPaths, result: CheckResult) {
   console.log(`    entrevista.md   el resumen de la plática`);
   console.log(`    spec.md         el plano: revísalo, puedes editarlo a mano`);
   console.log(`\n  Si lo editas, vuelve a revisarlo con: nexa check-spec ${draft.rel.spec}`);
-  console.log(`  Siguiente: nexa task open ${draft.slug}   (paso 6, aún no construido: issue y rama en GitHub)`);
+  console.log(`  Siguiente: nexa task open ${draft.slug}   (issue, rama y mesa de trabajo en GitHub)`);
 }
