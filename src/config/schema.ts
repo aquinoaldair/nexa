@@ -71,6 +71,7 @@ export const ProjectConfigSchema = z
     base_branch: z.string().min(1).optional(),
     commands: z
       .object({
+        setup: z.string().min(1).optional(),
         build: z.string().min(1).optional(),
         lint: z.string().min(1).optional(),
         test: z.string().min(1).optional(),
@@ -93,7 +94,7 @@ export interface ResolvedConfig {
   agents: Record<string, Agent>;
   roles: Record<RoleName, Role>;
   base_branch: string;
-  commands: { build?: string; lint?: string; test?: string };
+  commands: { setup?: string; build?: string; lint?: string; test?: string };
   limits: { coder_minutes: number };
   sources: { global: string | null; project: string | null };
 }

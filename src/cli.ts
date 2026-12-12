@@ -13,6 +13,7 @@ import { runTaskOpen } from "./commands/task-open.js";
 import { runTaskCheck } from "./commands/task-check.js";
 import { runTaskSubmit } from "./commands/task-submit.js";
 import { runTaskRun } from "./commands/task-run.js";
+import { runTaskSetup } from "./commands/task-setup.js";
 import { runUpdate } from "./commands/update.js";
 import { NexaError } from "./errors.js";
 
@@ -71,8 +72,13 @@ task
   .action((slug) => runTaskOpen(slug));
 
 task
+  .command("setup")
+  .description("Prepara la mesa de trabajo con commands.setup (instalar dependencias, copiar un .env...)")
+  .action(() => runTaskSetup());
+
+task
   .command("check")
-  .description("Control de calidad sin IA, dentro de la mesa de trabajo: orden, commits, choques y pruebas")
+  .description("Control de calidad sin IA, dentro de la mesa de trabajo: orden, commits, choques, dependencias y pruebas")
   .option("--json", "salida en JSON (para otros programas)")
   .action((opts) => runTaskCheck(opts));
 

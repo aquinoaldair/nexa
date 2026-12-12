@@ -10,15 +10,16 @@
 //   Si se agotan los intentos: se detiene sin PR y deja todo en la mesa para que tú decidas.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { runAgent, type AgentResult } from "../agents/run.js";
 import { findRepoRoot } from "../config/paths.js";
 import { AgentError, NexaError } from "../errors.js";
-import { run } from "../exec.js";
 import { renderPrompt } from "../prompts/render.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
 import { feedbackFromCheck, feedbackFromReview, feedbackFromTimeout } from "../tasks/feedback.js";
 import { worksRoot } from "../tasks/names.js";
+import { mainRepoRoot } from "../tasks/project-command.js";
+import { runSetup, setupReason } from "../tasks/setup.js";
 import { checkTask, printLine } from "./task-check.js";
 import { printReview, publishWork, reviewerLabel, reviewWork, taskContext, type TaskContext } from "./task-submit.js";
 
@@ -37,6 +38,18 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   console.log(`Task #${number}: ${ctx.spec.title}`);
   console.log(`  Mesa:   ${root}`);
   console.log(`  Coder:  ${coder.agent}${coder.model ? ` · ${coder.model}` : ""} (hasta ${minutes} min por intento, máximo ${MAX_ATTEMPTS} intentos)`);
+
+  // Antes del primer intento: la mesa debe tener sus dependencias, o el coder no puede ni correr las pruebas.
+  const setupCmd = config.commands.setup;
+  const reason = setupCmd ? setupReason(root, setupCmd) : null;
+  if (setupCmd && reason) {
+    console.log(`\n  · Preparando la mesa (${reason}): ${setupCmd}`);
+    const r = runSetup(root, setupCmd);
+    if (!r.ok) {
+      throw new NexaError(`setup falló; el coder no puede trabajar en una mesa sin dependencias:\n  ${r.detail}\n  Arréglalo y corre nexa task setup dentro de la mesa.`);
+    }
+    console.log(`  ✓ Mesa lista (${r.detail})`);
+  }
 
   // La foto del plano: si cambia, el coder tocó el contrato.
   const specPath = join(root, ctx.specRel);
@@ -130,7 +143,7 @@ function findWorktree(number: number): string {
   const here = findRepoRoot();
   if (!here) throw new NexaError("No estás dentro de un repo git.");
   // --git-common-dir apunta al .git del repo principal, aunque estés dentro de una mesa.
-  const mainRoot = dirname(run("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: here }));
+  const mainRoot = mainRepoRoot(here);
   const dir = worksRoot(mainRoot);
   const entry = existsSync(dir) ? readdirSync(dir).find((d) => d.startsWith(`${number}-`)) : undefined;
   if (!entry) throw new NexaError(`No encuentro la mesa de trabajo del task #${number} en ${dir}. ¿Lo abriste con nexa task open?`);

@@ -1,0 +1,60 @@
+// Correr los comandos del proyecto (los de .nexa.yml: setup, build, lint, test) dentro de una mesa.
+//
+// Estos SÍ pasan por la terminal (shell): los escribiste tú (texto confiable) y pueden necesitar
+// cosas como "composer install && npm ci". Los prompts de IA, nunca.
+
+import { spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { run } from "../exec.js";
+import { failureSummary } from "./checks.js";
+
+export const COMMAND_TIMEOUT_MS = 15 * 60 * 1000;
+
+export interface CommandResult {
+  ok: boolean;
+  detail: string;
+}
+
+// El repo principal (tu carpeta), visto desde cualquier mesa: --git-common-dir apunta a su .git.
+export function mainRepoRoot(cwd: string): string {
+  return dirname(run("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd }));
+}
+
+// Corre un comando del proyecto en `cwd`. La salida completa queda en <logDir>/<name>.log.
+// Variables para el comando: NEXA_REPO_ROOT (tu carpeta principal), útil para copiar un .env:
+//   cp "$NEXA_REPO_ROOT/.env" .env
+export function runProjectCommand(cwd: string, name: string, cmd: string, logDir: string): CommandResult {
+  const started = Date.now();
+  const r = spawnSync(cmd, {
+    cwd,
+    shell: true,
+    encoding: "utf8",
+    timeout: COMMAND_TIMEOUT_MS,
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, NEXA_REPO_ROOT: mainRepoRoot(cwd) },
+  });
+  const secs = ((Date.now() - started) / 1000).toFixed(1);
+  const output = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+
+  mkdirSync(logDir, { recursive: true });
+  const logFile = join(logDir, `${name}.log`);
+  writeFileSync(logFile, `$ ${cmd}\n\n${output}`);
+  const logRel = relative(cwd, logFile);
+
+  if (r.error && (r.error as NodeJS.ErrnoException).code === "ETIMEDOUT") {
+    return { ok: false, detail: `${cmd} · no terminó en ${COMMAND_TIMEOUT_MS / 60000} min (log: ${logRel})` };
+  }
+  if (r.status === 0) return { ok: true, detail: `${cmd} · ${secs}s` };
+  return {
+    ok: false,
+    detail: `${cmd} · falló (código ${r.status}) en ${secs}s\n${indent(failureSummary(output))}\n      Log completo: ${logRel}`,
+  };
+}
+
+export function indent(text: string): string {
+  return text
+    .split("\n")
+    .map((l) => `        ${l}`)
+    .join("\n");
+}

@@ -25,6 +25,7 @@ El plano completo, lo que se acordó y cómo se va a revisar, está en:
 
 - No modifiques nada dentro de `specs/`. El plano es el contrato: si algo del plano te parece imposible o equivocado, implementa lo que sí puedas y explícalo en el mensaje de un commit.
 - No toques la carpeta `.nexa/`.
+- Las dependencias del proyecto ya están instaladas en esta mesa. Si necesitas una nueva, agrégala con el gestor del proyecto (`npm install <paquete>`, `composer require <paquete>`, `flutter pub add <paquete>`…) para que cambien el manifiesto y el lockfile, y haz commit de los dos: nexa vuelve a preparar la mesa cuando cambian.
 - No cambies de rama, no hagas push y no abras pull requests: de eso se encarga nexa.
 - Puedes reescribir tus propios commits (por ejemplo con `git commit --amend` o `git reset --soft`), pero nunca el commit del plano (`docs(spec): …`) ni nada que ya esté en `origin`.
 - Después de que termines, nexa revisa tu trabajo: primero con reglas fijas (commits, choques con la rama base y pruebas) y luego con un inspector que lo compara con el plano criterio por criterio.

@@ -134,7 +134,8 @@ La primera vez, `nexa init` también crea la configuración global en `~/.config
 | `nexa task new "<idea>" [--slug <nombre>]` | Entrevista interactiva, luego el dibujante escribe el plano y `check-spec` lo revisa (con hasta 2 correcciones automáticas). Deja un borrador en `.nexa/drafts/<nombre>/`. | Sí |
 | `nexa task new … --reuse-interview` | Rehace el plano a partir de una entrevista ya guardada, sin repetirla. | Sí |
 | `nexa task new … --force` | Reemplaza un borrador que ya existe con ese nombre. | Sí |
-| `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub. Después crea el issue, la rama `task/<n>-<nombre>` y la mesa de trabajo, archiva el plano en `specs/<n>-<nombre>/`, hace push y borra el borrador. | No |
+| `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub. Después crea el issue, la rama `task/<n>-<nombre>` y la mesa de trabajo, archiva el plano en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara la mesa con `commands.setup`. | No |
+| `nexa task setup` | Corre `commands.setup` a mano dentro de la mesa: para una mesa creada antes de configurarlo o para repararla. | No |
 | `nexa task check [--json]` | Control de calidad dentro de la mesa de trabajo (ver abajo). Rápido; córrelo las veces que quieras. | No |
 | `nexa task submit` | `task check`, luego el inspector y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). | Sí |
 | `nexa task run <n>` | Todo el ciclo: coder → check → inspector → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier mesa de trabajo. | Sí |
@@ -160,6 +161,7 @@ La primera vez, `nexa init` también crea la configuración global en `~/.config
 | Hay trabajo | ¿Hay cambios de código, además del plano? |
 | Commits convencionales | ¿Todos los mensajes cumplen `tipo(tema): descripción`? |
 | Encaja con la obra | ¿Se puede unir a `origin/<base>` sin choques? Se prueba en memoria. |
+| setup | Si cambiaron los archivos de dependencias (o nunca se preparó la mesa), vuelve a correr `commands.setup`. Si no, se salta. |
 | build / lint / test | ¿Pasan los comandos de `.nexa.yml`? Solo se corren si todo lo anterior pasó. |
 
 El veredicto se guarda atado al commit exacto (`.nexa/check/<sha>.json`): si cambias una línea, hay que revisar de nuevo.
@@ -209,6 +211,7 @@ roles:
 base_branch: main
 
 commands:
+  setup: "npm ci"
   build: "npm run build"
   lint: "npm run lint"
   test: "npm test"
@@ -222,6 +225,23 @@ limits:
 # roles:
 #   coder: { agent: claude, model: opus }
 ```
+
+### Preparar la mesa: `commands.setup`
+
+La mesa de trabajo de cada task es un `git worktree`: **solo trae lo que está en git**. Las dependencias instaladas (`node_modules/`, `vendor/`…) y archivos como `.env` no llegan, y sin ellos las pruebas fallan por algo que no es culpa del coder. `setup` es el comando que los trae:
+
+| Stack | `setup` típico |
+|---|---|
+| React / Vue | `npm ci` (o `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`) |
+| Laravel | `composer install && npm ci && cp "$NEXA_REPO_ROOT/.env" .env` |
+| Flutter | `flutter pub get` |
+
+- **Cuándo corre:** al final de `task open`, antes del primer intento de `task run` si la mesa no está lista, y en `task check` cuando cambian los archivos de dependencias (`package.json`, `composer.lock`, `pubspec.yaml`…). A mano: `nexa task setup`.
+- **`$NEXA_REPO_ROOT`** es tu carpeta principal, para copiar desde ahí lo que git no trae.
+- Si setup deja archivos que git no ignora, falla y te dice cuáles: agrégalos a `.gitignore`.
+- `nexa init` lo propone según lo que encuentre en el proyecto.
+
+> **Ojo con el `.env`:** copiarlo trae tus secretos locales a la mesa, donde la IA trabaja con la llave `full` (puede correr comandos). Para las pruebas, mejor un `.env` con valores falsos; en Laravel, por ejemplo, con una base SQLite en memoria.
 
 ### Agregar otro agente
 
@@ -278,6 +298,7 @@ mi-proyecto/
 ├── .nexa/                          ← borradores, logs y veredictos (ignorado por git)
 │   ├── drafts/<nombre>/            ← entrevista.md y spec.md antes de task open
 │   ├── check/                      ← veredictos de task check y logs de las pruebas
+│   ├── setup/  setup.json          ← log de setup y la huella de las dependencias (en cada mesa)
 │   ├── review/                     ← cambios preparados y formularios del inspector
 │   └── run/                        ← salida de cada intento del coder
 └── specs/<n>-<nombre>/             ← el plano archivado (en la rama del task)

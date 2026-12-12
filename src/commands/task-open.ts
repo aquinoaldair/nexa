@@ -6,7 +6,10 @@
 //   D. Archivar el plano en specs/<n>-<nombre>/, commit y push
 //   E. Poner en el issue el link al plano archivado
 //   F. Tirar el borrador: ya es oficial
+//   G. Preparar la mesa con commands.setup (si está configurado)
 //
+// setup va al final a propósito: si falla, el task ya es oficial y no hay que deshacer nada en
+// GitHub; solo arreglas lo que falló y corres `nexa task setup` dentro de la mesa.
 // No usa IA: todo es git, gh y código de nexa.
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -18,6 +21,7 @@ import { run, tryRun } from "../exec.js";
 import { checkSpec } from "../spec/check.js";
 import { draftPaths, NEXA_DIR } from "../tasks/drafts.js";
 import { issueBody, issueNumberFromUrl, taskNames, worksRoot } from "../tasks/names.js";
+import { runSetup } from "../tasks/setup.js";
 
 const ok = (msg: string) => console.log(`  ✓ ${msg}`);
 
@@ -109,9 +113,26 @@ export function runTaskOpen(slug: string): void {
   rmSync(draft.dir, { recursive: true, force: true });
   ok("Borrador eliminado (ya es oficial)");
 
+  // ---------- G. Preparar la mesa ----------
+  const setupCmd = config.commands.setup;
+  let setupFailed = false;
+  if (setupCmd) {
+    console.log(`  · Preparando la mesa: ${setupCmd}`);
+    const r = runSetup(names.worktree, setupCmd);
+    setupFailed = !r.ok;
+    console.log(r.ok ? `  ✓ Mesa lista (${r.detail})` : `  ✗ ${r.detail}`);
+  }
+
   console.log(`\n✓ Task #${number} abierto: ${check.title}`);
   console.log(`  Issue: ${issueUrl}`);
   console.log(`  Mesa:  ${names.worktree}`);
+  if (setupFailed) {
+    console.log(`\n⚠ La mesa no quedó lista: setup falló.`);
+    console.log(`  Arregla lo que falló y, dentro de la mesa, corre: nexa task setup`);
+    console.log(`  Después: nexa task run ${number}`);
+    process.exitCode = 1;
+    return;
+  }
   console.log(`  Siguiente: nexa task run ${number}   (la IA programa, nexa revisa y abre el PR)`);
 }
 

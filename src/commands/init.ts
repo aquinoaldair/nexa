@@ -8,10 +8,12 @@ import { ConfigError } from "../errors.js";
 import { findRepoRoot, globalConfigPath, PROJECT_CONFIG_FILE } from "../config/paths.js";
 import { ensureGitignored } from "../tasks/drafts.js";
 
-interface DetectedCommands {
+export interface DetectedCommands {
+  setup?: string;
   build?: string;
   lint?: string;
   test?: string;
+  copiesEnv: boolean; // setup copia el .env de tu carpeta principal (para avisarlo en el archivo)
   source: string; // de dónde los sacamos, para decírselo al usuario
 }
 
@@ -24,38 +26,78 @@ function readJson(file: string): Record<string, unknown> | null {
   }
 }
 
-// Mira qué tipo de proyecto es y propone sus comandos de build/lint/test.
-function detectCommands(root: string): DetectedCommands {
+// Mira qué tipo de proyecto es y propone sus comandos. Un proyecto puede tener varias partes
+// (Laravel trae composer.json Y package.json), así que se combinan en vez de quedarse con la primera.
+export function detectCommands(root: string): DetectedCommands {
+  const has = (f: string) => existsSync(join(root, f));
+  const setup: string[] = [];
+  const sources: string[] = [];
+  let build: string | undefined;
+  let lint: string | undefined;
+  let test: string | undefined;
+
+  // PHP / Laravel
+  const composer = readJson(join(root, "composer.json"));
+  if (composer) {
+    sources.push("composer.json");
+    setup.push("composer install");
+    const scripts = (composer.scripts ?? {}) as Record<string, unknown>;
+    if (has("artisan")) test = "php artisan test";
+    else if (scripts.test) test = "composer test";
+    if (scripts.lint) lint = "composer lint";
+  }
+
+  // JavaScript / TypeScript (React, Vue, Node...)
   const pkg = readJson(join(root, "package.json"));
   if (pkg) {
     // El lockfile delata qué gestor de paquetes usa el proyecto.
-    const pm = existsSync(join(root, "pnpm-lock.yaml"))
-      ? "pnpm"
-      : existsSync(join(root, "yarn.lock"))
-        ? "yarn"
-        : "npm";
+    const pm = has("pnpm-lock.yaml") ? "pnpm" : has("yarn.lock") ? "yarn" : "npm";
+    sources.push(`package.json (${pm})`);
+    setup.push(
+      pm === "pnpm"
+        ? "pnpm install --frozen-lockfile"
+        : pm === "yarn"
+          ? "yarn install --frozen-lockfile"
+          : has("package-lock.json")
+            ? "npm ci"
+            : "npm install",
+    );
     const scripts = (pkg.scripts ?? {}) as Record<string, string>;
     const run = (s: string) => (pm === "npm" && s === "test" ? "npm test" : `${pm} run ${s}`);
-    return {
-      build: scripts.build ? run("build") : undefined,
-      lint: scripts.lint ? run("lint") : undefined,
-      test: scripts.test ? run("test") : undefined,
-      source: `package.json (${pm})`,
-    };
+    if (scripts.build) build = run("build");
+    if (scripts.lint && !lint) lint = run("lint");
+    if (scripts.test && !test) test = run("test");
   }
 
-  const composer = readJson(join(root, "composer.json"));
-  if (composer) {
-    const scripts = (composer.scripts ?? {}) as Record<string, unknown>;
-    return {
-      build: undefined,
-      lint: scripts.lint ? "composer lint" : undefined,
-      test: scripts.test ? "composer test" : undefined,
-      source: "composer.json",
-    };
+  // Flutter / Dart
+  if (has("pubspec.yaml")) {
+    sources.push("pubspec.yaml");
+    setup.push("flutter pub get");
+    lint ??= "flutter analyze";
+    test ??= "flutter test";
   }
 
-  return { source: "ninguno (proyecto no reconocido)" };
+  // Un .env que git ignora no llega a la mesa: se copia desde tu carpeta principal.
+  const copiesEnv = has(".env") && isGitignored(root, ".env");
+  if (copiesEnv) setup.push('cp "$NEXA_REPO_ROOT/.env" .env');
+
+  return {
+    setup: setup.length ? setup.join(" && ") : undefined,
+    build,
+    lint,
+    test,
+    copiesEnv,
+    source: sources.length ? sources.join(" + ") : "ninguno (proyecto no reconocido)",
+  };
+}
+
+function isGitignored(root: string, file: string): boolean {
+  try {
+    execFileSync("git", ["check-ignore", "--quiet", file], { cwd: root, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // La rama principal: la que apunta origin/HEAD; si no hay remoto, la rama actual.
@@ -85,9 +127,19 @@ function projectTemplate(baseBranch: string, cmds: DetectedCommands): string {
 # Rama contra la que se crean las ramas de cada task y los PRs.
 base_branch: ${baseBranch}
 
-# Comandos que \`nexa task check\` corre para verificar el trabajo.
-# Detectados desde: ${cmds.source}
+# Comandos del proyecto. Detectados desde: ${cmds.source}
+#   setup: prepara la mesa de trabajo de cada task (la mesa solo trae lo que está en git:
+#          dependencias, .env y demás hay que instalarlos o copiarlos). Corre al abrir el task
+#          y otra vez cuando cambian los archivos de dependencias. $NEXA_REPO_ROOT es tu carpeta.${
+    cmds.copiesEnv
+      ? `
+#          OJO: copia tu .env a la mesa, donde trabaja la IA. Si tiene secretos reales, mejor usa
+#          un .env de pruebas con valores falsos.`
+      : ""
+  }
+#   build, lint, test: lo que \`nexa task check\` corre para verificar el trabajo.
 commands:
+${commandLine("setup", cmds.setup)}
 ${commandLine("build", cmds.build)}
 ${commandLine("lint", cmds.lint)}
 ${commandLine("test", cmds.test)}

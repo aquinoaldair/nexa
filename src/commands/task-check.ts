@@ -5,7 +5,7 @@
 //   3. Hay trabajo         cambios además del plano (specs/)
 //   4. Commits             todos con formato Conventional Commits
 //   5. Encaja con la obra  se puede unir a origin/<base> sin choques
-//   6. Pruebas             build, lint y test de .nexa.yml
+//   6. Pruebas             build, lint y test de .nexa.yml (antes, setup si cambiaron las dependencias)
 //
 // Primero lo barato (1-5, milisegundos); si algo falla ahí, no se corren las pruebas (minutos).
 // El veredicto se guarda atado al commit exacto que se revisó: si cambias algo, hay que volver a revisar.
@@ -18,9 +18,9 @@ import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
 import { run } from "../exec.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
-import { failureSummary, isConventional, parseMergeTreeConflicts, parseTaskBranch } from "../tasks/checks.js";
-
-const COMMAND_TIMEOUT_MS = 15 * 60 * 1000;
+import { isConventional, parseMergeTreeConflicts, parseTaskBranch } from "../tasks/checks.js";
+import { indent, runProjectCommand } from "../tasks/project-command.js";
+import { runSetup, setupReason } from "../tasks/setup.js";
 
 interface CheckLine {
   name: string;
@@ -125,6 +125,21 @@ export function checkTask(root: string, report: (c: CheckLine) => void): CheckVe
   // --- 6. Pruebas: solo si todo lo anterior pasó ---
   const cheapOk = checks.every((c) => c.ok);
   let previousFailed = false;
+
+  // Antes de las pruebas: preparar la mesa si cambiaron las dependencias (o si nunca se preparó).
+  const setupCmd = config.commands.setup;
+  if (setupCmd) {
+    const reason = cheapOk ? setupReason(root, setupCmd) : null;
+    if (!cheapOk) {
+      add({ name: "setup", ok: false, skipped: true, detail: "no se corrió (falló una revisión anterior)" });
+    } else if (!reason) {
+      add({ name: "setup", ok: true, skipped: true, detail: "dependencias sin cambios" });
+    } else {
+      const r = runSetup(root, setupCmd);
+      previousFailed = !r.ok;
+      add({ name: "setup", ok: r.ok, detail: `${reason} → ${r.detail}` });
+    }
+  }
   for (const name of ["build", "lint", "test"] as const) {
     const cmd = config.commands[name];
     if (!cmd) {
@@ -135,36 +150,12 @@ export function checkTask(root: string, report: (c: CheckLine) => void): CheckVe
       add({ name, ok: false, skipped: true, detail: `no se corrió (${!cheapOk ? "falló una revisión anterior" : "falló un paso anterior"})` });
       continue;
     }
-    const r = runProjectCommand(root, name, cmd);
+    const r = runProjectCommand(root, name, cmd, join(root, NEXA_DIR, "check"));
     previousFailed = !r.ok;
     add({ name, ok: r.ok, detail: r.detail });
   }
 
   return finish(root, checks, task.number, sha);
-}
-
-// Los comandos de .nexa.yml SÍ pasan por la terminal (shell): los escribiste tú (texto confiable)
-// y pueden necesitar cosas como "npm run build && npm test". Los prompts de IA, nunca.
-function runProjectCommand(root: string, name: string, cmd: string): { ok: boolean; detail: string } {
-  const started = Date.now();
-  const r = spawnSync(cmd, { cwd: root, shell: true, encoding: "utf8", timeout: COMMAND_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 });
-  const secs = ((Date.now() - started) / 1000).toFixed(1);
-  const output = `${r.stdout ?? ""}${r.stderr ?? ""}`;
-
-  // La salida completa queda en un log (dentro de .nexa/, ignorado por git) por si quieres verla toda.
-  const logDir = join(root, NEXA_DIR, "check");
-  mkdirSync(logDir, { recursive: true });
-  const logFile = join(logDir, `${name}.log`);
-  writeFileSync(logFile, `$ ${cmd}\n\n${output}`);
-
-  if (r.error && (r.error as NodeJS.ErrnoException).code === "ETIMEDOUT") {
-    return { ok: false, detail: `${cmd} · no terminó en ${COMMAND_TIMEOUT_MS / 60000} min (log: ${NEXA_DIR}/check/${name}.log)` };
-  }
-  if (r.status === 0) return { ok: true, detail: `${cmd} · ${secs}s` };
-  return {
-    ok: false,
-    detail: `${cmd} · falló (código ${r.status}) en ${secs}s\n${indent(failureSummary(output))}\n      Log completo: ${NEXA_DIR}/check/${name}.log`,
-  };
 }
 
 // Guarda el veredicto atado al commit exacto: .nexa/check/<sha>.json
@@ -174,11 +165,4 @@ function finish(root: string, checks: CheckLine[], task: number | null, sha: str
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, `${sha}.json`), JSON.stringify(verdict, null, 2));
   return verdict;
-}
-
-function indent(text: string): string {
-  return text
-    .split("\n")
-    .map((l) => `        ${l}`)
-    .join("\n");
 }
