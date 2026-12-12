@@ -1,6 +1,6 @@
 {
   "name": "nexa",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Mini framework personal: planea y ejecuta tasks con agentes de IA + GitHub",
   "type": "module",
   "bin": {

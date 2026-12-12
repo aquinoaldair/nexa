@@ -2,6 +2,12 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.3.0 — 2026-12-12
+
+### Nuevo
+
+- **setup:** preparar la mesa de trabajo con commands.setup (0ee50b5)
+
 ## v0.2.0 — 2026-12-11
 
 ### Nuevo
