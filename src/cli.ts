@@ -50,7 +50,7 @@ const task = program.command("task").description("Planear y ejecutar tasks");
 
 task
   .command("new")
-  .description("De una idea a un plano (spec) aprobado: entrevista, dibujante e inspector")
+  .description("De una idea a un plano (spec) aprobado: entrevista, dibujante y revisión de formato")
   .argument("<idea>", 'lo que quieres hacer, entre comillas. Ej: "agregar el marcador"')
   .option("--slug <nombre>", "nombre del borrador (por defecto, sale de la idea)")
   .option("--reuse-interview", "reutiliza la entrevista existente y solo vuelve a dibujar el plano")

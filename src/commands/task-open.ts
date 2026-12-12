@@ -40,9 +40,9 @@ export function runTaskOpen(slug: string): void {
   const specText = readFileSync(draft.spec, "utf8");
   const check = checkSpec(specText);
   if (!check.ok) {
-    throw new NexaError(`El inspector rechaza el plano (${check.errors.length} errores). Revísalo con: nexa check-spec ${draft.rel.spec}`);
+    throw new NexaError(`check-spec rechaza el plano (${check.errors.length} errores). Revísalo con: nexa check-spec ${draft.rel.spec}`);
   }
-  ok(`Plano aprobado por el inspector: ${check.title}`);
+  ok(`Plano aprobado por check-spec: ${check.title}`);
 
   // ¿El repo está en GitHub? (gh lo sabe por el remoto "origin")
   const repoJson = tryRun("gh", ["repo", "view", "--json", "nameWithOwner,url"], { cwd: root });

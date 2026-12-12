@@ -1,6 +1,6 @@
 // La descripción del formato del spec que recibe el dibujante (spec_writer).
-// Se GENERA a partir de las mismas listas que usa el inspector (check.ts): así lo que se le pide
-// a la IA y lo que el inspector revisa nunca pueden contradecirse.
+// Se GENERA a partir de las mismas listas que usa check-spec (check.ts): así lo que se le pide
+// a la IA y lo que check-spec revisa nunca pueden contradecirse.
 
 import { RECOMMENDED_SECTIONS, REQUIRED_SECTIONS } from "./check.js";
 

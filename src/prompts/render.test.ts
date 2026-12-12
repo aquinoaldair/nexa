@@ -29,7 +29,7 @@ describe("prompts reales", () => {
     expect(p).not.toMatch(/\{\{\w+\}\}/);
   });
 
-  it("spec-writer incluye el formato generado desde las reglas del inspector", () => {
+  it("spec-writer incluye el formato generado desde las reglas de check-spec", () => {
     const p = renderPrompt("spec-writer", {
       archivo_entrevista: "e.md",
       archivo_spec: "s.md",

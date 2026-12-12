@@ -14,7 +14,7 @@ Funciona con cualquier agente de línea de comandos: Claude Code, Codex u openco
 |---|---|---|
 | El cliente explica lo que quiere | Tú le cuentas tu idea a un **entrevistador** (IA) | `nexa task new` |
 | El arquitecto dibuja el **plano** | Un **dibujante** (IA) escribe el plano con criterios de aceptación | `nexa task new` |
-| Un inspector revisa que el plano esté completo | `check-spec` revisa el plano con reglas fijas, sin IA | automático |
+| Una ventanilla revisa que el plano esté completo | `check-spec` revisa el plano con reglas fijas, sin IA | automático |
 | Se abre el encargo y se prepara una mesa de trabajo | Issue en GitHub, rama y carpeta aparte (*worktree*) | `nexa task open` |
 | El trabajador construye | El **coder** (IA) programa y hace commits | `nexa task run` |
 | Control de calidad interno | `task check`: orden, commits, choques y pruebas, sin IA | automático |

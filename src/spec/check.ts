@@ -1,4 +1,4 @@
-// El inspector: revisa un spec ya leído y devuelve errores (lo rechazan) y advertencias (solo avisan).
+// check-spec, el revisor de formato del plano: revisa un spec ya leído y devuelve errores (lo rechazan) y advertencias (solo avisan).
 // Son reglas fijas, sin IA: el mismo spec siempre da el mismo resultado.
 
 import { normalizeHeading, parseSpec, type ParsedSpec } from "./parse.js";

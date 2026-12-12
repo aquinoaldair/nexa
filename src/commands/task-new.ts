@@ -1,9 +1,9 @@
-// `nexa task new "<idea>"`: de una idea a un plano (spec) aprobado por el inspector.
+// `nexa task new "<idea>"`: de una idea a un plano (spec) aprobado por check-spec.
 //
 //   1. borrador     .nexa/drafts/<slug>/  (y .nexa/ en .gitignore)
 //   2. entrevista   planner, INTERACTIVO: platica contigo y escribe entrevista.md
 //   3. dibujante    spec_writer, HEADLESS: lee la entrevista y escribe spec.md
-//   4. inspector    check-spec; si rechaza, el dibujante corrige (máx. MAX_CORRECTIONS veces)
+//   4. formato      check-spec; si rechaza, el dibujante corrige (máx. MAX_CORRECTIONS veces)
 //   5. resumen
 //
 // La IA solo aparece en 2 y 3. Todo lo demás es código de nexa, siempre igual.
@@ -62,7 +62,7 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
     await interview(config, root, idea, draft);
   }
 
-  // --- 3 y 4. Dibujante + inspector, con correcciones ---
+  // --- 3 y 4. Dibujante + check-spec, con correcciones ---
   const result = await drawSpec(config, root, draft);
 
   // --- 5. Resumen ---
@@ -131,7 +131,7 @@ async function drawSpec(config: ReturnType<typeof loadConfig>, root: string, dra
     last = checkSpec(readFileSync(draft.spec, "utf8"));
     if (last.ok) return last;
 
-    console.log(`  ✗ el inspector lo rechazó (${last.errors.length} error${last.errors.length === 1 ? "" : "es"})`);
+    console.log(`  ✗ check-spec lo rechazó (${last.errors.length} error${last.errors.length === 1 ? "" : "es"})`);
     last.errors.forEach((f) => console.log(`    ${describe(f)}`));
     corrections = correctionsBlock(draft, last.errors.map(describe));
   }
@@ -146,13 +146,13 @@ function describe(f: Finding): string {
   return f.line ? `línea ${f.line}: ${f.message}` : f.message;
 }
 
-// El bloque que se agrega al prompt del dibujante cuando el inspector rechaza su versión.
+// El bloque que se agrega al prompt del dibujante cuando check-spec rechaza su versión.
 function correctionsBlock(draft: DraftPaths, problems: string[]): string {
   return [
     "",
     "## Correcciones pendientes",
     "",
-    `Un inspector automático rechazó tu versión anterior de ${draft.rel.spec}. ` +
+    `Un revisor automático de formato rechazó tu versión anterior de ${draft.rel.spec}. ` +
       "Corrige exactamente estos problemas y conserva todo lo demás:",
     "",
     ...problems.map((p) => `- ${p}`),
@@ -173,7 +173,7 @@ function printSummary(draft: DraftPaths, result: CheckResult) {
   console.log(`\n✓ Plano aprobado: ${result.title}`);
   console.log(`  Criterios: ${result.criteria.join(", ")}`);
   if (result.warnings.length) {
-    console.log("  Advertencias del inspector (no bloquean):");
+    console.log("  Advertencias de check-spec (no bloquean):");
     result.warnings.forEach((f) => console.log(`    ⚠ ${describe(f)}`));
   }
   console.log(`\n  Borrador: ${draft.rel.dir}/`);
