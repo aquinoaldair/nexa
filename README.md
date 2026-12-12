@@ -126,6 +126,7 @@ La primera vez, `nexa init` también crea la configuración global en `~/.config
 | `nexa agents list` | Lista los agentes y qué rol usa cada uno. |
 | `nexa agents preview <rol> [prompt]` | Muestra el comando exacto que se ejecutaría para un rol, sin ejecutarlo. |
 | `nexa agents test [agentes…]` | Pide a cada agente que responda "OK", para comprobar que funciona. |
+| `nexa update [--check]` | Cambia esta instalación a la última versión publicada y muestra qué cambió. Si algo falla, regresa sola a la versión de antes. Con `--check` solo avisa. |
 
 ### Qué revisa `task check`
 

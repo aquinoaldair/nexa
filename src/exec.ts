@@ -19,9 +19,10 @@ export function run(program: string, args: string[], opts: ExecOptions = {}): st
       stdio: ["pipe", "pipe", "pipe"],
     }).trim();
   } catch (e) {
-    const err = e as NodeJS.ErrnoException & { stderr?: string };
+    const err = e as NodeJS.ErrnoException & { stderr?: string; stdout?: string };
     if (err.code === "ENOENT") throw new NexaError(`"${program}" no está instalado o no está en el PATH`);
-    const why = (err.stderr || err.message || "").trim().split("\n").slice(-3).join("\n  ");
+    // Algunas herramientas (como tsc) escriben sus errores en la salida normal, no en la de errores.
+    const why = (err.stderr?.trim() || err.stdout?.trim() || err.message || "").split("\n").slice(-3).join("\n  ");
     throw new NexaError(`Falló: ${program} ${args.slice(0, 2).join(" ")}\n  ${why}`);
   }
 }

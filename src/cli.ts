@@ -13,6 +13,7 @@ import { runTaskOpen } from "./commands/task-open.js";
 import { runTaskCheck } from "./commands/task-check.js";
 import { runTaskSubmit } from "./commands/task-submit.js";
 import { runTaskRun } from "./commands/task-run.js";
+import { runUpdate } from "./commands/update.js";
 import { NexaError } from "./errors.js";
 
 // Leemos la versión desde package.json para no duplicarla.
@@ -44,6 +45,12 @@ program
   .argument("<archivo>", "ruta al spec.md")
   .option("--json", "salida en JSON (para otros programas)")
   .action((file, opts) => runCheckSpec(file, opts));
+
+program
+  .command("update")
+  .description("Actualiza nexa a la última versión publicada")
+  .option("--check", "solo dice si hay una versión nueva, sin cambiar nada")
+  .action((opts) => runUpdate(opts));
 
 // Subcomandos agrupados: nexa task new | open | check | submit | run
 const task = program.command("task").description("Planear y ejecutar tasks");

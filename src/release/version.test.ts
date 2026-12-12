@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   bumpFor,
   changelogSection,
+  changesSince,
   isNewer,
   isReleaseCommit,
+  latestVersion,
   nextVersion,
   parseCommit,
   prependChangelog,
@@ -117,5 +119,32 @@ describe("prependChangelog", () => {
     const out = prependChangelog(old, "## v0.2.0 — hoy\n");
     expect(out.indexOf("v0.2.0")).toBeLessThan(out.indexOf("v0.1.0"));
     expect(out.startsWith("# Cambios en nexa")).toBe(true);
+  });
+});
+
+describe("latestVersion", () => {
+  it("elige la más nueva comparando números", () => {
+    expect(latestVersion(["v0.9.0", "v0.10.0", "v0.2.1"])).toBe("0.10.0");
+  });
+  it("ignora etiquetas que no son versiones", () => {
+    expect(latestVersion(["inicio", "v1.0", "0.5.0", "v0.3.0"])).toBe("0.3.0");
+    expect(latestVersion([])).toBeNull();
+  });
+});
+
+describe("changesSince", () => {
+  const log = prependChangelog(
+    prependChangelog(prependChangelog(null, "## v0.1.0 — a\n\n- uno\n"), "## v0.2.0 — b\n\n- dos\n"),
+    "## v0.3.0 — c\n\n- tres\n",
+  );
+  it("muestra solo las versiones más nuevas que la tuya", () => {
+    const out = changesSince(log, "0.1.0");
+    expect(out).toContain("v0.3.0");
+    expect(out).toContain("v0.2.0");
+    expect(out).not.toContain("v0.1.0");
+    expect(out).not.toContain("# Cambios en nexa");
+  });
+  it("nada si ya tienes la última", () => {
+    expect(changesSince(log, "0.3.0")).toBe("");
   });
 });

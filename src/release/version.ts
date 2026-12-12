@@ -103,3 +103,28 @@ export function prependChangelog(existing: string | null, section: string): stri
   if (at === -1) return `${existing.trimEnd()}\n\n${section}`;
   return `${existing.slice(0, at)}${section}\n${existing.slice(at)}`;
 }
+
+// --- Para `nexa update` ---
+
+// La versión más nueva entre etiquetas como "v0.2.0" (ignora las que no son vMAYOR.MENOR.PARCHE).
+export function latestVersion(tags: string[]): string | null {
+  let best: string | null = null;
+  for (const t of tags) {
+    const v = t.trim().replace(/^v/, "");
+    if (!t.trim().startsWith("v") || !isSemver(v)) continue;
+    if (!best || isNewer(v, best)) best = v;
+  }
+  return best;
+}
+
+// Del CHANGELOG, solo las secciones de versiones más nuevas que `current`: lo que te vas a encontrar.
+export function changesSince(changelog: string, current: string): string {
+  const parts = changelog.split(/^(?=## v)/m).slice(1);
+  return parts
+    .filter((p) => {
+      const m = /^## v(\d+\.\d+\.\d+)/.exec(p);
+      return m !== null && isNewer(m[1], current);
+    })
+    .map((p) => p.trimEnd())
+    .join("\n\n");
+}
