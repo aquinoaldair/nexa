@@ -2,6 +2,16 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.4.0 — 2026-12-12
+
+### Nuevo
+
+- **history:** bitácora de cada intento de task run y nexa task history (416af61)
+
+### Arreglos
+
+- **submit:** nombrar check-spec en el aviso del plano archivado (b8037a5)
+
 ## v0.3.0 — 2026-12-12
 
 ### Nuevo
