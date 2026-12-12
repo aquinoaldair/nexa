@@ -1,0 +1,313 @@
+# nexa
+
+Mini framework personal para **planear y ejecutar tasks de programación con agentes de IA**, usando solo **git y GitHub**.
+
+Le das una idea; nexa te entrevista, escribe un plano con criterios de aceptación, abre un issue, deja que una IA programe en una carpeta aparte, revisa el trabajo con reglas fijas y con un inspector de IA, y abre un Pull Request. **Tú solo decides si lo unes.**
+
+Funciona con cualquier agente de línea de comandos: Claude Code, Codex u opencode. Se puede usar en cualquier repo.
+
+---
+
+## La idea en una analogía: una obra de construcción
+
+| En la obra | En nexa | Comando |
+|---|---|---|
+| El cliente explica lo que quiere | Tú le cuentas tu idea a un **entrevistador** (IA) | `nexa task new` |
+| El arquitecto dibuja el **plano** | Un **dibujante** (IA) escribe el plano con criterios de aceptación | `nexa task new` |
+| Un inspector revisa que el plano esté completo | `check-spec` revisa el plano con reglas fijas, sin IA | automático |
+| Se abre el encargo y se prepara una mesa de trabajo | Issue en GitHub, rama y carpeta aparte (*worktree*) | `nexa task open` |
+| El trabajador construye | El **coder** (IA) programa y hace commits | `nexa task run` |
+| Control de calidad interno | `task check`: orden, commits, choques y pruebas, sin IA | automático |
+| Inspector externo | El **reviewer** (IA, en una sesión nueva) compara contra el plano | automático |
+| Se entrega al cliente | Pull Request con el reporte de las revisiones | automático |
+| El cliente firma de recibido | **Tú** unes el PR y el issue se cierra solo | GitHub |
+
+Si el control de calidad o el inspector dicen que no, el coder recibe la lista exacta de qué corregir y lo intenta de nuevo, hasta 5 veces.
+
+---
+
+## El ciclo en 3 comandos
+
+```bash
+nexa task new "poder restar un gol cuando se marcó por error" --slug restar-goles
+#  → entrevista contigo (interactiva) → plano en .nexa/drafts/restar-goles/spec.md
+
+nexa task open restar-goles
+#  → issue #3, rama task/3-restar-goles, mesa en ../<repo>-tasks/3-restar-goles/
+
+nexa task run 3
+#  → la IA programa, nexa revisa, corrige si hace falta y abre el PR
+```
+
+Así se ve una corrida real:
+
+```
+Task #3: Agregar `removeGoal` para restar un gol marcado por error
+  Coder:  claude (hasta 15 min por intento, máximo 5 intentos)
+
+Intento 1/5
+  ▶ Coder programando...                     (28s)
+  Control de calidad
+    ✓ Es un task             #3 (task/3-restar-goles)
+    ✓ Mesa ordenada          todo está en commits
+    ✓ Hay trabajo            2 archivos cambiados
+    ✓ Commits convencionales 2 commits
+    ✓ Encaja con la obra     se une a origin/main sin choques
+    ✓ test                   npm test · 0.4s
+  Inspector (claude)
+    ✓ CA-1   src/score.js:19-21 y el test '#3 CA-1: …'
+    …
+    ✓ CA-9   …
+    ✓ PASA · commit 1c34fbf
+  Publicar
+  ✓ PR creado: feat: agregar `removeGoal` para restar un gol marcado por error
+
+✓ ENTREGADO en 1 intento · https://github.com/<tú>/<repo>/pull/4
+```
+
+---
+
+## Requisitos
+
+- **Node.js 22** o más nuevo.
+- **git 2.38** o más nuevo (usa `git merge-tree --write-tree` para probar choques sin tocar tus archivos).
+- **GitHub CLI (`gh`)** con sesión iniciada (`gh auth login`) en la cuenta dueña de los repos.
+- Al menos un **agente de IA** instalado y con sesión: `claude`, `codex` u `opencode`.
+
+## Instalación
+
+```bash
+git clone https://github.com/aquinoaldair/nexa.git
+cd nexa
+npm install
+npm run build
+npm link          # deja el comando `nexa` disponible en toda la máquina
+
+nexa agents test  # comprueba que tus agentes responden (llamada real a la IA)
+```
+
+Para actualizar después: `git pull && npm install && npm run build`.
+
+## Usarlo en un proyecto
+
+```bash
+cd ~/mi-proyecto           # debe ser un repo git, con su remoto en GitHub
+nexa init                  # crea .nexa.yml (detecta build/lint/test) y agrega .nexa/ al .gitignore
+git add .nexa.yml .gitignore && git commit -m "chore: configuración de nexa" && git push
+```
+
+La primera vez, `nexa init` también crea la configuración global en `~/.config/nexa/config.yml`.
+
+**Recomendado:** en GitHub, en Settings → General → Pull Requests, deja solo **"Squash and merge"**, con *Default commit message* = *Pull request title*. Así cada task entra a `main` como **un solo commit**, con el título convencional que escribe nexa.
+
+---
+
+## Comandos
+
+### Tasks
+
+| Comando | Qué hace | ¿Usa IA? |
+|---|---|---|
+| `nexa task new "<idea>" [--slug <nombre>]` | Entrevista interactiva, luego el dibujante escribe el plano y `check-spec` lo revisa (con hasta 2 correcciones automáticas). Deja un borrador en `.nexa/drafts/<nombre>/`. | Sí |
+| `nexa task new … --reuse-interview` | Rehace el plano a partir de una entrevista ya guardada, sin repetirla. | Sí |
+| `nexa task new … --force` | Reemplaza un borrador que ya existe con ese nombre. | Sí |
+| `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub. Después crea el issue, la rama `task/<n>-<nombre>` y la mesa de trabajo, archiva el plano en `specs/<n>-<nombre>/`, hace push y borra el borrador. | No |
+| `nexa task check [--json]` | Control de calidad dentro de la mesa de trabajo (ver abajo). Rápido; córrelo las veces que quieras. | No |
+| `nexa task submit` | `task check`, luego el inspector y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). | Sí |
+| `nexa task run <n>` | Todo el ciclo: coder → check → inspector → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier mesa de trabajo. | Sí |
+
+### Utilidades
+
+| Comando | Qué hace |
+|---|---|
+| `nexa init [--force]` | Crea `.nexa.yml` en el repo actual (y la config global si no existe). |
+| `nexa config [--json]` | Muestra la configuración final, ya combinada, y de qué archivos salió. |
+| `nexa check-spec <archivo> [--json]` | Revisa que un plano tenga todas sus partes. Sale con código 1 si se rechaza. |
+| `nexa agents list` | Lista los agentes y qué rol usa cada uno. |
+| `nexa agents preview <rol> [prompt]` | Muestra el comando exacto que se ejecutaría para un rol, sin ejecutarlo. |
+| `nexa agents test [agentes…]` | Pide a cada agente que responda "OK", para comprobar que funciona. |
+
+### Qué revisa `task check`
+
+| Revisión | La pregunta |
+|---|---|
+| Es un task | ¿Estás en una rama `task/<n>-<nombre>`? |
+| Mesa ordenada | ¿Todo está en commits? Lo que no tiene commit no llegaría al PR. |
+| Hay trabajo | ¿Hay cambios de código, además del plano? |
+| Commits convencionales | ¿Todos los mensajes cumplen `tipo(tema): descripción`? |
+| Encaja con la obra | ¿Se puede unir a `origin/<base>` sin choques? Se prueba en memoria. |
+| build / lint / test | ¿Pasan los comandos de `.nexa.yml`? Solo se corren si todo lo anterior pasó. |
+
+El veredicto se guarda atado al commit exacto (`.nexa/check/<sha>.json`): si cambias una línea, hay que revisar de nuevo.
+
+---
+
+## Configuración
+
+Hay dos archivos, y el del proyecto gana sobre el global:
+
+| Archivo | Dónde | ¿Va en git? | Para qué |
+|---|---|---|---|
+| Global | `~/.config/nexa/config.yml` | No | Cómo invocar cada agente y qué agente usa cada rol en tu máquina |
+| Proyecto | `.nexa.yml` en la raíz del repo | Sí | Rama base, comandos de prueba, límites y roles solo para ese proyecto |
+
+### Roles
+
+| Rol | Trabajo | Modo | Llave |
+|---|---|---|---|
+| `planner` | Te entrevista | interactivo | (tú apruebas en la conversación) |
+| `spec_writer` | Escribe el plano | headless | `write` |
+| `coder` | Programa | headless | `full` |
+| `reviewer` | Revisa contra el plano | headless | `write` |
+
+Por defecto **los 4 roles usan `claude`**. El reviewer puede ser el mismo agente que el coder: corre en una sesión nueva, sin ver el razonamiento del coder, así que revisa con ojos frescos.
+
+Las **llaves** (permisos) las fija nexa por rol, no la config, para que un error en un archivo no le dé a un rol más permisos de los que necesita:
+
+- `write`: leer el proyecto y escribir archivos.
+- `full`: además, correr comandos sin pedir permiso.
+
+### Ejemplo: usar codex en todo, y un modelo específico para el inspector
+
+`~/.config/nexa/config.yml`:
+
+```yaml
+roles:
+  planner: { agent: codex }
+  spec_writer: { agent: codex }
+  coder: { agent: codex }
+  reviewer: { agent: codex, model: gpt-5 }
+```
+
+### Ejemplo de `.nexa.yml`
+
+```yaml
+base_branch: main
+
+commands:
+  build: "npm run build"
+  lint: "npm run lint"
+  test: "npm test"
+
+# Hasta cuánto puede trabajar el coder en un intento antes de que nexa lo corte.
+# Es una red de seguridad, no lo que se espera que tarde. Por defecto: 15.
+limits:
+  coder_minutes: 25
+
+# Solo en este proyecto (cada rol se reemplaza completo):
+# roles:
+#   coder: { agent: claude, model: opus }
+```
+
+### Agregar otro agente
+
+Cada agente es una plantilla de comando con huecos:
+
+```yaml
+agents:
+  mi-agente:
+    interactive: "mi-agente {model_flag} {prompt}"
+    headless: "mi-agente run {model_flag} {permission_flag} {prompt}"
+    model_flag: "--model {model}"
+    default_model: rapido          # opcional
+    permissions:
+      write: "--allow-edits"
+      full: "--allow-all"
+```
+
+- `{prompt}` se inserta como **un solo argumento**, sin pasar por una terminal: el texto de la IA nunca se interpreta como comando.
+- `{model_flag}` y `{permission_flag}` desaparecen si no aplican.
+- Revisa el resultado con `nexa agents preview coder`.
+
+---
+
+## El plano (spec)
+
+Es el contrato del task. Tiene encabezados en español:
+
+```markdown
+# Agregar `removeGoal` para restar un gol marcado por error
+
+## Problema
+## Qué debe hacer
+## Criterios de aceptación
+
+### CA-1 — Restar al local
+- Dado un marcador 1-0
+- Cuando se llama a `removeGoal(score, "local")`
+- Entonces el marcador queda 0-0
+
+## Fuera de alcance
+## Contexto del código        (recomendada)
+## Supuestos                  (recomendada)
+```
+
+`nexa check-spec` rechaza un plano sin secciones obligatorias, sin criterios, o con un criterio sin `Dado`, `Cuando` o `Entonces`. También avisa de frases vagas en "Entonces", como "funciona correctamente". En `examples/` hay un plano aprobado y uno rechazado.
+
+---
+
+## Qué crea nexa y dónde
+
+```
+mi-proyecto/
+├── .nexa.yml                       ← configuración del proyecto (en git)
+├── .nexa/                          ← borradores, logs y veredictos (ignorado por git)
+│   ├── drafts/<nombre>/            ← entrevista.md y spec.md antes de task open
+│   ├── check/                      ← veredictos de task check y logs de las pruebas
+│   ├── review/                     ← cambios preparados y formularios del inspector
+│   └── run/                        ← salida de cada intento del coder
+└── specs/<n>-<nombre>/             ← el plano archivado (en la rama del task)
+
+mi-proyecto-tasks/                  ← mesas de trabajo, AL LADO del repo
+└── <n>-<nombre>/                   ← una carpeta (worktree) por task, en su rama
+```
+
+---
+
+## Reglas de seguridad: lo que nexa nunca hace
+
+- **Nunca une un PR.** Esa decisión es tuya.
+- **Nunca usa `--force`.** Si GitHub tiene commits que tú no, se detiene.
+- **Solo publica el commit que se revisó.** Si hubo commits durante la revisión, se detiene.
+- **No deja que el coder cambie el plano.** Si lo modifica, `task run` se detiene en el acto.
+- **El inspector solo mira.** Si modifica un archivo o hace un commit, su revisión se anula, y nexa no deshace nada por su cuenta.
+- **No deja issues huérfanos.** `task open` revisa todo antes de crear el issue; si algo falla después, te dice qué quedó hecho y cómo deshacerlo.
+- **No deja procesos huérfanos.** Cada agente headless corre en su propio grupo de procesos, y nexa lo termina completo al acabarse el tiempo, al salir o con Ctrl+C.
+
+**Importante:** la llave `full` del coder le permite correr comandos sin preguntarte. La mesa de trabajo aparte protege tu carpeta principal, pero **no es una jaula**: es el mismo nivel de confianza que usar un agente en modo automático. Úsalo en tus propios proyectos.
+
+---
+
+## Desarrollo
+
+```bash
+npm run dev                 # recompila a dist/ cada vez que guardas (tsc --watch)
+npm run typecheck
+npm test                    # vitest
+npm run build               # compila a dist/ y deja ejecutable dist/cli.js
+```
+
+```
+src/
+├── cli.ts              ← comandos (commander)
+├── config/             ← esquema (zod), valores por defecto, carga y combinación
+├── agents/             ← plantillas de comando y ejecución segura de agentes
+├── spec/               ← lectura y revisión del plano (check-spec)
+├── prompts/            ← relleno estricto de plantillas de prompt
+├── review/             ← formulario del inspector y cálculo del veredicto
+├── tasks/              ← piezas puras: nombres, borradores, revisiones, PR, correcciones
+└── commands/           ← un archivo por comando
+prompts/                ← los prompts de cada rol (planner, spec-writer, coder, reviewer)
+```
+
+Convenciones:
+
+- Commits con **Conventional Commits**: `tipo(tema): descripción`.
+- La lógica pura va separada de lo que ejecuta procesos, para poder probarla con tests rápidos.
+- Los agentes se prueban con **scripts falsos** que imitan a la IA.
+
+## Limitaciones conocidas
+
+- **opencode** no distingue niveles de permiso desde la línea de comandos: `write` y `full` usan `--auto`.
+- Aún no hay un comando para **limpiar tasks terminados**. Por ahora, después de unir un PR, hazlo a mano: `git worktree remove ../<repo>-tasks/<n>-<nombre>` y `git branch -d task/<n>-<nombre>`.
+- `gh pr edit` falla en algunas versiones de `gh` (por "Projects classic"), así que nexa actualiza los PRs con `gh api` directamente.

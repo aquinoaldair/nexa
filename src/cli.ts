@@ -71,7 +71,7 @@ task
 
 task
   .command("submit")
-  .description("Entrega el trabajo: control de calidad, revisión del inspector contra el plano y (paso 9) PR")
+  .description("Entrega el trabajo: control de calidad, revisión del inspector contra el plano y PR")
   .action(() => runTaskSubmit());
 
 task
