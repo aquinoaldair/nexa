@@ -14,7 +14,8 @@
     "build": "tsc && node -e \"require('fs').chmodSync('dist/cli.js', 0o755)\"",
     "dev": "tsc --watch",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "release": "npm run build && node dist/release/main.js"
   },
   "engines": {
     "node": ">=22"

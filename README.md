@@ -296,6 +296,7 @@ src/
 ├── prompts/            ← relleno estricto de plantillas de prompt
 ├── review/             ← formulario del inspector y cálculo del veredicto
 ├── tasks/              ← piezas puras: nombres, borradores, revisiones, PR, correcciones
+├── release/            ← npm run release: versión y CHANGELOG a partir de los commits
 └── commands/           ← un archivo por comando
 prompts/                ← los prompts de cada rol (planner, spec-writer, coder, reviewer)
 ```
@@ -305,6 +306,25 @@ Convenciones:
 - Commits con **Conventional Commits**: `tipo(tema): descripción`.
 - La lógica pura va separada de lo que ejecuta procesos, para poder probarla con tests rápidos.
 - Los agentes se prueban con **scripts falsos** que imitan a la IA.
+
+### Publicar una versión
+
+nexa usa versiones `MAYOR.MENOR.PARCHE` ([SemVer](https://semver.org/lang/es/)), y el tipo de los commits decide cuál sube:
+
+| Commits desde la última versión | Sube |
+|---|---|
+| algún cambio que rompe (`feat!:` o `BREAKING CHANGE:` en el cuerpo) | MAYOR: `0.4.2` → `1.0.0` |
+| algún `feat:` | MENOR: `0.4.2` → `0.5.0` |
+| solo `fix:` o `perf:` | PARCHE: `0.4.2` → `0.4.3` |
+| solo `docs:`, `test:`, `chore:`… | nada: no hace falta versión |
+
+```bash
+npm run release -- --dry-run     # muestra la versión y el CHANGELOG, sin tocar nada
+npm run release                  # pregunta antes de crear y antes de subir
+npm run release -- --as patch    # fuerza el tipo (p. ej. cuando solo hay docs)
+```
+
+Antes de hacer nada revisa que estés en `main`, sin cambios pendientes, igual que GitHub y con las pruebas en verde. Luego actualiza `package.json` y `CHANGELOG.md`, hace el commit `chore(release): vX.Y.Z`, crea la etiqueta `vX.Y.Z` y, si confirmas, sube los dos juntos (`git push --atomic`, nunca `--force`).
 
 ## Limitaciones conocidas
 
