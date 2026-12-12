@@ -53,17 +53,41 @@ export function runTarget(target: AgentTarget, prompt: string, opts: RunOptions)
 
   // En interactivo, Ctrl+C es para la IA (p. ej. cancelar su respuesta), no para matar a nexa.
   // Mientras ella tiene la terminal, nexa ignora esa señal; al terminar, la vuelve a escuchar.
+  const headless = opts.mode === "headless";
   const ignoreSigint = () => {};
-  if (opts.mode === "interactive") process.on("SIGINT", ignoreSigint);
-  const restore = () => process.off("SIGINT", ignoreSigint);
+  if (!headless) process.on("SIGINT", ignoreSigint);
 
   return new Promise((resolve, reject) => {
     // spawn(programa, [args]) SIN shell: los argumentos llegan tal cual al programa.
     const child = spawn(program, args, {
       cwd: opts.cwd,
       // headless: capturamos la salida.  interactive: el agente usa tu terminal directamente.
-      stdio: opts.mode === "headless" ? ["ignore", "pipe", "pipe"] : "inherit",
+      stdio: headless ? ["ignore", "pipe", "pipe"] : "inherit",
+      // headless: el agente va en su PROPIO grupo de procesos, para poder terminarlo junto con
+      // todo lo que lance (tests, servidores...). Si no, esos procesos quedarían huérfanos.
+      detached: headless,
     });
+
+    // Terminar al grupo entero: el agente y todo lo que lanzó.
+    const killGroup = (signal: NodeJS.Signals) => {
+      if (!child.pid) return;
+      try {
+        process.kill(-child.pid, signal);
+      } catch {
+        // el grupo ya no existe: no hay nada que terminar
+      }
+    };
+    // Ctrl+C mientras el agente trabaja solo: como está en otro grupo, la señal no le llega;
+    // nexa lo termina y sale.
+    const onSigint = () => {
+      killGroup("SIGTERM");
+      process.exit(130);
+    };
+    if (headless) process.on("SIGINT", onSigint);
+    const restore = () => {
+      process.off("SIGINT", ignoreSigint);
+      process.off("SIGINT", onSigint);
+    };
 
     let stdout = "";
     let stderr = "";
@@ -75,7 +99,9 @@ export function runTarget(target: AgentTarget, prompt: string, opts: RunOptions)
       opts.mode === "headless" && opts.timeoutMs
         ? setTimeout(() => {
             timedOut = true;
-            child.kill("SIGTERM"); // solo matamos el proceso que nosotros lanzamos
+            killGroup("SIGTERM");
+            // Si alguno se resiste, a los 5 segundos se termina a la fuerza.
+            setTimeout(() => killGroup("SIGKILL"), 5000).unref();
           }, opts.timeoutMs)
         : undefined;
 
@@ -87,6 +113,13 @@ export function runTarget(target: AgentTarget, prompt: string, opts: RunOptions)
           ? new AgentError(`"${program}" no está instalado o no está en el PATH`)
           : new AgentError(`No se pudo ejecutar "${program}": ${err.message}`),
       );
+    });
+
+    // El agente salió: lo que haya dejado corriendo en su grupo ya no tiene dueño. Se limpia aquí
+    // ("exit") y no en "close", porque "close" espera a que se cierre la salida, y un hijo que
+    // la heredó la mantendría abierta para siempre.
+    child.on("exit", () => {
+      if (headless) killGroup("SIGTERM");
     });
 
     child.on("close", (code) => {
