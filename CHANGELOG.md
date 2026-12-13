@@ -2,6 +2,17 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.5.0 — 2026-12-12
+
+### Nuevo
+
+- **init:** recetas por stack que reconocen el proyecto y avisan lo que falta (73fcaa0)
+
+### Arreglos
+
+- **check:** quitar los colores de la terminal de la salida de los comandos (a1b2180)
+- **update:** avisar de la copia de desarrollo antes de comparar versiones (fde5a8e)
+
 ## v0.4.0 — 2026-12-12
 
 ### Nuevo
