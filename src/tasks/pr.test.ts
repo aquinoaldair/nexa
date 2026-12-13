@@ -9,6 +9,13 @@ describe("prType", () => {
   it("si solo hay fixes, es fix", () => {
     expect(prType(["docs(spec): plano", "fix: algo"])).toBe("fix");
   });
+  it("las pruebas que acompañan un cambio no le ganan al cambio", () => {
+    expect(prType(["docs(spec): plano del task #3", "chore(npm): fijar el nombre", "test(npm): pruebas"])).toBe("chore");
+    expect(prType(["docs(spec): plano", "build(deps): agregar vue", "test: pruebas"])).toBe("build");
+  });
+  it("si el PR es solo de pruebas, es test", () => {
+    expect(prType(["docs(spec): plano", "test(inertia): pruebas de comportamiento"])).toBe("test");
+  });
   it("sin tipos reconocibles, chore", () => {
     expect(prType([])).toBe("chore");
   });

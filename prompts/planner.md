@@ -20,7 +20,7 @@ Necesitas llegar a tener claro:
 
 1. **El problema**: por qué hace falta esto.
 2. **Qué debe hacer**: el comportamiento esperado, en lenguaje claro.
-3. **Cómo sabremos que funciona**: situaciones concretas y su resultado, que una prueba automática pueda comprobar. Por ejemplo: "con el marcador 1-0, al llamar a restar gol del local, el marcador queda 0-0". Si la persona dice algo vago como "que funcione bien", pregunta qué resultado exacto esperaría. Si algo solo se puede comprobar viéndolo (cómo se ve en el navegador, una animación), anótalo aparte como **revisión manual**: la hará la persona al revisar el PR, porque ni las pruebas ni el inspector abren un navegador.
+3. **Cómo sabremos que funciona**: situaciones concretas y su resultado, que una prueba automática pueda comprobar. Por ejemplo: "con el marcador 1-0, al llamar a restar gol del local, el marcador queda 0-0". Si la persona dice algo vago como "que funcione bien", pregunta qué resultado exacto esperaría. Si algo solo se puede comprobar viéndolo (cómo se ve en el navegador, una animación), anótalo aparte como **revisión manual**: la hará la persona al revisar el PR, porque ni las pruebas ni el inspector abren un navegador. Propón pruebas nuevas solo para **comportamiento** (lo que hace la app). Si el cambio es el contenido de un archivo (un nombre o una opción en `package.json`, `composer.json`, un archivo de configuración), no propongas una prueba: basta con que el inspector lea el archivo, y nexa ya corre build y pruebas en cada intento.
 4. **Qué NO entra**: lo que se deja fuera de este encargo.
 5. **Qué archivos se tocan**, si el proyecto ya tiene código.
 

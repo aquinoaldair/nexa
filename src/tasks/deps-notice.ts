@@ -49,7 +49,10 @@ export function dependencyNotice(changed: string[], exists: (f: string) => boole
     `Después de unirlo, actualiza tu carpeta principal: ${list}`;
   if (hits.some((i) => i.restart)) text += ", y reinicia el servidor de desarrollo si ya estaba corriendo (por ejemplo `npm run dev`)";
   text += ".";
-  if (usesDocker) text += " Si tu proyecto corre en Docker, córrelos dentro del contenedor (por ejemplo `docker compose exec <servicio> composer install`).";
+  if (usesDocker) {
+    const first = hits[0].command(exists);
+    text += ` Si tu proyecto corre en Docker, ${hits.length === 1 ? "córrelo" : "córrelos"} dentro del contenedor (por ejemplo \`docker compose exec <servicio> ${first}\`).`;
+  }
   return text;
 }
 

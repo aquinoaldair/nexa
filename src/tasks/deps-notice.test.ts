@@ -22,8 +22,12 @@ describe("dependencyNotice", () => {
     expect(n).not.toContain("Docker");
   });
 
-  it("con Docker, dice que se corran dentro del contenedor", () => {
-    expect(dependencyNotice(["composer.lock"], only("composer.lock"), true)).toContain("dentro del contenedor");
+  it("con Docker, dice que se corra dentro del contenedor, con el comando que de verdad cambió", () => {
+    const npm = dependencyNotice(["package.json", "package-lock.json"], only("package-lock.json"), true)!;
+    expect(npm).toContain("córrelo dentro del contenedor (por ejemplo `docker compose exec <servicio> npm ci`)");
+    expect(npm).not.toContain("composer");
+    const both = dependencyNotice(["composer.lock", "package-lock.json"], only("composer.lock", "package-lock.json"), true)!;
+    expect(both).toContain("córrelos dentro del contenedor (por ejemplo `docker compose exec <servicio> composer install`)");
   });
 
   it("solo PHP: no pide reiniciar el servidor de desarrollo", () => {

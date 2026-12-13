@@ -5,8 +5,9 @@ import type { Evaluation } from "../review/review.js";
 type PassedReview = Extract<Evaluation, { valid: true }>;
 
 // El tipo del PR sale de los commits del task, según lo que más pesa:
-// si hay un feat, es feat aunque también haya fixes; el plano (docs) pesa lo menos.
-const TYPE_PRIORITY = ["feat", "fix", "perf", "refactor", "test", "build", "ci", "style", "chore", "revert", "docs"];
+// si hay un feat, es feat aunque también haya fixes. Las pruebas casi siempre acompañan un cambio,
+// así que test solo gana si el PR es solo de pruebas; el plano (docs) pesa lo menos.
+const TYPE_PRIORITY = ["feat", "fix", "perf", "refactor", "build", "ci", "style", "chore", "revert", "test", "docs"];
 
 export function prType(commitSubjects: string[]): string {
   const types = new Set(commitSubjects.map((s) => /^([a-z]+)/.exec(s)?.[1]).filter(Boolean));
