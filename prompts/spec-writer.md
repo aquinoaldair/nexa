@@ -21,7 +21,8 @@ No estuviste en la entrevista con la persona. Todo lo que se acordó está en es
 ## Reglas
 
 - Usa solo lo que está en el resumen y lo que confirmaste leyendo el código. No agregues requisitos que nadie pidió.
-- Cada criterio de aceptación describe un resultado que alguien pueda comprobar viendo o midiendo algo. Evita frases vagas como "funciona correctamente", "de forma adecuada" o "sin problemas".
+- Cada criterio de aceptación describe un resultado que se compruebe **sin una persona**: con una prueba automática, un comando del proyecto o leyendo el código. Ni las pruebas ni el inspector abren un navegador ni usan la app a mano. Evita frases vagas como "funciona correctamente", "de forma adecuada" o "sin problemas".
+- Si en el resumen hay una verificación que solo una persona puede hacer (abrir la página en el navegador, revisar la consola, ver una animación), conviértela en un criterio comprobable cuando se pueda (por ejemplo: "la plantilla del componente muestra la prop `mensaje`", o una prueba que lo confirme) y además ponla en "## Revisión manual", para que la persona la haga al revisar el PR.
 - Un criterio por comportamiento. Si un "Entonces" necesita la palabra "y" para dos cosas distintas, probablemente son dos criterios.
 - En "Contexto del código" pon rutas reales desde la raíz del proyecto, con lo que hay en cada una que importa para el encargo.
 - Si algo quedó ambiguo, no preguntes: toma la opción más razonable y anótala en "Supuestos", para que la persona la vea y pueda corregirla.

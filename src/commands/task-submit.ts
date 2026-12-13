@@ -19,6 +19,7 @@ import { run, tryRun } from "../exec.js";
 import { renderPrompt } from "../prompts/render.js";
 import { evaluateReview, type Evaluation, type Finding } from "../review/review.js";
 import { checkSpec, type CheckResult } from "../spec/check.js";
+import { manualChecks, parseSpec } from "../spec/parse.js";
 import { parseTaskBranch } from "../tasks/checks.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
 import { gitChanges, newChanges } from "../tasks/git.js";
@@ -174,7 +175,15 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
   const repoUrl = (JSON.parse(run("gh", ["repo", "view", "--json", "url"], { cwd: root })) as { url: string }).url;
   const subjects = git("log", "--no-merges", "--format=%s", `origin/${config.base_branch}..${sha}`).split("\n").filter(Boolean);
   const title = prTitle(subjects, spec.title!);
-  const body = prBody({ issue: number, specUrl: `${repoUrl}/blob/${branch}/${specRel}`, sha, review: evaluation, checks: check.checks });
+  const manual = manualChecks(parseSpec(readFileSync(join(root, specRel), "utf8")));
+  const body = prBody({
+    issue: number,
+    specUrl: `${repoUrl}/blob/${branch}/${specRel}`,
+    sha,
+    review: evaluation,
+    checks: check.checks,
+    manualChecks: manual,
+  });
 
   // ¿Ya hay un PR abierto para esta rama? (pasa al volver a entregar después de corregir)
   const open = JSON.parse(

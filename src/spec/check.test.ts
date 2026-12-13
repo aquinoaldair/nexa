@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkSpec } from "./check.js";
+import { manualChecks, parseSpec } from "./parse.js";
 
 // Un spec completo y correcto. Cada test lo modifica para romper UNA regla.
 const VALID = `# Mostrar el marcador durante la transmisión
@@ -111,5 +112,47 @@ describe("checkSpec", () => {
   it("ignora encabezados dentro de bloques de código", () => {
     const withCode = VALID.replace("## Supuestos", "```\n## Problema\n```\n\n## Supuestos");
     expect(checkSpec(withCode).errors).toEqual([]);
+  });
+});
+
+describe("checkSpec: criterios que solo una persona puede comprobar", () => {
+  const withCriterion = (dado: string, cuando: string, entonces: string) =>
+    VALID.replace(
+      "### CA-2 — Restar un gol\n- Dado un marcador 1-0\n- Cuando el operador presiona \"-1 local\"\n- Entonces el video muestra 0-0",
+      `### CA-2 — Algo\n- Dado ${dado}\n- Cuando ${cuando}\n- Entonces ${entonces}`,
+    );
+
+  it("rechaza un criterio que se comprueba en el navegador", () => {
+    const r = checkSpec(withCriterion("los contenedores encendidos", "se abre http://localhost:8000/inertia en el navegador", "se ve el título"));
+    expect(r.ok).toBe(false);
+    expect(messages(r, "errors")).toContain('CA-2: se comprueba en el navegador');
+    expect(messages(r, "errors")).toContain('"## Revisión manual"');
+  });
+
+  it("rechaza revisar la consola con las herramientas de desarrollador", () => {
+    const r = checkSpec(withCriterion("la página abierta", "se revisa la consola de las herramientas de desarrollador", "no hay errores"));
+    expect(messages(r, "errors")).toContain("con las herramientas de desarrollador");
+  });
+
+  it("rechaza comprobaciones a mano o visuales", () => {
+    expect(checkSpec(withCriterion("la app", "se prueba manualmente", "funciona el botón")).ok).toBe(false);
+    expect(checkSpec(withCriterion("la app", "se mira", "el logo se ve centrado visualmente")).ok).toBe(false);
+  });
+
+  it("acepta un criterio que se comprueba leyendo el código o con una prueba", () => {
+    const r = checkSpec(withCriterion("el componente de la página", "se lee su plantilla", "muestra la prop `mensaje` en un <h2>"));
+    expect(r.ok).toBe(true);
+  });
+
+  it("la sección Revisión manual es opcional y no se trata como criterio", () => {
+    const spec = VALID + "\n## Revisión manual\n- Abrir /inertia en el navegador y ver el título\n- [ ] La consola sin errores\n";
+    const r = checkSpec(spec);
+    expect(r.ok).toBe(true);
+    expect(r.criteria).toEqual(["CA-1", "CA-2"]);
+    expect(manualChecks(parseSpec(spec))).toEqual(["Abrir /inertia en el navegador y ver el título", "La consola sin errores"]);
+  });
+
+  it("sin sección Revisión manual, no hay pendientes", () => {
+    expect(manualChecks(parseSpec(VALID))).toEqual([]);
   });
 });

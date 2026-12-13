@@ -7,6 +7,17 @@ import { normalizeHeading, parseSpec, type ParsedSpec } from "./parse.js";
 export const REQUIRED_SECTIONS = ["Problema", "Qué debe hacer", "Criterios de aceptación", "Fuera de alcance"];
 // Si falta una, solo se advierte.
 export const RECOMMENDED_SECTIONS = ["Contexto del código", "Supuestos"];
+// Opcional: lo que solo una persona puede comprobar. No son criterios; van al PR como pendientes.
+export const MANUAL_SECTION = "Revisión manual";
+
+// Señales de un criterio que solo una persona puede comprobar. Ni las pruebas ni el inspector abren
+// un navegador ni usan la app a mano: un criterio así se marcaría "no cumple" en cada intento.
+const MANUAL_SIGNALS: [RegExp, string][] = [
+  [/\bnavegador/, "en el navegador"],
+  [/herramientas de desarrollador|\bdevtools\b/, "con las herramientas de desarrollador"],
+  [/\bvisualmente\b|a simple vista/, "a la vista"],
+  [/\bmanualmente\b|\ba mano\b/, "a mano"],
+];
 
 // Frases que no se pueden comprobar: ¿qué es "correctamente"? Se buscan solo en el "Entonces".
 const VAGUE_PHRASES = [
@@ -92,6 +103,17 @@ export function checkParsed(spec: ParsedSpec): CheckResult {
     ] as const) {
       if (value === null) error(c.line, `${label}: falta la línea "${part}"`);
       else if (value === "") error(c.line, `${label}: la línea "${part}" está vacía`);
+    }
+
+    const whole = [c.dado, c.cuando, c.entonces].filter(Boolean).join(" ").toLowerCase();
+    const manual = MANUAL_SIGNALS.find(([re]) => re.test(whole));
+    if (manual) {
+      error(
+        c.line,
+        `${label}: se comprueba ${manual[1]}, y ni las pruebas ni el inspector pueden hacerlo. Reescríbelo para ` +
+          `que se compruebe con una prueba, un comando o leyendo el código; si de verdad solo lo puede ver ` +
+          `una persona, pásalo a "## ${MANUAL_SECTION}" (ahí no es un criterio).`,
+      );
     }
 
     if (c.entonces) {

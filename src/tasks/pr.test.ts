@@ -55,4 +55,19 @@ describe("prBody", () => {
     expect(body).toContain("- · **build** — no configurado");
     expect(body).toContain("commit 8346741");
   });
+  it("sin revisión manual, no agrega esa sección", () => {
+    expect(body).not.toContain("Revisión manual");
+  });
+  it("pone la revisión manual del plano como lista de pendientes para ti", () => {
+    const withManual = prBody({
+      issue: 1,
+      specUrl: "u",
+      sha: "8346741abcdef",
+      review: ev,
+      checks: [],
+      manualChecks: ["Abrir /inertia y ver el título", "La consola sin errores"],
+    });
+    expect(withManual).toContain("## Revisión manual (para ti)");
+    expect(withManual).toContain("- [ ] Abrir /inertia y ver el título\n- [ ] La consola sin errores");
+  });
 });

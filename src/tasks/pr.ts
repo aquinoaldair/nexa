@@ -25,12 +25,13 @@ export interface PrBodyInput {
   sha: string;
   review: PassedReview;
   checks: { name: string; ok: boolean; skipped?: boolean; detail: string }[];
+  manualChecks?: string[]; // la "Revisión manual" del plano: lo que solo una persona puede comprobar
 }
 
 // Celda de tabla en markdown: un solo renglón y sin romper columnas.
 const cell = (s: string) => s.replace(/\s+/g, " ").replace(/\|/g, "\\|").trim();
 
-export function prBody({ issue, specUrl, sha, review, checks }: PrBodyInput): string {
+export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [] }: PrBodyInput): string {
   const lines: string[] = [];
   lines.push(`Closes #${issue}`, "");
   lines.push(`📐 [Plano del task](${specUrl})`, "");
@@ -44,6 +45,12 @@ export function prBody({ issue, specUrl, sha, review, checks }: PrBodyInput): st
       const where = h.archivo ? `\`${h.archivo}${h.linea ? `:${h.linea}` : ""}\` · ` : "";
       lines.push(`- ${where}${cell(h.problema)}${h.como_arreglar ? ` → ${cell(h.como_arreglar)}` : ""}`);
     }
+    lines.push("");
+  }
+  if (manualChecks.length) {
+    lines.push("## Revisión manual (para ti)", "");
+    lines.push("Las pruebas y el inspector no pueden comprobar esto. Revísalo antes de unir:", "");
+    for (const m of manualChecks) lines.push(`- [ ] ${m}`);
     lines.push("");
   }
   lines.push("## Control de calidad", "");

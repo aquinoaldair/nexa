@@ -136,3 +136,14 @@ function parseCriteria(section: Section): Criterion[] {
 
   return criteria;
 }
+
+// Los pendientes de la sección "Revisión manual" (lo que solo una persona puede comprobar),
+// uno por viñeta, para ponerlos en el PR como lista.
+export function manualChecks(spec: ParsedSpec): string[] {
+  const s = spec.sections.find((x) => x.key === normalizeHeading("Revisión manual"));
+  if (!s) return [];
+  return s.body
+    .split("\n")
+    .map((l) => l.match(/^\s*[-*]\s+(?:\[[ xX]\]\s+)?(.+)$/)?.[1]?.trim())
+    .filter((l): l is string => Boolean(l));
+}
