@@ -13,6 +13,7 @@ import { runTaskOpen } from "./commands/task-open.js";
 import { runTaskCheck } from "./commands/task-check.js";
 import { runTaskSubmit } from "./commands/task-submit.js";
 import { runTaskRun } from "./commands/task-run.js";
+import { runTaskClean } from "./commands/task-clean.js";
 import { runTaskHistory } from "./commands/task-history.js";
 import { runTaskSetup } from "./commands/task-setup.js";
 import { runUpdate } from "./commands/update.js";
@@ -99,6 +100,13 @@ task
   .description("Resumen de las corridas de task run en este repo: intentos, qué falla y cuánto tarda")
   .option("--json", "el resumen completo en JSON")
   .action((opts) => runTaskHistory(opts));
+
+task
+  .command("clean")
+  .description("Quita los tasks terminados: mesa de trabajo, rama local y rama en GitHub (pregunta antes)")
+  .argument("[numero]", "un task en particular, aunque su PR se haya cerrado sin unir o no tenga PR")
+  .option("-y, --yes", "no preguntar")
+  .action((n, opts) => runTaskClean(n, opts));
 
 // Subcomandos agrupados: nexa agents list | preview | test
 const agents = program.command("agents").description("Agentes de IA configurados");
