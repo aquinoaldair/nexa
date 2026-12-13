@@ -1,14 +1,51 @@
-# nexa
+<div align="center">
 
-Mini framework personal para **planear y ejecutar tasks de programación con agentes de IA**, usando solo **git y GitHub**.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/nexa-dark.svg">
+  <img src=".github/assets/nexa-light.svg" alt="nexa" width="340">
+</picture>
 
-Le das una idea; nexa te entrevista, escribe un plano con criterios de aceptación, abre un issue, deja que una IA programe en una carpeta aparte, revisa el trabajo con reglas fijas y con un inspector de IA, y abre un Pull Request. **Tú solo decides si lo unes.**
+### De una idea a un Pull Request revisado, con el agente de IA que tú elijas.
 
-Funciona con cualquier agente de línea de comandos: Claude Code, Codex u opencode. Se puede usar en cualquier repo.
+Planea, programa, prueba y revisa tasks de programación con agentes de IA,<br>
+usando solo **git** y **GitHub**. Tú solo decides si lo unes.
+
+![Node.js](https://img.shields.io/badge/Node.js-22%2B-5FA04E?logo=nodedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Agentes](https://img.shields.io/badge/agentes-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20opencode-6366F1)
+![GitHub](https://img.shields.io/badge/solo-Issues%20%2B%20PRs-181717?logo=github)
+
+[Instalación](#instalacion) ·
+[Guía rápida](#guia-rapida) ·
+[Cómo funciona](#como-funciona) ·
+[Comandos](#comandos) ·
+[Configuración](#configuracion) ·
+[Proyectos Laravel](#laravel)
+
+</div>
 
 ---
 
-## La idea en una analogía: una obra de construcción
+## ✨ ¿Por qué nexa?
+
+Los agentes de IA escriben código rápido, pero "ya quedó" no es lo mismo que "funciona y es lo que pedí". nexa pone alrededor del agente lo que pondría un buen equipo: **un plano antes de empezar, pruebas de verdad, un revisor independiente y la decisión final en tus manos.**
+
+- 🤖 **Cualquier agente.** Claude Code, Codex u opencode, y cada rol puede usar uno distinto.
+- 📐 **Primero el plano.** Criterios de aceptación en formato *Dado / Cuando / Entonces*, revisados con reglas fijas antes de escribir una línea.
+- 🧪 **Pruebas de verdad.** nexa corre tus pruebas; no se fía de lo que diga la IA.
+- 🔍 **Un inspector independiente.** Otra sesión de IA revisa criterio por criterio, sin ver el razonamiento de quien programó.
+- 🔁 **Corrige solo.** Si algo falla, el coder recibe la lista exacta de qué arreglar, hasta 5 intentos.
+- 🔌 **Conectar y listo.** `nexa init` reconoce Laravel, React, Vue, Flutter… y hasta pruebas que corren en Docker.
+- 🛡️ **Tú tienes la última palabra.** nexa nunca une un PR ni usa `--force`.
+- 📊 **Mejora con datos.** Un historial de cada intento: cuánto tarda, qué falla más, qué entregas no tocaron pruebas.
+
+---
+
+<a id="como-funciona"></a>
+
+## 🏗️ Cómo funciona
+
+Piensa en una obra de construcción:
 
 | En la obra | En nexa | Comando |
 |---|---|---|
@@ -22,24 +59,22 @@ Funciona con cualquier agente de línea de comandos: Claude Code, Codex u openco
 | Se entrega al cliente | Pull Request con el reporte de las revisiones | automático |
 | El cliente firma de recibido | **Tú** unes el PR y el issue se cierra solo | GitHub |
 
-Si el control de calidad o el inspector dicen que no, el coder recibe la lista exacta de qué corregir y lo intenta de nuevo, hasta 5 veces.
-
----
-
-## El ciclo en 3 comandos
-
-```bash
-nexa task new "poder restar un gol cuando se marcó por error" --slug restar-goles
-#  → entrevista contigo (interactiva) → plano en .nexa/drafts/restar-goles/spec.md
-
-nexa task open restar-goles
-#  → issue #3, rama task/3-restar-goles, mesa en ../<repo>-tasks/3-restar-goles/
-
-nexa task run 3
-#  → la IA programa, nexa revisa, corrige si hace falta y abre el PR
+```mermaid
+flowchart LR
+    idea([💡 Tu idea]) --> plan[📐 Plano<br/>entrevista + dibujante]
+    plan --> spec{check-spec}
+    spec -- falta algo --> plan
+    spec -- completo --> open[🗂️ Issue, rama<br/>y mesa de trabajo]
+    open --> coder[🤖 Coder<br/>programa]
+    coder --> check{🧪 task check<br/>sin IA}
+    check -- falla --> coder
+    check -- pasa --> review{🔍 Inspector<br/>IA nueva}
+    review -- no pasa --> coder
+    review -- pasa --> pr([✅ Pull Request])
+    pr --> you([👤 Tú decides<br/>si lo unes])
 ```
 
-Así se ve una corrida real:
+### Así se ve una corrida real
 
 ```
 Task #3: Agregar `removeGoal` para restar un gol marcado por error
@@ -67,14 +102,18 @@ Intento 1/5
 
 ---
 
-## Requisitos
+<a id="instalacion"></a>
+
+## 📦 Instalación
+
+### Lo que necesitas
 
 - **Node.js 22** o más nuevo.
-- **git 2.38** o más nuevo (usa `git merge-tree --write-tree` para probar choques sin tocar tus archivos).
+- **git 2.38** o más nuevo (nexa usa `git merge-tree --write-tree` para probar choques sin tocar tus archivos).
 - **GitHub CLI (`gh`)** con sesión iniciada (`gh auth login`) en la cuenta dueña de los repos.
 - Al menos un **agente de IA** instalado y con sesión: `claude`, `codex` u `opencode`.
 
-## Instalación
+### Instalar
 
 nexa se instala como un clon de git **parado en una versión publicada**, en una carpeta solo para eso:
 
@@ -99,66 +138,87 @@ nexa update           # cambia a la versión nueva; si algo falla, regresa sola 
 
 Las versiones y sus cambios están en [CHANGELOG.md](CHANGELOG.md).
 
-### Si además programas nexa
+---
 
-Usa **otra** carpeta para programar: `nexa update` se niega a tocar una copia que está en una rama o tiene cambios sin commit. Para probar tus cambios sin perder la versión publicada, un alias:
+<a id="guia-rapida"></a>
 
-```bash
-git clone https://github.com/aquinoaldair/nexa.git ~/personal/nexa
-cd ~/personal/nexa && npm ci && npm run build
-echo 'alias nexa-dev="node $HOME/personal/nexa/dist/cli.js"' >> ~/.zshrc
-```
+## 🚀 Guía rápida
 
-`nexa` es la versión publicada; `nexa-dev`, la que estás programando.
-
-## Usarlo en un proyecto
+**1. Conecta tu proyecto** (una sola vez). Debe ser un repo git con su remoto en GitHub:
 
 ```bash
-cd ~/mi-proyecto           # debe ser un repo git, con su remoto en GitHub
-nexa init                  # reconoce el stack, crea .nexa.yml y agrega .nexa/ al .gitignore
+cd ~/mi-proyecto
+nexa init        # reconoce el stack, crea .nexa.yml, agrega .nexa/ al .gitignore y comprueba las pruebas
 git add .nexa.yml .gitignore && git commit -m "chore: configuración de nexa" && git push
 ```
 
-La primera vez, `nexa init` también crea la configuración global en `~/.config/nexa/config.yml`.
+**2. Cuéntale tu idea.** nexa te entrevista y escribe el plano:
 
-### Conectar y listo: las recetas por stack
+```bash
+nexa task new "poder restar un gol cuando se marcó por error" --slug restar-goles
+#  → plano en .nexa/drafts/restar-goles/spec.md
+```
 
-`nexa init` funciona como una computadora que reconoce una impresora: mira el proyecto, sabe qué stack es y escribe los comandos que ese stack necesita. No eliges nada de una lista.
+**3. Abre el task.** Issue, rama y mesa de trabajo:
+
+```bash
+nexa task open restar-goles
+#  → issue #3, rama task/3-restar-goles, mesa en ../<repo>-tasks/3-restar-goles/
+```
+
+**4. Déjalo trabajar:**
+
+```bash
+nexa task run 3
+#  → la IA programa, nexa revisa, corrige si hace falta y abre el PR
+```
+
+**5. Revisa el PR en GitHub y decide si lo unes.** 🎉
+
+> 💡 **Recomendado:** en GitHub, en *Settings → General → Pull Requests*, deja solo **"Squash and merge"**, con *Default commit message* = *Pull request title*. Así cada task entra a `main` como **un solo commit**, con el título convencional que escribe nexa.
+
+---
+
+## 🔌 Conectar y listo: `nexa init`
+
+`nexa init` funciona como una computadora que reconoce una impresora: mira el proyecto, sabe qué stack es y escribe los comandos que ese stack necesita. No eliges nada de una lista. Al final, **corre las pruebas una vez para comprobar que el comando funciona.**
 
 ```
 $ nexa init
 + Creado .nexa.yml  (detectado: Laravel 12 + Vite (npm) + pruebas en Docker (app → db))
 
 Comprobar el comando de pruebas:
-  docker run --rm --network binnitaxi_default -v "$PWD":/var/www/html … binnitaxi-app php artisan test
+  docker run --rm --network tienda_default -v "$PWD":/var/www/html … tienda-app php artisan test
   ¿Corro las pruebas una vez para comprobarlo? [S/n]
   ✓ Las pruebas pasan (0.8s)
 ```
 
 | Stack | Cómo lo reconoce | Qué propone |
 |---|---|---|
-| Laravel | `artisan` + `laravel/framework` | `composer install`; `.env` desde `.env.example` + `php artisan key:generate`; `php artisan test` si hay PHPUnit o Pest y collision; Pint como lint si está instalado |
-| PHP | `composer.json` | `composer install`; `composer test`/`composer lint` si existen, si no `vendor/bin/pest` o `vendor/bin/phpunit` |
-| JavaScript / TypeScript | `package.json` (React, Vue, Next.js, Nuxt, Svelte, Vite) | instalar con el gestor de su lockfile (npm, pnpm, yarn); los scripts `build`, `lint` y `test` (no el `test` de relleno de `npm init`) |
-| Flutter / Dart | `pubspec.yaml` | `pub get`, `analyze`; `test` solo si hay carpeta `test/` |
+| **Laravel** | `artisan` + `laravel/framework` | `composer install`; `.env` desde `.env.example` + `php artisan key:generate`; `php artisan test` si hay Pest o PHPUnit y collision; Pint como lint si está instalado |
+| **PHP** | `composer.json` | `composer install`; `composer test` / `composer lint` si existen, si no `vendor/bin/pest` o `vendor/bin/phpunit` |
+| **JavaScript / TypeScript** | `package.json` (React, Vue, Next.js, Nuxt, Svelte, Vite) | Instalar con el gestor de su lockfile (npm, pnpm, yarn); los scripts `build`, `lint` y `test` |
+| **Flutter / Dart** | `pubspec.yaml` | `pub get` y `analyze`; `test` solo si hay carpeta `test/` |
 
-Reglas de las recetas:
+**Las reglas de las recetas:**
 
-- **Solo propone lo que existe.** Si no hay con qué correr pruebas, `test` queda comentado en vez de un comando que fallaría siempre.
+- **Solo propone lo que existe.** Si no hay con qué correr pruebas, `test` queda comentado en vez de un comando que fallaría siempre. El `test` de relleno de `npm init` no cuenta.
 - **Tu `.env` real no llega a la mesa** si hay un `.env.example`: la mesa arma el suyo desde el ejemplo.
-- **Te avisa lo que falta:** pruebas, herramientas que no están en tu máquina.
-- **Nunca propone pruebas que borrarían tu base de desarrollo.** Si `phpunit.xml` no le da a las pruebas una base propia (la misma `DB_DATABASE` que `.env.example`), deja `test` comentado y te dice cómo arreglarlo: `RefreshDatabase` vacía la base que usan las pruebas.
-- **Al final comprueba el comando:** te ofrece correr las pruebas una vez. Lo que da confianza no es haber detectado el comando, sino verlo funcionar.
-- **Proyecto sin pruebas:** haz que el primer task las agregue y que ese mismo task ponga `test:` en `.nexa.yml`. La revisión lee el `.nexa.yml` del task, así que las pruebas nuevas se corren desde ese primer PR.
+- **Nunca propone pruebas que borrarían tu base de desarrollo.** Si las pruebas usarían la misma base que desarrollo, deja `test` comentado y te dice cómo arreglarlo.
+- **Te avisa lo que falta:** pruebas, o herramientas que no están en tu máquina.
+- **¿Proyecto sin pruebas?** Haz que el primer task las agregue y que ese mismo task ponga `test:` en `.nexa.yml`. La revisión lee el `.nexa.yml` del task, así que las pruebas nuevas se corren desde ese primer PR.
 
 Todo se puede cambiar a mano en `.nexa.yml`; `nexa init --force` lo vuelve a generar.
 
-#### Pruebas en Docker
+<details>
+<summary><b>🐳 Pruebas en Docker: cómo arma el comando</b></summary>
 
-Si las pruebas hablan con un servicio de Docker Compose (por ejemplo `DB_HOST=db` en `phpunit.xml`), solo pueden correr dentro de esa red. Entonces `nexa init` lee la configuración final de Docker (`docker compose config`) y arma el comando con el servicio que monta tu carpeta (`app`): su imagen, su red, su carpeta de trabajo, su usuario y su `HOME`. También pasa si no tienes `php` en tu máquina.
+<br>
+
+Si las pruebas hablan con un servicio de Docker Compose (por ejemplo `DB_HOST=db` en `phpunit.xml`), solo pueden correr dentro de esa red. Entonces `nexa init` lee la configuración final de Docker (`docker compose config`) y arma el comando con el servicio que monta tu carpeta: su imagen, su red, su carpeta de trabajo, su usuario y su `HOME`. También lo hace si no tienes `php` en tu máquina.
 
 ```yaml
-test: "docker run --rm --network binnitaxi_default -v \"$PWD\":/var/www/html -w /var/www/html -u \"$(id -u):$(id -g)\" -e HOME=/tmp binnitaxi-app php artisan test"
+test: "docker run --rm --network tienda_default -v \"$PWD\":/var/www/html -w /var/www/html -u \"$(id -u):$(id -g)\" -e HOME=/tmp tienda-app php artisan test"
 ```
 
 - **`-v "$PWD"` monta la carpeta desde donde se corre:** en la mesa de un task prueba el código de esa mesa, no el de tu carpeta principal. Las pruebas usan los servicios (la base) que ya tienes encendidos.
@@ -167,74 +227,44 @@ test: "docker run --rm --network binnitaxi_default -v \"$PWD\":/var/www/html -w 
 - **De compose solo se copian nombres y `HOME`**, nunca otras variables: pueden traer contraseñas de tu `.env`, y `.nexa.yml` va en git.
 - **Limitación:** dos tasks probando al mismo tiempo comparten la base de pruebas y se pueden pisar.
 
-**Recomendado:** en GitHub, en Settings → General → Pull Requests, deja solo **"Squash and merge"**, con *Default commit message* = *Pull request title*. Así cada task entra a `main` como **un solo commit**, con el título convencional que escribe nexa.
+</details>
 
 ---
 
-### Proyectos Laravel: qué necesitan para ser compatibles
+<a id="comandos"></a>
 
-**Lo de cualquier proyecto Laravel:**
-
-| Qué necesita | Para qué | Si falta |
-|---|---|---|
-| Repo git con su remoto en GitHub, y `main` al día | Los tasks salen de `origin/main`; son Issues y PRs | nexa no arranca |
-| PHP, Composer y Node en tu máquina (mismas versiones que el proyecto) | `setup` prepara la mesa de cada task en tu máquina (`composer install`, `npm ci`) | `init` avisa; el setup falla |
-| Pruebas con Pest, o PHPUnit, más `nunomaduro/collision` | Sin pruebas, nexa solo tiene la opinión del revisor; collision hace que exista `php artisan test` | `init` avisa y deja `test` comentado |
-| `mockery/mockery` en `require-dev` | Laravel lo necesita en las pruebas | Todas fallan con "Class Mockery not found" |
-| Una base solo para pruebas: otra `DB_DATABASE` en `phpunit.xml` (con `force="true"`), o SQLite en memoria | `RefreshDatabase` vacía la base que usan las pruebas | `init` no propone `test` y dice cómo arreglarlo |
-| Esa base de pruebas creada (por ejemplo `createdb … app_test`) | nexa no la crea | La comprobación de `init` falla y muestra el error |
-| `.env.example` completo | El `.env` de cada mesa se arma desde ahí (más `php artisan key:generate`) | Las pruebas fallan por variables que faltan |
-| Las pruebas pasan hoy en `main` | Si ya fallan, nexa cree que el coder rompió algo | Cada intento termina en "falla check: test" |
-
-**Además, si usa Docker Compose:**
-
-| Qué necesita | Para qué | Si falta |
-|---|---|---|
-| Un servicio que monte la carpeta del proyecto (`volumes: - .:/var/www/html`) | De ahí salen la imagen, la red y la carpeta de trabajo del comando de pruebas | `init` avisa; escribes `test` a mano |
-| `DB_HOST` (u otro `*_HOST`) = el nombre de un servicio (`db`) | Así sabe que las pruebas solo pueden correr dentro de Docker | Las pruebas se corren en tu máquina |
-| La imagen construida y los servicios encendidos | Las pruebas usan la base que ya tienes encendida | `init` dice qué correr (`docker compose build`, `up -d`) |
-| Correr `nexa init` en tu carpeta principal | El nombre de la red y de la imagen sale del nombre de esa carpeta | El comando apunta a otra red |
-
-**Qué tan probado está:**
-
-| Tipo de proyecto | Estado |
-|---|---|
-| Docker Compose propio, PostgreSQL, PHP en tu máquina | ✓ Probado de punta a punta |
-| Sin Docker (SQLite o una base local) | Debería funcionar; sin probar |
-| MySQL / MariaDB | Debería funcionar; probado solo con un compose falso |
-| Laravel Sail | Sin probar |
-| Solo Docker, sin PHP en tu máquina | ✗ Todavía no: `setup` corre en tu máquina |
-| `Dockerfile` sin Compose, o una imagen que copia el código adentro | ✗ Escribes `test` a mano |
-
-## Comandos
+## 🧰 Comandos
 
 ### Tasks
 
 | Comando | Qué hace | ¿Usa IA? |
-|---|---|---|
-| `nexa task new "<idea>" [--slug <nombre>]` | Entrevista interactiva, luego el dibujante escribe el plano y `check-spec` lo revisa (con hasta 2 correcciones automáticas). Deja un borrador en `.nexa/drafts/<nombre>/`. | Sí |
-| `nexa task new … --reuse-interview` | Rehace el plano a partir de una entrevista ya guardada, sin repetirla. | Sí |
-| `nexa task new … --force` | Reemplaza un borrador que ya existe con ese nombre. | Sí |
-| `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub. Después crea el issue, la rama `task/<n>-<nombre>` y la mesa de trabajo, archiva el plano en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara la mesa con `commands.setup`. | No |
-| `nexa task setup` | Corre `commands.setup` a mano dentro de la mesa: para una mesa creada antes de configurarlo o para repararla. | No |
-| `nexa task check [--json]` | Control de calidad dentro de la mesa de trabajo (ver abajo). Rápido; córrelo las veces que quieras. | No |
-| `nexa task submit` | `task check`, luego el inspector y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). | Sí |
-| `nexa task run <n>` | Todo el ciclo: coder → check → inspector → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier mesa de trabajo. Cada intento queda en el historial. | Sí |
-| `nexa task history [--json]` | Resumen del historial de `task run` en este repo: intentos para entregar, qué falla más, cuánto tarda y cuántas entregas no tocaron pruebas (ver abajo). | No |
+|---|---|:---:|
+| `nexa task new "<idea>" [--slug <nombre>]` | Entrevista interactiva; luego el dibujante escribe el plano y `check-spec` lo revisa (con hasta 2 correcciones automáticas). Deja un borrador en `.nexa/drafts/<nombre>/`. | ✅ |
+| `nexa task new … --reuse-interview` | Rehace el plano a partir de una entrevista ya guardada, sin repetirla. | ✅ |
+| `nexa task new … --force` | Reemplaza un borrador que ya existe con ese nombre. | ✅ |
+| `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub. Después crea el issue, la rama `task/<n>-<nombre>` y la mesa de trabajo, archiva el plano en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara la mesa con `commands.setup`. | — |
+| `nexa task setup` | Corre `commands.setup` a mano dentro de la mesa, para una mesa creada antes de configurarlo o para repararla. | — |
+| `nexa task check [--json]` | Control de calidad dentro de la mesa de trabajo. Rápido; córrelo las veces que quieras. | — |
+| `nexa task submit` | `task check`, luego el inspector y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). | ✅ |
+| `nexa task run <n>` | Todo el ciclo: coder → check → inspector → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier mesa de trabajo. | ✅ |
+| `nexa task history [--json]` | Resumen del historial de `task run` en este repo. | — |
 
 ### Utilidades
 
 | Comando | Qué hace |
 |---|---|
-| `nexa init [--force]` | Crea `.nexa.yml` en el repo actual (y la config global si no existe). |
+| `nexa init [--force]` | Crea `.nexa.yml` en el repo actual (y la config global si no existe) y comprueba el comando de pruebas. |
 | `nexa config [--json]` | Muestra la configuración final, ya combinada, y de qué archivos salió. |
 | `nexa check-spec <archivo> [--json]` | Revisa que un plano tenga todas sus partes. Sale con código 1 si se rechaza. |
 | `nexa agents list` | Lista los agentes y qué rol usa cada uno. |
 | `nexa agents preview <rol> [prompt]` | Muestra el comando exacto que se ejecutaría para un rol, sin ejecutarlo. |
 | `nexa agents test [agentes…]` | Pide a cada agente que responda "OK", para comprobar que funciona. |
-| `nexa update [--check]` | Cambia esta instalación a la última versión publicada y muestra qué cambió. Si algo falla, regresa sola a la versión de antes. Con `--check` solo avisa. |
+| `nexa update [--check]` | Cambia esta instalación a la última versión publicada y muestra qué cambió. Si algo falla, regresa sola a la versión de antes. |
 
-### Qué revisa `task check`
+<details>
+<summary><b>🧪 Qué revisa <code>task check</code></b></summary>
+
+<br>
 
 | Revisión | La pregunta |
 |---|---|
@@ -248,11 +278,14 @@ test: "docker run --rm --network binnitaxi_default -v \"$PWD\":/var/www/html -w 
 
 El veredicto se guarda atado al commit exacto (`.nexa/check/<sha>.json`): si cambias una línea, hay que revisar de nuevo.
 
-### El historial de `task run`
+</details>
 
-Como la bitácora de un jefe de obra: cada intento de `task run` deja una línea en `.nexa/historial.jsonl` del repo principal, así sobrevive cuando borras la mesa. Sirve para mejorar nexa y tus planos con datos, no con impresiones.
+<details>
+<summary><b>📊 El historial de <code>task run</code></b></summary>
 
-Cada línea guarda el task, el número de intento, el coder (agente y modelo), cómo terminó (`entregado`, `falla_check`, `no_pasa`, `tiempo` o `error`), los segundos del coder y del inspector, el tamaño del cambio contra la base (sin `specs/`), qué revisiones o criterios fallaron y, si se entregó, el PR.
+<br>
+
+Como la bitácora de un jefe de obra: cada intento de `task run` deja una línea en `.nexa/historial.jsonl` del repo principal, así sobrevive cuando borras la mesa. Sirve para mejorar tus planos (y nexa) con datos, no con impresiones.
 
 ```
 $ nexa task history
@@ -266,20 +299,26 @@ $ nexa task history
       3 × revisor: criterio sin cumplir
 ```
 
+Cada línea guarda el task, el número de intento, el coder (agente y modelo), cómo terminó (`entregado`, `falla_check`, `no_pasa`, `tiempo` o `error`), los segundos del coder y del inspector, el tamaño del cambio, qué revisiones o criterios fallaron y, si se entregó, el PR.
+
 - **Solo vive en tu máquina:** nada sale a internet.
 - **Los archivos de prueba se reconocen por el nombre** (`*.test.ts`, `*Test.php`, `*_test.dart`, `tests/`…). Es una aproximación.
 - **No mide tokens ni costo:** los agentes corren en modo texto y no lo reportan.
 
+</details>
+
 ---
 
-## Configuración
+<a id="configuracion"></a>
+
+## ⚙️ Configuración
 
 Hay dos archivos, y el del proyecto gana sobre el global:
 
 | Archivo | Dónde | ¿Va en git? | Para qué |
-|---|---|---|---|
+|---|---|:---:|---|
 | Global | `~/.config/nexa/config.yml` | No | Cómo invocar cada agente y qué agente usa cada rol en tu máquina |
-| Proyecto | `.nexa.yml` en la raíz del repo | Sí | Rama base, comandos de prueba, límites y roles solo para ese proyecto |
+| Proyecto | `.nexa.yml` en la raíz del repo | Sí | Rama base, comandos del proyecto, límites y roles solo para ese proyecto |
 
 ### Roles
 
@@ -296,18 +335,6 @@ Las **llaves** (permisos) las fija nexa por rol, no la config, para que un error
 
 - `write`: leer el proyecto y escribir archivos.
 - `full`: además, correr comandos sin pedir permiso.
-
-### Ejemplo: usar codex en todo, y un modelo específico para el inspector
-
-`~/.config/nexa/config.yml`:
-
-```yaml
-roles:
-  planner: { agent: codex }
-  spec_writer: { agent: codex }
-  coder: { agent: codex }
-  reviewer: { agent: codex, model: gpt-5 }
-```
 
 ### Ejemplo de `.nexa.yml`
 
@@ -330,7 +357,27 @@ limits:
 #   coder: { agent: claude, model: opus }
 ```
 
-### Preparar la mesa: `commands.setup`
+<details>
+<summary><b>🔁 Usar codex en todo, con un modelo específico para el inspector</b></summary>
+
+<br>
+
+`~/.config/nexa/config.yml`:
+
+```yaml
+roles:
+  planner: { agent: codex }
+  spec_writer: { agent: codex }
+  coder: { agent: codex }
+  reviewer: { agent: codex, model: gpt-5 }
+```
+
+</details>
+
+<details>
+<summary><b>🧱 Preparar la mesa: <code>commands.setup</code></b></summary>
+
+<br>
 
 La mesa de trabajo de cada task es un `git worktree`: **solo trae lo que está en git**. Las dependencias instaladas (`node_modules/`, `vendor/`…) y archivos como `.env` no llegan, y sin ellos las pruebas fallan por algo que no es culpa del coder. `setup` es el comando que los trae:
 
@@ -341,13 +388,17 @@ La mesa de trabajo de cada task es un `git worktree`: **solo trae lo que está e
 | Flutter | `flutter pub get` |
 
 - **Cuándo corre:** al final de `task open`, antes del primer intento de `task run` si la mesa no está lista, y en `task check` cuando cambian los archivos de dependencias (`package.json`, `composer.lock`, `pubspec.yaml`…). A mano: `nexa task setup`.
-- **`$NEXA_REPO_ROOT`** es tu carpeta principal, para copiar desde ahí lo que git no trae.
+- **`$NEXA_REPO_ROOT`** es tu carpeta principal, para copiar desde ahí lo que git no trae. **`$PWD`** es la mesa del task.
 - Si setup deja archivos que git no ignora, falla y te dice cuáles: agrégalos a `.gitignore`.
-- `nexa init` lo propone según el stack (ver [las recetas por stack](#conectar-y-listo-las-recetas-por-stack)).
 
-> **Ojo con el `.env`:** copiar el tuyo (`cp "$NEXA_REPO_ROOT/.env" .env`) trae tus secretos locales a la mesa, donde la IA trabaja con la llave `full` (puede correr comandos). Por eso `nexa init` arma el `.env` desde `.env.example` cuando existe, y solo copia el tuyo si no hay ejemplo. Para las pruebas, mejor valores falsos; en Laravel, por ejemplo, una base SQLite en memoria.
+> ⚠️ **Ojo con el `.env`:** copiar el tuyo (`cp "$NEXA_REPO_ROOT/.env" .env`) trae tus secretos locales a la mesa, donde la IA trabaja con la llave `full`. Por eso `nexa init` arma el `.env` desde `.env.example` cuando existe, y solo copia el tuyo si no hay ejemplo.
 
-### Agregar otro agente
+</details>
+
+<details>
+<summary><b>➕ Agregar otro agente</b></summary>
+
+<br>
 
 Cada agente es una plantilla de comando con huecos:
 
@@ -367,11 +418,13 @@ agents:
 - `{model_flag}` y `{permission_flag}` desaparecen si no aplican.
 - Revisa el resultado con `nexa agents preview coder`.
 
+</details>
+
 ---
 
-## El plano (spec)
+## 📐 El plano (spec)
 
-Es el contrato del task. Tiene encabezados en español:
+Es el contrato del task, con encabezados en español:
 
 ```markdown
 # Agregar `removeGoal` para restar un gol marcado por error
@@ -390,11 +443,9 @@ Es el contrato del task. Tiene encabezados en español:
 ## Supuestos                  (recomendada)
 ```
 
-`nexa check-spec` rechaza un plano sin secciones obligatorias, sin criterios, o con un criterio sin `Dado`, `Cuando` o `Entonces`. También avisa de frases vagas en "Entonces", como "funciona correctamente". En `examples/` hay un plano aprobado y uno rechazado.
+`nexa check-spec` rechaza un plano sin secciones obligatorias, sin criterios, o con un criterio sin `Dado`, `Cuando` o `Entonces`. También avisa de frases vagas en "Entonces", como "funciona correctamente". En [`examples/`](examples/) hay un plano aprobado y uno rechazado.
 
----
-
-## Qué crea nexa y dónde
+### Qué crea nexa y dónde
 
 ```
 mi-proyecto/
@@ -414,7 +465,7 @@ mi-proyecto-tasks/                  ← mesas de trabajo, AL LADO del repo
 
 ---
 
-## Reglas de seguridad: lo que nexa nunca hace
+## 🛡️ Seguridad: lo que nexa nunca hace
 
 - **Nunca une un PR.** Esa decisión es tuya.
 - **Nunca usa `--force`.** Si GitHub tiene commits que tú no, se detiene.
@@ -423,12 +474,31 @@ mi-proyecto-tasks/                  ← mesas de trabajo, AL LADO del repo
 - **El inspector solo mira.** Si modifica un archivo o hace un commit, su revisión se anula, y nexa no deshace nada por su cuenta.
 - **No deja issues huérfanos.** `task open` revisa todo antes de crear el issue; si algo falla después, te dice qué quedó hecho y cómo deshacerlo.
 - **No deja procesos huérfanos.** Cada agente headless corre en su propio grupo de procesos, y nexa lo termina completo al acabarse el tiempo, al salir o con Ctrl+C.
+- **No propone pruebas que borren tu base de desarrollo.**
 
-**Importante:** la llave `full` del coder le permite correr comandos sin preguntarte. La mesa de trabajo aparte protege tu carpeta principal, pero **no es una jaula**: es el mismo nivel de confianza que usar un agente en modo automático. Úsalo en tus propios proyectos.
+> ⚠️ **Importante:** la llave `full` del coder le permite correr comandos sin preguntarte. La mesa de trabajo aparte protege tu carpeta principal, pero **no es una jaula**: es el mismo nivel de confianza que usar un agente en modo automático. Úsalo en proyectos en los que confíes.
 
 ---
 
-## Desarrollo
+## 🚧 Limitaciones conocidas
+
+- **opencode** no distingue niveles de permiso desde la línea de comandos: `write` y `full` usan `--auto`.
+- Aún no hay un comando para **limpiar tasks terminados**. Por ahora, después de unir un PR: `git worktree remove ../<repo>-tasks/<n>-<nombre>` y `git branch -d task/<n>-<nombre>`.
+- `gh pr edit` falla en algunas versiones de `gh` (por "Projects classic"), así que nexa actualiza los PRs con `gh api` directamente.
+
+---
+
+## 🤝 Contribuir
+
+Usa **otra** carpeta para programar nexa: `nexa update` se niega a tocar una copia que está en una rama o tiene cambios sin commit. Para probar tus cambios sin perder la versión instalada, un alias:
+
+```bash
+git clone https://github.com/aquinoaldair/nexa.git ~/code/nexa
+cd ~/code/nexa && npm ci && npm run build
+echo 'alias nexa-dev="node $HOME/code/nexa/dist/cli.js"' >> ~/.zshrc
+```
+
+`nexa` es la versión instalada; `nexa-dev`, la que estás programando.
 
 ```bash
 npm run dev                 # recompila a dist/ cada vez que guardas (tsc --watch); pruébalo con nexa-dev
@@ -436,6 +506,11 @@ npm run typecheck
 npm test                    # vitest
 npm run build               # compila a dist/ y deja ejecutable dist/cli.js
 ```
+
+<details>
+<summary><b>🗺️ Mapa del código</b></summary>
+
+<br>
 
 ```
 src/
@@ -445,19 +520,25 @@ src/
 ├── spec/               ← lectura y revisión del plano (check-spec)
 ├── prompts/            ← relleno estricto de plantillas de prompt
 ├── review/             ← formulario del inspector y cálculo del veredicto
-├── tasks/              ← piezas puras: nombres, borradores, revisiones, PR, correcciones
+├── project/            ← recetas por stack de nexa init (y pruebas en Docker)
+├── tasks/              ← piezas puras: nombres, borradores, revisiones, PR, correcciones, historial
 ├── release/            ← npm run release: versión y CHANGELOG a partir de los commits
 └── commands/           ← un archivo por comando
 prompts/                ← los prompts de cada rol (planner, spec-writer, coder, reviewer)
 ```
 
-Convenciones:
+</details>
 
-- Commits con **Conventional Commits**: `tipo(tema): descripción`.
+**Convenciones:**
+
+- Commits con **[Conventional Commits](https://www.conventionalcommits.org/es/)**: `tipo(tema): descripción`.
 - La lógica pura va separada de lo que ejecuta procesos, para poder probarla con tests rápidos.
 - Los agentes se prueban con **scripts falsos** que imitan a la IA.
 
-### Publicar una versión
+<details>
+<summary><b>🏷️ Publicar una versión</b></summary>
+
+<br>
 
 nexa usa versiones `MAYOR.MENOR.PARCHE` ([SemVer](https://semver.org/lang/es/)), y el tipo de los commits decide cuál sube:
 
@@ -476,8 +557,57 @@ npm run release -- --as patch    # fuerza el tipo (p. ej. cuando solo hay docs)
 
 Antes de hacer nada revisa que estés en `main`, sin cambios pendientes, igual que GitHub y con las pruebas en verde. Luego actualiza `package.json` y `CHANGELOG.md`, hace el commit `chore(release): vX.Y.Z`, crea la etiqueta `vX.Y.Z` y, si confirmas, sube los dos juntos (`git push --atomic`, nunca `--force`).
 
-## Limitaciones conocidas
+</details>
 
-- **opencode** no distingue niveles de permiso desde la línea de comandos: `write` y `full` usan `--auto`.
-- Aún no hay un comando para **limpiar tasks terminados**. Por ahora, después de unir un PR, hazlo a mano: `git worktree remove ../<repo>-tasks/<n>-<nombre>` y `git branch -d task/<n>-<nombre>`.
-- `gh pr edit` falla en algunas versiones de `gh` (por "Projects classic"), así que nexa actualiza los PRs con `gh api` directamente.
+---
+
+<a id="laravel"></a>
+
+## 🐘 Requisitos para proyectos Laravel
+
+Laravel es el stack donde nexa está más probado. Esto es lo que un proyecto necesita para funcionar con nexa **sin tocar nada a mano**:
+
+### Cualquier proyecto Laravel
+
+| | Qué necesita | Para qué | Si falta |
+|:---:|---|---|---|
+| 1 | Repo git con su remoto en GitHub, y `main` al día | Los tasks salen de `origin/main`; son Issues y PRs | nexa no arranca |
+| 2 | PHP, Composer y Node en tu máquina (mismas versiones que el proyecto) | `setup` prepara la mesa de cada task en tu máquina (`composer install`, `npm ci`) | `init` avisa; el setup falla |
+| 3 | Pruebas con **Pest** o **PHPUnit**, más `nunomaduro/collision` | Sin pruebas, nexa solo tiene la opinión del revisor; collision hace que exista `php artisan test` | `init` avisa y deja `test` comentado |
+| 4 | `mockery/mockery` en `require-dev` | Laravel lo necesita en las pruebas | Todas fallan con "Class Mockery not found" |
+| 5 | Una **base solo para pruebas**: otra `DB_DATABASE` en `phpunit.xml` (con `force="true"`), o SQLite en memoria | `RefreshDatabase` vacía la base que usan las pruebas | `init` no propone `test` y dice cómo arreglarlo |
+| 6 | Esa base de pruebas **creada** (por ejemplo `createdb … app_test`) | nexa no la crea | La comprobación de `init` falla y muestra el error |
+| 7 | `.env.example` completo | El `.env` de cada mesa se arma desde ahí (más `php artisan key:generate`) | Las pruebas fallan por variables que faltan |
+| 8 | Las pruebas **pasan hoy** en `main` | Si ya fallan, nexa cree que el coder rompió algo | Cada intento termina en "falla check: test" |
+
+### Además, si usa Docker Compose
+
+| | Qué necesita | Para qué | Si falta |
+|:---:|---|---|---|
+| 9 | Un servicio que monte la carpeta del proyecto (`volumes: - .:/var/www/html`) | De ahí salen la imagen, la red y la carpeta de trabajo del comando de pruebas | `init` avisa; escribes `test` a mano |
+| 10 | `DB_HOST` (u otro `*_HOST`) = el nombre de un servicio (`db`) | Así sabe que las pruebas solo pueden correr dentro de Docker | Las pruebas se corren en tu máquina |
+| 11 | La imagen construida y los servicios encendidos | Las pruebas usan la base que ya tienes encendida | `init` dice qué correr (`docker compose build`, `up -d`) |
+| 12 | Correr `nexa init` en tu carpeta principal | El nombre de la red y de la imagen sale del nombre de esa carpeta | El comando apunta a otra red |
+
+### Qué tan probado está
+
+| Tipo de proyecto | Estado |
+|---|---|
+| Docker Compose propio, PostgreSQL, PHP en tu máquina | ✅ Probado de punta a punta |
+| Sin Docker (SQLite o una base local) | 🟡 Debería funcionar; sin probar |
+| MySQL / MariaDB | 🟡 Debería funcionar; probado solo con un compose de prueba |
+| Laravel Sail | ⚪ Sin probar |
+| Solo Docker, sin PHP en tu máquina | ❌ Todavía no: `setup` corre en tu máquina |
+| `Dockerfile` sin Compose, o una imagen que copia el código adentro | ❌ Escribes `test` a mano |
+
+> 🎯 **La meta:** que cualquier proyecto Laravel funcione con `nexa init` sin tocar nada, o que nexa te diga exactamente qué le falta. ¿Tu proyecto no encaja? Abre un issue con tu `compose.yaml` y tu `phpunit.xml` (sin secretos).
+
+<div align="center">
+<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/nexa-dark.svg">
+  <img src=".github/assets/nexa-light.svg" alt="nexa" width="120">
+</picture>
+<br>
+<sub>Hecho para que la IA programe y tú decidas.</sub>
+</div>
