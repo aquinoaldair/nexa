@@ -2,6 +2,7 @@
   "name": "nexa",
   "version": "0.6.0",
   "description": "De una idea a un Pull Request revisado: planea, programa, prueba y revisa tasks con agentes de IA, usando solo git y GitHub",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "nexa": "./dist/cli.js"

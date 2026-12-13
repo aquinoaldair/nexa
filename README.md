@@ -14,6 +14,7 @@ usando solo **git** y **GitHub**. Tú solo decides si lo unes.
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Agentes](https://img.shields.io/badge/agentes-Claude%20Code%20%C2%B7%20Codex%20%C2%B7%20opencode-6366F1)
 ![GitHub](https://img.shields.io/badge/solo-Issues%20%2B%20PRs-181717?logo=github)
+![Licencia MIT](https://img.shields.io/badge/licencia-MIT-14B8A6)
 
 [Instalación](#instalacion) ·
 [Guía rápida](#guia-rapida) ·
@@ -601,6 +602,12 @@ Laravel es el stack donde nexa está más probado. Esto es lo que un proyecto ne
 | `Dockerfile` sin Compose, o una imagen que copia el código adentro | ❌ Escribes `test` a mano |
 
 > 🎯 **La meta:** que cualquier proyecto Laravel funcione con `nexa init` sin tocar nada, o que nexa te diga exactamente qué le falta. ¿Tu proyecto no encaja? Abre un issue con tu `compose.yaml` y tu `phpunit.xml` (sin secretos).
+
+---
+
+## 📄 Licencia
+
+[MIT](LICENSE) © 2026 Aldair Aquino. Úsalo, modifícalo y compártelo libremente.
 
 <div align="center">
 <br>
