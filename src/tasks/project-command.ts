@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { run } from "../exec.js";
-import { failureSummary } from "./checks.js";
+import { failureSummary, stripAnsi } from "./checks.js";
 
 export const COMMAND_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -35,7 +35,7 @@ export function runProjectCommand(cwd: string, name: string, cmd: string, logDir
     env: { ...process.env, NEXA_REPO_ROOT: mainRepoRoot(cwd) },
   });
   const secs = ((Date.now() - started) / 1000).toFixed(1);
-  const output = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  const output = stripAnsi(`${r.stdout ?? ""}${r.stderr ?? ""}`);
 
   mkdirSync(logDir, { recursive: true });
   const logFile = join(logDir, `${name}.log`);

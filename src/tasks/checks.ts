@@ -38,6 +38,15 @@ export function tail(text: string, n = 15): string {
 // (de node, jest/vitest, phpunit, tsc...). Si no hay ninguno, usamos los últimos renglones.
 const FAILURE_LINE = /^\s*(not ok\b|FAIL\b|FAILED\b|✗|×|✖)|\berror\b|AssertionError|expected/i;
 
+// Quita los códigos de color de la terminal (\x1b[32m...). Herramientas como `php artisan test`
+// o Docker los mandan aunque nadie esté mirando, y ensucian los logs y el resumen de fallos:
+// un "FAILED" pintado de rojo no empieza con "FAILED" y no se reconocería.
+const ANSI = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g;
+
+export function stripAnsi(text: string): string {
+  return text.replace(ANSI, "");
+}
+
 export function failureSummary(text: string, max = 12): string {
   const lines = text.trimEnd().split("\n");
   const hits = lines.filter((l) => FAILURE_LINE.test(l)).map((l) => l.trimEnd());

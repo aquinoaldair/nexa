@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { failureSummary, isConventional, parseMergeTreeConflicts, parseTaskBranch, tail } from "./checks.js";
+import { failureSummary, isConventional, parseMergeTreeConflicts, parseTaskBranch, stripAnsi, tail } from "./checks.js";
 
 describe("isConventional", () => {
   it.each([
@@ -60,6 +60,17 @@ describe("failureSummary", () => {
 
   it("si no reconoce fallos, usa los últimos renglones", () => {
     expect(failureSummary("uno\ndos\ntres", 2)).toBe("dos\ntres");
+  });
+});
+
+describe("stripAnsi", () => {
+  it("quita colores y deja el texto", () => {
+    expect(stripAnsi("\x1b[90mTests:\x1b[39m    \x1b[32;1m3 passed\x1b[39;22m")).toBe("Tests:    3 passed");
+  });
+
+  it("con los colores quitados se reconoce un fallo de php artisan test", () => {
+    const out = "  \x1b[41;1m FAILED \x1b[49;22m \x1b[1mTests\\Feature\\HomeTest\x1b[22m > home\n  \x1b[90mTests:\x1b[39m 1 failed";
+    expect(failureSummary(stripAnsi(out))).toContain("FAILED  Tests\\Feature\\HomeTest > home");
   });
 });
 
