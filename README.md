@@ -171,6 +171,41 @@ test: "docker run --rm --network binnitaxi_default -v \"$PWD\":/var/www/html -w 
 
 ---
 
+### Proyectos Laravel: qué necesitan para ser compatibles
+
+**Lo de cualquier proyecto Laravel:**
+
+| Qué necesita | Para qué | Si falta |
+|---|---|---|
+| Repo git con su remoto en GitHub, y `main` al día | Los tasks salen de `origin/main`; son Issues y PRs | nexa no arranca |
+| PHP, Composer y Node en tu máquina (mismas versiones que el proyecto) | `setup` prepara la mesa de cada task en tu máquina (`composer install`, `npm ci`) | `init` avisa; el setup falla |
+| Pruebas con Pest, o PHPUnit, más `nunomaduro/collision` | Sin pruebas, nexa solo tiene la opinión del revisor; collision hace que exista `php artisan test` | `init` avisa y deja `test` comentado |
+| `mockery/mockery` en `require-dev` | Laravel lo necesita en las pruebas | Todas fallan con "Class Mockery not found" |
+| Una base solo para pruebas: otra `DB_DATABASE` en `phpunit.xml` (con `force="true"`), o SQLite en memoria | `RefreshDatabase` vacía la base que usan las pruebas | `init` no propone `test` y dice cómo arreglarlo |
+| Esa base de pruebas creada (por ejemplo `createdb … app_test`) | nexa no la crea | La comprobación de `init` falla y muestra el error |
+| `.env.example` completo | El `.env` de cada mesa se arma desde ahí (más `php artisan key:generate`) | Las pruebas fallan por variables que faltan |
+| Las pruebas pasan hoy en `main` | Si ya fallan, nexa cree que el coder rompió algo | Cada intento termina en "falla check: test" |
+
+**Además, si usa Docker Compose:**
+
+| Qué necesita | Para qué | Si falta |
+|---|---|---|
+| Un servicio que monte la carpeta del proyecto (`volumes: - .:/var/www/html`) | De ahí salen la imagen, la red y la carpeta de trabajo del comando de pruebas | `init` avisa; escribes `test` a mano |
+| `DB_HOST` (u otro `*_HOST`) = el nombre de un servicio (`db`) | Así sabe que las pruebas solo pueden correr dentro de Docker | Las pruebas se corren en tu máquina |
+| La imagen construida y los servicios encendidos | Las pruebas usan la base que ya tienes encendida | `init` dice qué correr (`docker compose build`, `up -d`) |
+| Correr `nexa init` en tu carpeta principal | El nombre de la red y de la imagen sale del nombre de esa carpeta | El comando apunta a otra red |
+
+**Qué tan probado está:**
+
+| Tipo de proyecto | Estado |
+|---|---|
+| Docker Compose propio, PostgreSQL, PHP en tu máquina | ✓ Probado de punta a punta |
+| Sin Docker (SQLite o una base local) | Debería funcionar; sin probar |
+| MySQL / MariaDB | Debería funcionar; probado solo con un compose falso |
+| Laravel Sail | Sin probar |
+| Solo Docker, sin PHP en tu máquina | ✗ Todavía no: `setup` corre en tu máquina |
+| `Dockerfile` sin Compose, o una imagen que copia el código adentro | ✗ Escribes `test` a mano |
+
 ## Comandos
 
 ### Tasks
