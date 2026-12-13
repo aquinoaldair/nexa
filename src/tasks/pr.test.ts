@@ -70,4 +70,11 @@ describe("prBody", () => {
     expect(withManual).toContain("## Revisión manual (para ti)");
     expect(withManual).toContain("- [ ] Abrir /inertia y ver el título\n- [ ] La consola sin errores");
   });
+  it("el aviso de dependencias va primero en la revisión manual, aunque el plano no tenga", () => {
+    const withDeps = prBody({ issue: 1, specUrl: "u", sha: "8346741abcdef", review: ev, checks: [], dependencyNotice: "Este PR cambia dependencias" });
+    expect(withDeps).toContain("## Revisión manual (para ti)");
+    expect(withDeps).toContain("- [ ] Este PR cambia dependencias");
+    const both = prBody({ issue: 1, specUrl: "u", sha: "s", review: ev, checks: [], manualChecks: ["Ver la página"], dependencyNotice: "Deps" });
+    expect(both).toContain("- [ ] Deps\n- [ ] Ver la página");
+  });
 });

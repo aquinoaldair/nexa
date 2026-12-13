@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { dependencyNotice, usesDocker } from "./deps-notice.js";
+
+const only = (...files: string[]) => (f: string) => files.includes(f);
+
+describe("dependencyNotice", () => {
+  it("sin archivos de dependencias, no hay aviso", () => {
+    expect(dependencyNotice(["routes/web.php", "app/X.php"], only("composer.lock"), false)).toBeNull();
+  });
+
+  it("Laravel con Vite: composer install y npm ci, sin el resto del setup", () => {
+    const n = dependencyNotice(
+      ["composer.json", "composer.lock", "package.json", "package-lock.json", "routes/web.php"],
+      only("composer.lock", "package-lock.json"),
+      false,
+    )!;
+    expect(n).toContain("(`composer.json`, `composer.lock`, `package.json`, `package-lock.json`)");
+    expect(n).toContain("`composer install` y `npm ci`");
+    expect(n).toContain("reinicia el servidor de desarrollo");
+    expect(n).not.toContain(".env");
+    expect(n).not.toContain("key:generate");
+    expect(n).not.toContain("Docker");
+  });
+
+  it("con Docker, dice que se corran dentro del contenedor", () => {
+    expect(dependencyNotice(["composer.lock"], only("composer.lock"), true)).toContain("dentro del contenedor");
+  });
+
+  it("solo PHP: no pide reiniciar el servidor de desarrollo", () => {
+    expect(dependencyNotice(["composer.lock"], only("composer.lock"), false)).not.toContain("reinicia");
+  });
+
+  it("elige el gestor de JS según el lockfile que tiene el proyecto", () => {
+    expect(dependencyNotice(["package.json"], only("pnpm-lock.yaml"), false)).toContain("`pnpm install`");
+    expect(dependencyNotice(["package.json"], only("yarn.lock"), false)).toContain("`yarn install`");
+    expect(dependencyNotice(["package.json"], only(), false)).toContain("`npm install`");
+  });
+
+  it("otros ecosistemas", () => {
+    expect(dependencyNotice(["pubspec.yaml"], only(), false)).toContain("`flutter pub get`");
+    expect(dependencyNotice(["requirements.txt"], only("requirements.txt"), false)).toContain("`pip install -r requirements.txt`");
+    expect(dependencyNotice(["go.sum"], only(), false)).toContain("`go mod download`");
+  });
+});
+
+describe("usesDocker", () => {
+  it("detecta comandos que corren en Docker", () => {
+    expect(usesDocker({ test: 'docker run --rm -v "$PWD":/app img php artisan test', build: "npm run build" })).toBe(true);
+    expect(usesDocker({ test: "php artisan test", build: undefined })).toBe(false);
+  });
+});

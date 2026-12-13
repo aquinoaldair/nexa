@@ -26,12 +26,13 @@ export interface PrBodyInput {
   review: PassedReview;
   checks: { name: string; ok: boolean; skipped?: boolean; detail: string }[];
   manualChecks?: string[]; // la "Revisión manual" del plano: lo que solo una persona puede comprobar
+  dependencyNotice?: string | null; // si el PR cambia dependencias: qué instalar después de unirlo
 }
 
 // Celda de tabla en markdown: un solo renglón y sin romper columnas.
 const cell = (s: string) => s.replace(/\s+/g, " ").replace(/\|/g, "\\|").trim();
 
-export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [] }: PrBodyInput): string {
+export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [], dependencyNotice = null }: PrBodyInput): string {
   const lines: string[] = [];
   lines.push(`Closes #${issue}`, "");
   lines.push(`📐 [Plano del task](${specUrl})`, "");
@@ -47,10 +48,11 @@ export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [] 
     }
     lines.push("");
   }
-  if (manualChecks.length) {
+  const pending = [...(dependencyNotice ? [dependencyNotice] : []), ...manualChecks];
+  if (pending.length) {
     lines.push("## Revisión manual (para ti)", "");
-    lines.push("Las pruebas y el inspector no pueden comprobar esto. Revísalo antes de unir:", "");
-    for (const m of manualChecks) lines.push(`- [ ] ${m}`);
+    lines.push("Las pruebas y el inspector no pueden comprobar esto:", "");
+    for (const m of pending) lines.push(`- [ ] ${m}`);
     lines.push("");
   }
   lines.push("## Control de calidad", "");

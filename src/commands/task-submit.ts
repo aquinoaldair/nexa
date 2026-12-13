@@ -23,6 +23,7 @@ import { manualChecks, parseSpec } from "../spec/parse.js";
 import { parseTaskBranch } from "../tasks/checks.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
 import { gitChanges, newChanges } from "../tasks/git.js";
+import { dependencyNotice, usesDocker } from "../tasks/deps-notice.js";
 import { prBody, prTitle } from "../tasks/pr.js";
 import { checkTask, printLine, type CheckVerdict } from "./task-check.js";
 
@@ -176,6 +177,8 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
   const subjects = git("log", "--no-merges", "--format=%s", `origin/${config.base_branch}..${sha}`).split("\n").filter(Boolean);
   const title = prTitle(subjects, spec.title!);
   const manual = manualChecks(parseSpec(readFileSync(join(root, specRel), "utf8")));
+  const changedFiles = git("diff", "--name-only", `origin/${config.base_branch}...${sha}`).split("\n").filter(Boolean);
+  const deps = dependencyNotice(changedFiles, (f) => existsSync(join(root, f)), usesDocker(config.commands));
   const body = prBody({
     issue: number,
     specUrl: `${repoUrl}/blob/${branch}/${specRel}`,
@@ -183,6 +186,7 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
     review: evaluation,
     checks: check.checks,
     manualChecks: manual,
+    dependencyNotice: deps,
   });
 
   // ¿Ya hay un PR abierto para esta rama? (pasa al volver a entregar después de corregir)
