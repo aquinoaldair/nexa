@@ -2,6 +2,12 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.6.0 — 2026-12-12
+
+### Nuevo
+
+- **init:** detectar si las pruebas corren en Docker y comprobar el comando (b5dbfa2)
+
 ## v0.5.0 — 2026-12-12
 
 ### Nuevo
