@@ -24,6 +24,7 @@ export function mainRepoRoot(cwd: string): string {
 // Corre un comando del proyecto en `cwd`. La salida completa queda en <logDir>/<name>.log.
 // Variables para el comando: NEXA_REPO_ROOT (tu carpeta principal), útil para copiar un .env:
 //   cp "$NEXA_REPO_ROOT/.env" .env
+// y PWD, la carpeta donde corre (la mesa del task).
 export function runProjectCommand(cwd: string, name: string, cmd: string, logDir: string): CommandResult {
   const started = Date.now();
   const r = spawnSync(cmd, {
@@ -32,7 +33,9 @@ export function runProjectCommand(cwd: string, name: string, cmd: string, logDir
     encoding: "utf8",
     timeout: COMMAND_TIMEOUT_MS,
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, NEXA_REPO_ROOT: mainRepoRoot(cwd) },
+    // PWD explícito: comandos como `docker run -v "$PWD":/app` deben montar ESTA carpeta (la mesa),
+    // no la carpeta desde donde se lanzó nexa.
+    env: { ...process.env, PWD: cwd, NEXA_REPO_ROOT: mainRepoRoot(cwd) },
   });
   const secs = ((Date.now() - started) / 1000).toFixed(1);
   const output = stripAnsi(`${r.stdout ?? ""}${r.stderr ?? ""}`);

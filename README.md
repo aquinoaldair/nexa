@@ -127,10 +127,12 @@ La primera vez, `nexa init` también crea la configuración global en `~/.config
 
 ```
 $ nexa init
-+ Creado .nexa.yml  (detectado: Laravel 12 + Vite (npm))
++ Creado .nexa.yml  (detectado: Laravel 12 + Vite (npm) + pruebas en Docker (app → db))
 
-Antes de tu primer task:
-  ⚠ No encontré pruebas (busqué PHPUnit ni Pest). …
+Comprobar el comando de pruebas:
+  docker run --rm --network binnitaxi_default -v "$PWD":/var/www/html … binnitaxi-app php artisan test
+  ¿Corro las pruebas una vez para comprobarlo? [S/n]
+  ✓ Las pruebas pasan (0.8s)
 ```
 
 | Stack | Cómo lo reconoce | Qué propone |
@@ -144,10 +146,26 @@ Reglas de las recetas:
 
 - **Solo propone lo que existe.** Si no hay con qué correr pruebas, `test` queda comentado en vez de un comando que fallaría siempre.
 - **Tu `.env` real no llega a la mesa** si hay un `.env.example`: la mesa arma el suyo desde el ejemplo.
-- **Te avisa lo que falta:** pruebas, una base de datos de verdad en las pruebas de Laravel, herramientas que no están en tu máquina (nexa corre los comandos aquí, no dentro de Docker).
+- **Te avisa lo que falta:** pruebas, herramientas que no están en tu máquina.
+- **Nunca propone pruebas que borrarían tu base de desarrollo.** Si `phpunit.xml` no le da a las pruebas una base propia (la misma `DB_DATABASE` que `.env.example`), deja `test` comentado y te dice cómo arreglarlo: `RefreshDatabase` vacía la base que usan las pruebas.
+- **Al final comprueba el comando:** te ofrece correr las pruebas una vez. Lo que da confianza no es haber detectado el comando, sino verlo funcionar.
 - **Proyecto sin pruebas:** haz que el primer task las agregue y que ese mismo task ponga `test:` en `.nexa.yml`. La revisión lee el `.nexa.yml` del task, así que las pruebas nuevas se corren desde ese primer PR.
 
 Todo se puede cambiar a mano en `.nexa.yml`; `nexa init --force` lo vuelve a generar.
+
+#### Pruebas en Docker
+
+Si las pruebas hablan con un servicio de Docker Compose (por ejemplo `DB_HOST=db` en `phpunit.xml`), solo pueden correr dentro de esa red. Entonces `nexa init` lee la configuración final de Docker (`docker compose config`) y arma el comando con el servicio que monta tu carpeta (`app`): su imagen, su red, su carpeta de trabajo, su usuario y su `HOME`. También pasa si no tienes `php` en tu máquina.
+
+```yaml
+test: "docker run --rm --network binnitaxi_default -v \"$PWD\":/var/www/html -w /var/www/html -u \"$(id -u):$(id -g)\" -e HOME=/tmp binnitaxi-app php artisan test"
+```
+
+- **`-v "$PWD"` monta la carpeta desde donde se corre:** en la mesa de un task prueba el código de esa mesa, no el de tu carpeta principal. Las pruebas usan los servicios (la base) que ya tienes encendidos.
+- **Necesita** la imagen construida (`docker compose build app`) y los servicios encendidos (`docker compose up -d`). Si falta algo, `init` te dice qué.
+- **Corre `nexa init` en tu carpeta principal:** el nombre de la red y de la imagen sale del nombre de esa carpeta.
+- **De compose solo se copian nombres y `HOME`**, nunca otras variables: pueden traer contraseñas de tu `.env`, y `.nexa.yml` va en git.
+- **Limitación:** dos tasks probando al mismo tiempo comparten la base de pruebas y se pueden pisar.
 
 **Recomendado:** en GitHub, en Settings → General → Pull Requests, deja solo **"Squash and merge"**, con *Default commit message* = *Pull request title*. Así cada task entra a `main` como **un solo commit**, con el título convencional que escribe nexa.
 

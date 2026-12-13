@@ -10,6 +10,15 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
+import {
+  composeHostsUsed,
+  dockerTestPlan,
+  readComposeConfig,
+  sharedDevDatabase,
+  testEnvironment,
+  type ComposeConfig,
+  type DockerTestPlan,
+} from "./docker-tests.js";
 
 export interface Detection {
   stacks: string[]; // lo que se reconoció, para decírtelo: ["Laravel 12", "Vite (npm)"]
@@ -20,12 +29,16 @@ export interface Detection {
   // De dónde sale el .env de la mesa: "example" = se arma desde .env.example (tu .env real no
   // llega), "copy" = se copia tu .env (no hay ejemplo del que partir).
   env?: "example" | "copy";
+  // Si las pruebas corren dentro de Docker: con qué imagen y en qué red (para comprobarlas).
+  testDocker?: DockerTestPlan;
   warnings: string[]; // lo que falta o conviene revisar, en palabras simples
 }
 
 export interface DetectOptions {
   // ¿Está instalada esta herramienta en tu máquina? (para las pruebas se reemplaza)
   hasTool?: (name: string) => boolean;
+  // La configuración final de Docker Compose (para las pruebas se reemplaza)
+  composeConfig?: (root: string) => ComposeConfig | null;
 }
 
 type Json = Record<string, unknown>;
@@ -82,6 +95,8 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
   const envSteps: string[] = [];
   const needTools = new Set<string>();
   let testsLookedFor = "";
+  let testsUnsafe = false;
+  let dockerLabel = ""; // va al final de "detectado", después de todos los stacks
 
   // --- PHP / Laravel ---
   const composer = readJson(join(root, "composer.json"));
@@ -116,16 +131,36 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
       d.env = "example";
     }
 
-    // ¿Las pruebas usarían una base de datos de verdad?
-    if (isLaravel && d.test) {
-      const phpunitXml = readText(join(root, "phpunit.xml")) || readText(join(root, "phpunit.xml.dist"));
-      const sqliteInTests = /<env\s+name="DB_CONNECTION"\s+value="sqlite"/.test(phpunitXml);
-      const envDb = readText(join(root, ".env.example")).match(/^DB_CONNECTION=(\w+)/m)?.[1];
-      if (!sqliteInTests && envDb && envDb !== "sqlite") {
+    // ¿Son seguras las pruebas, y dónde tienen que correr?
+    if (d.test) {
+      const envs = testEnvironment(root);
+      const shared = sharedDevDatabase(envs);
+      if (shared) {
+        // RefreshDatabase vacía la base que usan las pruebas: con la de desarrollo, se la lleva.
         d.warnings.push(
-          `Las pruebas usarían la base ${envDb} de .env.example. Para que no dependan de una base ` +
-            `corriendo, activa SQLite en memoria en phpunit.xml (DB_CONNECTION=sqlite, DB_DATABASE=:memory:).`,
+          `Las pruebas usarían tu base de desarrollo (${shared}) y la borrarían: no propongo \`test\`. ` +
+            `Pon en phpunit.xml una base solo para pruebas (por ejemplo DB_DATABASE=${shared}_test, con ` +
+            `force="true") o SQLite en memoria, y vuelve a correr \`nexa init --force\`.`,
         );
+        d.test = undefined;
+        testsUnsafe = true;
+      } else {
+        const compose = opts.composeConfig ? opts.composeConfig(root) : readComposeConfig(root);
+        const hosts = compose ? composeHostsUsed(envs.testEnv, compose) : [];
+        if (hosts.length || !hasTool("php")) {
+          const why = hosts.length ? `hablan con ${hosts.join(", ")} de Docker Compose` : "no hay php en tu máquina";
+          const plan = compose ? dockerTestPlan(root, compose, d.test, hosts) : null;
+          if (plan) {
+            d.test = plan.command;
+            d.testDocker = plan;
+            dockerLabel = `pruebas en Docker (${plan.service} → ${hosts.join(", ") || "sin servicios"})`;
+          } else {
+            d.warnings.push(
+              `Las pruebas tienen que correr en Docker (${why}), pero no encontré el servicio que monta ` +
+                `esta carpeta. Escribe tú el comando en \`test:\` de .nexa.yml.`,
+            );
+          }
+        }
       }
     }
   }
@@ -191,13 +226,15 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
     }
   }
 
+  if (dockerLabel) d.stacks.push(dockerLabel);
+
   const steps = [...setup, ...envSteps]; // el .env al final: key:generate necesita vendor/
   if (steps.length) d.setup = steps.join(" && ");
 
   // --- Avisos ---
   if (!d.stacks.length) {
     d.warnings.push("No reconocí el tipo de proyecto: llena los comandos a mano en .nexa.yml.");
-  } else if (!d.test) {
+  } else if (!d.test && !testsUnsafe) {
     d.warnings.push(
       `No encontré pruebas (busqué ${testsLookedFor}). Sin \`test\`, nexa no puede comprobar que el ` +
         `código funciona, solo que el revisor está de acuerdo. Te recomiendo que tu primer task sea ` +

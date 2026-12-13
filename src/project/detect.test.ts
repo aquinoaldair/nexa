@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { detectProject } from "./detect.js";
+import type { ComposeConfig } from "./docker-tests.js";
 
 // Un proyecto de prueba con los archivos dados (y un repo git, para saber qué se ignora).
 function project(files: Record<string, string>): string {
@@ -16,8 +17,9 @@ function project(files: Record<string, string>): string {
   return dir;
 }
 
-// Por defecto, como si todas las herramientas estuvieran instaladas.
-const detect = (files: Record<string, string>, hasTool = (_: string) => true) => detectProject(project(files), { hasTool });
+// Por defecto, como si todas las herramientas estuvieran instaladas y no hubiera Docker Compose.
+const detect = (files: Record<string, string>, hasTool = (_: string) => true) =>
+  detectProject(project(files), { hasTool, composeConfig: () => null });
 
 const pkg = (scripts: Record<string, string>, devDependencies: Record<string, string> = {}) =>
   JSON.stringify({ scripts, devDependencies });
@@ -85,9 +87,121 @@ describe("detectProject: Laravel", () => {
     expect(detect(noLock).stacks[0]).toBe("Laravel 12");
   });
 
-  it("avisa si las pruebas usarían una base de datos de verdad", () => {
-    const d = detect({ ...laravelSkeleton, ".env.example": "DB_CONNECTION=pgsql\n", "phpunit.xml": "<phpunit/>" });
-    expect(d.warnings.join("\n")).toContain("usarían la base pgsql");
+  it("no propone pruebas que borrarían la base de desarrollo", () => {
+    const d = detect({ ...laravelSkeleton, ".env.example": "DB_CONNECTION=pgsql\nDB_DATABASE=tienda\n", "phpunit.xml": "<phpunit/>" });
+    expect(d.test).toBeUndefined();
+    expect(d.warnings.join("\n")).toContain("usarían tu base de desarrollo (tienda)");
+    expect(d.warnings.join("\n")).not.toContain("No encontré pruebas");
+  });
+
+  it("SQLite en memoria en phpunit.xml: seguro, sin avisos aunque desarrollo use pgsql", () => {
+    const d = detect({
+      ...laravelSkeleton,
+      ".env.example": "DB_CONNECTION=pgsql\nDB_DATABASE=tienda\n",
+      "phpunit.xml": '<env name="DB_CONNECTION" value="sqlite"/><env name="DB_DATABASE" value=":memory:"/>',
+    });
+    expect(d.test).toBe("php artisan test");
+    expect(d.warnings).toEqual([]);
+  });
+});
+
+// Un Laravel con Docker Compose como BinniTaxi: app (construye su imagen y monta la carpeta),
+// db (Postgres) y vite (node, también monta la carpeta).
+function withCompose(compose: (root: string) => ComposeConfig, files: Record<string, string>, hasTool = (_: string) => true) {
+  const root = project(files);
+  return detectProject(root, { hasTool, composeConfig: () => compose(root) });
+}
+
+const binniCompose = (root: string): ComposeConfig => ({
+  name: "binnitaxi",
+  networks: { default: { name: "binnitaxi_default" } },
+  services: {
+    app: {
+      build: { context: root },
+      volumes: [{ type: "bind", source: root, target: "/var/www/html" }],
+      working_dir: "/var/www/html",
+      user: "1000:1000",
+      environment: { HOME: "/tmp", DB_PASSWORD: "secreto" },
+      networks: { default: null },
+    },
+    db: { image: "postgres:17.4-bookworm", volumes: [{ type: "volume", source: "pg", target: "/var/lib/postgresql/data" }] },
+    vite: { image: "node:22", volumes: [{ type: "bind", source: root, target: "/var/www/html" }], networks: { default: null } },
+  },
+});
+
+const binniFiles = {
+  ...laravelSkeleton,
+  ".env.example": "DB_CONNECTION=pgsql\nDB_HOST=db\nDB_DATABASE=binnitaxi\n",
+  "phpunit.xml": '<env name="DB_HOST" value="db" force="true"/><env name="DB_DATABASE" value="binnitaxi_test" force="true"/>',
+};
+
+describe("detectProject: pruebas en Docker", () => {
+  it("si las pruebas hablan con un servicio de Docker, arma el docker run con los datos de compose", () => {
+    const d = withCompose(binniCompose, binniFiles);
+    expect(d.test).toBe(
+      'docker run --rm --network binnitaxi_default -v "$PWD":/var/www/html -w /var/www/html ' +
+        '-u "$(id -u):$(id -g)" -e HOME=/tmp binnitaxi-app php artisan test',
+    );
+    expect(d.testDocker).toMatchObject({ service: "app", image: "binnitaxi-app", network: "binnitaxi_default" });
+    expect(d.stacks).toContain("pruebas en Docker (app → db)");
+    expect(d.warnings).toEqual([]);
+  });
+
+  it("nunca copia variables de compose al comando (pueden ser contraseñas), solo HOME", () => {
+    expect(withCompose(binniCompose, binniFiles).test).not.toContain("secreto");
+  });
+
+  it("con la base de desarrollo compartida, el freno gana aunque haya Docker", () => {
+    const d = withCompose(binniCompose, { ...binniFiles, "phpunit.xml": '<env name="DB_HOST" value="db"/>' });
+    expect(d.test).toBeUndefined();
+    expect(d.warnings.join("\n")).toContain("usarían tu base de desarrollo (binnitaxi)");
+  });
+
+  it("si las pruebas no hablan con Docker y hay php, siguen en tu máquina", () => {
+    const d = withCompose(binniCompose, {
+      ...binniFiles,
+      "phpunit.xml": '<env name="DB_CONNECTION" value="sqlite"/><env name="DB_DATABASE" value=":memory:"/>',
+    });
+    expect(d.test).toBe("php artisan test");
+    expect(d.testDocker).toBeUndefined();
+  });
+
+  it("sin php en tu máquina, corre en Docker aunque no use servicios", () => {
+    const d = withCompose(
+      binniCompose,
+      { ...binniFiles, "phpunit.xml": '<env name="DB_CONNECTION" value="sqlite"/><env name="DB_DATABASE" value=":memory:"/>' },
+      (t) => t !== "php",
+    );
+    expect(d.test).toContain("binnitaxi-app php artisan test");
+  });
+
+  it("respeta imagen, red y usuario con nombre", () => {
+    const d = withCompose(
+      (root) => ({
+        name: "tienda",
+        networks: { interna: { name: "tienda_red" } },
+        services: {
+          web: {
+            image: "mi/php:8.4",
+            volumes: [{ type: "bind", source: root, target: "/app" }],
+            user: "www-data",
+            networks: { interna: null },
+          },
+          db: { image: "mysql:8.4" },
+        },
+      }),
+      { ...binniFiles, "phpunit.xml": '<env name="DB_HOST" value="db"/><env name="DB_DATABASE" value="t_test"/>' },
+    );
+    expect(d.test).toBe('docker run --rm --network tienda_red -v "$PWD":/app -w /app -u www-data mi/php:8.4 php artisan test');
+  });
+
+  it("si ningún servicio monta la carpeta, avisa en vez de inventar", () => {
+    const d = withCompose(
+      () => ({ name: "x", services: { db: { image: "postgres" } } }),
+      binniFiles,
+    );
+    expect(d.test).toBe("php artisan test");
+    expect(d.warnings.join("\n")).toContain("no encontré el servicio que monta esta carpeta");
   });
 });
 

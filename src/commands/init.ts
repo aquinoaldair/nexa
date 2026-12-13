@@ -2,12 +2,15 @@
 // y, si falta, la config global con los agentes por defecto.
 
 import { execFileSync } from "node:child_process";
+import { createInterface } from "node:readline/promises";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ConfigError } from "../errors.js";
+import { tryRun } from "../exec.js";
 import { findRepoRoot, globalConfigPath, PROJECT_CONFIG_FILE } from "../config/paths.js";
 import { detectProject, type Detection } from "../project/detect.js";
-import { ensureGitignored } from "../tasks/drafts.js";
+import { ensureGitignored, NEXA_DIR } from "../tasks/drafts.js";
+import { runProjectCommand } from "../tasks/project-command.js";
 
 // La rama principal: la que apunta origin/HEAD; si no hay remoto, la rama actual.
 function detectBaseBranch(root: string): string {
@@ -118,7 +121,53 @@ roles:
   reviewer: { agent: claude }
 `;
 
-export function runInit(opts: { force?: boolean }): void {
+// Pregunta sí/no; Enter es "sí".
+async function confirmYes(question: string): Promise<boolean> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await rl.question(`${question} [S/n] `);
+  rl.close();
+  return !/^n(o)?$/i.test(answer.trim());
+}
+
+// Lo que falta para que las pruebas en Docker puedan correr: la imagen, la red y los servicios
+// con los que hablan, encendidos.
+export function dockerTestsMissing(root: string, d: Detection): string[] {
+  const plan = d.testDocker;
+  if (!plan) return [];
+  const missing: string[] = [];
+  if (tryRun("docker", ["image", "inspect", plan.image]) === null) {
+    missing.push(`la imagen ${plan.image}: créala con \`docker compose build ${plan.service}\``);
+  }
+  const running = (tryRun("docker", ["compose", "ps", "--status", "running", "--services"], { cwd: root }) ?? "").split("\n");
+  const off = plan.hosts.filter((h) => !running.includes(h));
+  if (off.length || tryRun("docker", ["network", "inspect", plan.network]) === null) {
+    missing.push(`${off.length ? `encender ${off.join(", ")}` : `la red ${plan.network}`}: corre \`docker compose up -d\``);
+  }
+  return missing;
+}
+
+// Lo último de init: correr las pruebas una vez con el comando propuesto. Lo que da confianza no
+// es haber detectado el comando, sino verlo funcionar.
+async function verifyTests(root: string, d: Detection): Promise<void> {
+  if (!d.test) return;
+  console.log(`\nComprobar el comando de pruebas:\n  ${d.test}`);
+  const missing = dockerTestsMissing(root, d);
+  if (missing.length) {
+    console.log("  Antes de poder correrlas falta:");
+    for (const m of missing) console.log(`    - ${m}`);
+    console.log("  Luego compruébalas corriendo ese comando en esta carpeta.");
+    return;
+  }
+  if (!process.stdin.isTTY) {
+    console.log("  Compruébalas corriendo ese comando en esta carpeta.");
+    return;
+  }
+  if (!(await confirmYes("  ¿Corro las pruebas una vez para comprobarlo?"))) return;
+  const r = runProjectCommand(root, "test", d.test, join(root, NEXA_DIR, "init"));
+  console.log(r.ok ? `  ✓ Las pruebas pasan (${r.detail.split(" · ").pop()})` : `  ✗ ${r.detail}\n  Arregla el comando en \`test:\` de .nexa.yml, o las pruebas, antes de tu primer task.`);
+}
+
+export async function runInit(opts: { force?: boolean }): Promise<void> {
   const root = findRepoRoot();
   if (!root) {
     throw new ConfigError("No estás dentro de un repo git. Corre `git init` primero (nexa trabaja con ramas y PRs).");
@@ -127,10 +176,11 @@ export function runInit(opts: { force?: boolean }): void {
   // 1) Config del proyecto
   const projectFile = join(root, PROJECT_CONFIG_FILE);
   let warnings: string[] = [];
+  let detection: Detection | undefined;
   if (existsSync(projectFile) && !opts.force) {
     console.log(`= ${projectFile} ya existe (usa --force para sobrescribirlo)`);
   } else {
-    const detection = detectProject(root);
+    detection = detectProject(root);
     writeFileSync(projectFile, projectTemplate(detectBaseBranch(root), detection));
     const stack = detection.stacks.length ? detection.stacks.join(" + ") : "ningún stack conocido";
     console.log(`+ Creado ${projectFile}  (detectado: ${stack})`);
@@ -154,5 +204,6 @@ export function runInit(opts: { force?: boolean }): void {
     console.log("\nAntes de tu primer task:");
     for (const w of warnings) console.log(`  ⚠ ${w}`);
   }
+  if (detection) await verifyTests(root, detection);
   console.log("\nRevisa los archivos y luego corre `nexa config` para ver la configuración final.");
 }
