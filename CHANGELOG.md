@@ -2,6 +2,30 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.8.0 — 2026-12-13
+
+### Nuevo
+
+- **release:** notas de versión con la explicación de cada cambio (2dfcc0d)
+
+  El CHANGELOG solo tenía el título de cada commit, y con eso no se entendía qué
+  pasaba antes ni qué cambia. Ahora cada cambio lleva debajo el cuerpo de su
+  commit (sin las firmas como Co-Authored-By), y nexa update lo muestra igual.
+  Las notas de las versiones anteriores se regeneraron con el mismo formato y
+  sus mismas fechas; los commits que no tenían cuerpo quedan solo con su título.
+
+- **pr:** avisar qué instalar después de unir un PR que cambia dependencias (698ff5f)
+
+  Al unir un PR llega el código nuevo, pero no sus librerías: en la carpeta
+  principal la app fallaba (por ejemplo "Class HandleInertiaRequests does not
+  exist") hasta correr composer install a mano. Ahora, si el PR cambia archivos
+  de dependencias, la "Revisión manual" del PR empieza con lo que hay que
+  instalar: el instalador de cada ecosistema que cambió (composer install,
+  npm ci, pnpm install, flutter pub get...), que reinicies el servidor de
+  desarrollo si cambió JavaScript, y que lo corras dentro del contenedor si el
+  proyecto usa Docker. Nunca repite el setup completo: pasos como
+  cp .env.example .env borrarían tu .env real.
+
 ## v0.7.1 — 2026-12-13
 
 ### Arreglos
