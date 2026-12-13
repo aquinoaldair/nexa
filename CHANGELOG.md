@@ -2,6 +2,20 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.9.0 — 2026-12-13
+
+### Nuevo
+
+- **task:** nexa task clean para quitar los tasks terminados (4aa55da)
+
+  Después de unir un PR quedaban la mesa de trabajo, la rama local y la rama en
+  GitHub, y había que borrarlas a mano con cuatro comandos de git. Ahora
+  nexa task clean muestra cada task con el estado de su PR y limpia los que ya
+  se unieron, preguntando antes. Con un número (nexa task clean 5) también
+  limpia uno cerrado sin unir o sin PR, avisando que ese trabajo se pierde.
+  Nunca toca un task con el PR abierto, con cambios sin commit, con commits que
+  no están en el PR, ni la mesa en la que estás parado.
+
 ## v0.8.0 — 2026-12-13
 
 ### Nuevo
