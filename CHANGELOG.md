@@ -2,6 +2,12 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.7.1 — 2026-12-13
+
+### Arreglos
+
+- **spec:** criterios sobre qué debe pasar y pruebas que ejecutan el código (d30d6b6)
+
 ## v0.7.0 — 2026-12-13
 
 ### Nuevo
