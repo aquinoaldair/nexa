@@ -2,6 +2,26 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.9.1 — 2026-12-13
+
+### Arreglos
+
+- **task:** no pedir pruebas que no hacen falta y título del PR según el cambio (be9efa3)
+
+  En el task de fijar el nombre en package.json, el entrevistador propuso una
+  prueba que solo leía el archivo, el dibujante la volvió un criterio ("la suite
+  pasa, incluidas las pruebas nuevas") y el coder, que tiene prohibido escribir
+  pruebas que leen archivos, no la escribió: el inspector lo rechazó y se gastó
+  un intento. Ahora ninguno pide pruebas cuando el cambio es el contenido de un
+  archivo (un nombre o una opción de configuración): el inspector lo comprueba
+  leyendo el archivo, y nexa ya corre build y pruebas en cada intento. Si el
+  plano aun así pide una prueba de forma explícita, el coder la escribe.
+
+  También: el título del PR decía "test:" cuando el cambio era chore y las
+  pruebas solo lo acompañaban; ahora test solo gana si el PR es solo de
+  pruebas. Y el ejemplo de Docker del aviso de dependencias usa el comando que
+  de verdad cambió (npm ci, no composer install).
+
 ## v0.9.0 — 2026-12-13
 
 ### Nuevo
