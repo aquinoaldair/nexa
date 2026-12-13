@@ -176,6 +176,8 @@ nexa task run 3
 
 **5. Revisa el PR en GitHub y decide si lo unes.** 🎉
 
+Después de unirlo, `nexa task clean` quita su mesa de trabajo y sus ramas.
+
 > 💡 **Recomendado:** en GitHub, en *Settings → General → Pull Requests*, deja solo **"Squash and merge"**, con *Default commit message* = *Pull request title*. Así cada task entra a `main` como **un solo commit**, con el título convencional que escribe nexa.
 
 ---
@@ -249,6 +251,7 @@ test: "docker run --rm --network tienda_default -v \"$PWD\":/var/www/html -w /va
 | `nexa task submit` | `task check`, luego el inspector y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). | ✅ |
 | `nexa task run <n>` | Todo el ciclo: coder → check → inspector → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier mesa de trabajo. | ✅ |
 | `nexa task history [--json]` | Resumen del historial de `task run` en este repo. | — |
+| `nexa task clean [<n>] [--yes]` | Quita los tasks terminados: mesa de trabajo, rama local y rama en GitHub. Sin número, solo los que tienen su PR unido; con número, también uno cerrado sin unir o sin PR. Nunca toca un PR abierto, cambios sin commit ni commits que no estén en el PR, y siempre pregunta antes. | — |
 
 ### Utilidades
 
