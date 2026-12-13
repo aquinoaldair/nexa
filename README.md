@@ -442,9 +442,18 @@ Es el contrato del task, con encabezados en español:
 ## Fuera de alcance
 ## Contexto del código        (recomendada)
 ## Supuestos                  (recomendada)
+## Revisión manual            (opcional)
 ```
 
 `nexa check-spec` rechaza un plano sin secciones obligatorias, sin criterios, o con un criterio sin `Dado`, `Cuando` o `Entonces`. También avisa de frases vagas en "Entonces", como "funciona correctamente". En [`examples/`](examples/) hay un plano aprobado y uno rechazado.
+
+**Cada criterio se comprueba sin una persona:** con una prueba, un comando del proyecto o leyendo el código. Ni las pruebas ni el inspector abren un navegador, así que `check-spec` rechaza criterios como "abrir la página y revisar la consola", y el dibujante los reescribe solo. Lo que de verdad solo puede ver una persona va en **"Revisión manual"**, y el PR te lo muestra como lista de pendientes:
+
+```markdown
+## Revisión manual (para ti)
+- [ ] Abrir http://localhost:8000/inertia y ver el título y el mensaje.
+- [ ] Revisar que la consola del navegador no muestre errores.
+```
 
 ### Qué crea nexa y dónde
 
