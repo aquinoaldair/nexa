@@ -455,6 +455,8 @@ Es el contrato del task, con encabezados en español:
 - [ ] Revisar que la consola del navegador no muestre errores.
 ```
 
+Si el PR cambia dependencias (`composer.lock`, `package-lock.json`…), la lista empieza con lo que tienes que instalar en tu carpeta principal después de unirlo, por ejemplo `composer install` y `npm ci`. Al unir llega el código nuevo, pero no sus librerías. nexa solo pone los instaladores, nunca el `setup` completo: pasos como `cp .env.example .env` borrarían tu `.env` real.
+
 ### Qué crea nexa y dónde
 
 ```
@@ -565,7 +567,7 @@ npm run release                  # pregunta antes de crear y antes de subir
 npm run release -- --as patch    # fuerza el tipo (p. ej. cuando solo hay docs)
 ```
 
-Antes de hacer nada revisa que estés en `main`, sin cambios pendientes, igual que GitHub y con las pruebas en verde. Luego actualiza `package.json` y `CHANGELOG.md`, hace el commit `chore(release): vX.Y.Z`, crea la etiqueta `vX.Y.Z` y, si confirmas, sube los dos juntos (`git push --atomic`, nunca `--force`).
+Antes de hacer nada revisa que estés en `main`, sin cambios pendientes, igual que GitHub y con las pruebas en verde. Luego actualiza `package.json` y `CHANGELOG.md` (cada cambio con el título del commit y, debajo, su cuerpo: escribe ahí qué pasaba y qué cambia), hace el commit `chore(release): vX.Y.Z`, crea la etiqueta `vX.Y.Z` y, si confirmas, sube los dos juntos (`git push --atomic`, nunca `--force`).
 
 </details>
 
