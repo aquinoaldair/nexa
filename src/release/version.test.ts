@@ -76,6 +76,18 @@ describe("isNewer", () => {
   });
 });
 
+describe("changelogSection: la explicación de cada cambio", () => {
+  it("pone el cuerpo del commit debajo de la viñeta, sin las firmas", () => {
+    const text = changelogSection("0.8.0", "2026-12-13", [
+      c("feat(pr): aviso de dependencias", "Al unir un PR no se instalaban\nlas librerías.\n\nAhora el PR lo avisa.\n\nCo-Authored-By: Claude <x@y.z>"),
+      c("fix(spec): sin cuerpo"),
+    ]);
+    expect(text).toContain("- **pr:** aviso de dependencias (abcdef1)\n\n  Al unir un PR no se instalaban\n  las librerías.\n\n  Ahora el PR lo avisa.\n");
+    expect(text).not.toContain("Co-Authored-By");
+    expect(text).toContain("- **spec:** sin cuerpo (abcdef1)\n");
+  });
+});
+
 describe("changelogSection", () => {
   it("agrupa por sección y omite docs/test/chore", () => {
     const text = changelogSection("0.2.0", "2026-12-11", [

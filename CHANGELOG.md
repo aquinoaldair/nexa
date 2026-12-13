@@ -8,11 +8,27 @@ Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a p
 
 - **spec:** criterios sobre qué debe pasar y pruebas que ejecutan el código (d30d6b6)
 
+  En el primer task real, el plano salió con 17 criterios, muchos sobre cómo
+  está escrito el código ("app.js llama a createInertiaApp"), y el coder, con
+  la regla "una prueba por criterio", escribió pruebas que leen archivos del
+  proyecto para buscar texto: frágiles y sin probar comportamiento. Ahora el
+  dibujante escribe pocos criterios sobre qué debe pasar, el coder solo prueba
+  comportamiento ejecutando el código, el inspector señala las pruebas que leen
+  archivos, y check-spec avisa si la mayoría de los criterios son "se lee…".
+
 ## v0.7.0 — 2026-12-13
 
 ### Nuevo
 
 - **spec:** criterios que se comprueban sin una persona y revisión manual en el PR (5f6b22c)
+
+  El dibujante pedía criterios comprobables "viendo o midiendo algo", y así
+  salían criterios como "abrir el navegador y revisar la consola", que ni las
+  pruebas ni el inspector pueden comprobar: se marcarían no cumplidos en cada
+  intento. Ahora check-spec rechaza criterios que dependan del navegador, las
+  herramientas de desarrollador o una revisión a mano (y el dibujante se corrige
+  solo), el entrevistador y el dibujante los separan en una sección opcional
+  "Revisión manual", y el PR la muestra como lista de pendientes para ti.
 
 ## v0.6.0 — 2026-12-12
 
@@ -20,22 +36,50 @@ Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a p
 
 - **init:** detectar si las pruebas corren en Docker y comprobar el comando (b5dbfa2)
 
+  Si phpunit.xml hace hablar a las pruebas con un servicio de Docker Compose
+  (DB_HOST=db), o no hay php en la máquina, nexa init arma el docker run con los
+  datos de docker compose config (imagen, red, carpeta, usuario y HOME del
+  servicio que monta la carpeta) y monta "$PWD" para probar el código de la
+  mesa. Nunca propone pruebas que usarían la base de desarrollo, y al final
+  ofrece correrlas una vez para comprobar el comando. Los comandos del proyecto
+  reciben PWD = la carpeta donde corren.
+
 ## v0.5.0 — 2026-12-12
 
 ### Nuevo
 
 - **init:** recetas por stack que reconocen el proyecto y avisan lo que falta (73fcaa0)
 
+  nexa init ahora dice qué stack detectó (Laravel 12, React + Vite, Flutter...),
+  solo propone comandos que existen (php artisan test solo con PHPUnit o Pest y
+  collision, Pint si está instalado, flutter test solo con carpeta test/), arma
+  el .env de la mesa desde .env.example y avisa lo que falta: pruebas, una base
+  de datos de verdad en las pruebas y herramientas que no están en la máquina.
+
 ### Arreglos
 
 - **check:** quitar los colores de la terminal de la salida de los comandos (a1b2180)
+
+  php artisan test y Docker mandan códigos de color aunque no haya terminal:
+  ensuciaban los logs y escondían los fallos del resumen (un FAILED pintado de
+  rojo no empieza con FAILED).
+
 - **update:** avisar de la copia de desarrollo antes de comparar versiones (fde5a8e)
+
+  Después de un release, la copia de desarrollo ya trae la versión nueva en su
+  package.json, así que nexa update desde ahí decía «tienes la más nueva»
+  aunque la instalación publicada siguiera atrás.
 
 ## v0.4.0 — 2026-12-12
 
 ### Nuevo
 
 - **history:** bitácora de cada intento de task run y nexa task history (416af61)
+
+  Cada intento de task run agrega una línea a .nexa/historial.jsonl del repo
+  principal: resultado, tiempos, tamaño del cambio, revisiones y criterios que
+  fallaron. nexa task history resume intentos para entregar, lo que más falla
+  y cuántas entregas no tocaron archivos de prueba.
 
 ### Arreglos
 
@@ -47,20 +91,65 @@ Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a p
 
 - **setup:** preparar la mesa de trabajo con commands.setup (0ee50b5)
 
+  La mesa es un git worktree y solo trae lo que está en git: sin
+  dependencias ni .env, las pruebas fallaban por algo que no era culpa
+  del coder. commands.setup corre al final de task open, antes del primer
+  intento de task run si la mesa no está lista, y en task check cuando
+  cambia la huella de los archivos de dependencias. nexa task setup lo
+  corre a mano. $NEXA_REPO_ROOT apunta a la carpeta principal.
+
+  nexa init ahora combina lo que encuentra (Laravel trae composer.json y
+  package.json), propone setup, usa php artisan test en Laravel y
+  reconoce Flutter.
+
 ## v0.2.0 — 2026-12-11
 
 ### Nuevo
 
 - **update:** nexa update cambia la instalación a la última versión (b290cd8)
 
+  Busca la etiqueta vX.Y.Z más nueva, muestra lo nuevo del CHANGELOG y
+  cambia a esa versión con npm ci y build; si algo falla, regresa sola a
+  la versión de antes. --check solo avisa. No toca una copia de
+  desarrollo (en una rama o con cambios sin commit).
+
+  Además, los errores de run() muestran la salida normal cuando la de
+  errores viene vacía (tsc escribe ahí sus errores).
+
 ## v0.1.0 — 2026-12-11
 
 ### Nuevo
 
 - **release:** npm run release calcula la versión y escribe el CHANGELOG (f6bb470)
+
+  La versión nueva sale de los Conventional Commits desde la última
+  etiqueta (feat → menor, fix/perf → parche, ! → mayor). Revisa antes de
+  tocar nada, pregunta antes de crear y antes de subir, y sube commit y
+  etiqueta juntos con git push --atomic.
+
 - **task-run:** ciclo completo con IA, del coder al PR (0217197)
+
+  - el coder programa en la mesa (sesión nueva por intento, llave full)
+  - task check e inspector revisan; lo que falla vuelve como corrección
+  - se detiene en seco si el coder modifica el plano
+  - máximo 5 intentos; si se agotan, no hay PR y queda el último reporte
+  - límite por intento configurable: limits.coder_minutes (15 por defecto)
+  - task submit se divide en reviewWork y publishWork para reutilizarlas
+
 - **task-submit:** publicar el commit revisado y abrir o actualizar el PR (e2c7e94)
+
+  - sube exactamente el commit verificado, sin --force
+  - título con Conventional Commits según los commits del task
+  - cuerpo con Closes #N, plano, tabla del inspector y control de calidad
+  - al volver a entregar actualiza el mismo PR (gh api; gh pr edit falla en gh 2.45)
+
 - **task-submit:** el inspector revisa contra el plano y nexa calcula el veredicto (60cefc5)
+
+  - prompts/reviewer.md: formulario JSON criterio por criterio, con evidencia
+  - review/review.ts: valida el formulario y calcula PASA / NO_PASA
+  - la revisión se anula si el inspector modifica archivos
+  - todos los roles usan claude por defecto (el reviewer corre en sesión nueva)
+
 - **task-check:** mostrar primero los renglones que explican el fallo (b21b55d)
 - **task-check:** control de calidad sin IA dentro de la mesa de trabajo (2d16e68)
 - nexa task open (issue, rama, mesa de trabajo y plano archivado) (f18c70e)
@@ -74,7 +163,17 @@ Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a p
 ### Arreglos
 
 - **task-run:** nombres de tests con número de task y mensajes al día (1052962)
+
+  - el coder nombra las pruebas "#<n> CA-<m>: …": los criterios se numeran
+    por task y se repetían entre tasks (lo detectó el inspector en el task #3)
+  - task new y task open ya no dicen que el siguiente paso falta construirse
+
 - **agents:** terminar al agente headless junto con todo lo que lanzó (9cbd10f)
+
+  El agente corre en su propio grupo de procesos. Al acabarse el tiempo,
+  al salir o con Ctrl+C, nexa termina al grupo entero para no dejar
+  procesos huérfanos (tests, servidores de desarrollo...).
+
 - **reviewer:** avisar que nexa ya corrió las pruebas (e70cf10)
 - **task-open:** commit del plano con encabezado corto y título en el cuerpo (a6dcd0f)
 - instrucciones más claras al iniciar la entrevista (186d61b)
@@ -83,4 +182,8 @@ Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a p
 ### Mejoras
 
 - **spec:** llamar check-spec por su nombre en vez de "inspector" (fdfed7e)
+
+  "Inspector" es el reviewer de IA; check-spec es el revisor de formato
+  del plano, sin IA. Usar la misma palabra para los dos confundía.
+
 - create-task pasa a ser nexa task new (e50f9e1)

@@ -15,20 +15,34 @@ export interface Commit {
   scope: string | null;
   breaking: boolean;
   description: string;
+  details: string; // el cuerpo del commit, sin las firmas del final (Co-Authored-By...): el porqué del cambio
 }
 
 const HEADER = /^(\w+)(?:\(([^)]+)\))?(!)?: (.+)$/;
 
 export function parseCommit(hash: string, subject: string, body = ""): Commit {
   const m = HEADER.exec(subject.trim());
-  if (!m) return { hash, type: null, scope: null, breaking: false, description: subject.trim() };
+  const details = commitDetails(body);
+  if (!m) return { hash, type: null, scope: null, breaking: false, description: subject.trim(), details };
   return {
     hash,
+    details,
     type: m[1].toLowerCase(),
     scope: m[2] ?? null,
     breaking: m[3] === "!" || /^BREAKING[ -]CHANGE:/m.test(body),
     description: m[4],
   };
+}
+
+// El cuerpo del commit sin las firmas (Co-Authored-By:, Signed-off-by:) ni espacios de sobra.
+// Un "BREAKING CHANGE:" se queda: explica qué se rompe.
+export function commitDetails(body: string): string {
+  return body
+    .split("\n")
+    .filter((l) => !/^(Co-Authored-By|Signed-off-by|Reviewed-by):/i.test(l.trim()))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 // El commit que crea el propio script de versiones: no cuenta como cambio.
@@ -86,12 +100,14 @@ export function changelogSection(version: string, date: string, commits: Commit[
     for (const c of items) {
       const scope = c.scope ? `**${c.scope}:** ` : "";
       lines.push(`- ${scope}${c.description} (${c.hash.slice(0, 7)})`);
+      // La explicación del commit, dentro de la viñeta: qué pasaba antes y qué cambió.
+      if (c.details) lines.push("", ...c.details.split("\n").map((l) => (l.trim() ? `  ${l}` : "")), "");
     }
     lines.push("");
     listed += items.length;
   }
   if (!listed) lines.push("Sin cambios visibles para quien usa nexa.", "");
-  return lines.join("\n");
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").replace(/\n+$/, "\n");
 }
 
 const CHANGELOG_TITLE = "# Cambios en nexa\n\nCada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.\n";
