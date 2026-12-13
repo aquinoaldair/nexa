@@ -125,6 +125,18 @@ export function checkParsed(spec: ParsedSpec): CheckResult {
     }
   }
 
+  // --- Criterios sobre cómo está escrito el código, no sobre qué hace (solo advertencia) ---
+  // "Cuando se lee app.js…": se comprueban leyendo archivos, y suelen terminar en pruebas frágiles
+  // que buscan texto en el código. Unos pocos están bien; muchos dicen que el plano describe el cómo.
+  const reading = spec.criteria.filter((c) => /^se (lee|leen|revisa|revisan|abre|abren)\b/i.test(c.cuando ?? ""));
+  if (reading.length >= 3 && reading.length * 2 > spec.criteria.length) {
+    warn(
+      null,
+      `${reading.length} de ${spec.criteria.length} criterios se comprueban leyendo archivos ` +
+        `(${reading.map((c) => c.id ?? c.title).join(", ")}). Los criterios deben decir qué pasa, no cómo está escrito el código`,
+    );
+  }
+
   // --- Numeración: CA-1, CA-2, CA-3... sin huecos (solo advertencia) ---
   const nums = [...ids.keys()].map((id) => Number(id.slice(3)));
   const expected = nums.map((_, i) => i + 1);

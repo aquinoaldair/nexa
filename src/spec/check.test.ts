@@ -156,3 +156,20 @@ describe("checkSpec: criterios que solo una persona puede comprobar", () => {
     expect(manualChecks(parseSpec(VALID))).toEqual([]);
   });
 });
+
+describe("checkSpec: criterios sobre cómo está escrito el código", () => {
+  const crit = (n: number, cuando: string) => `### CA-${n} — C${n}\n- Dado el proyecto\n- Cuando ${cuando}\n- Entonces pasa algo medible ${n}\n`;
+  const spec = (cuandos: string[]) =>
+    VALID.replace(/## Criterios de aceptación[\s\S]*?## Fuera de alcance/, `## Criterios de aceptación\n\n${cuandos.map((c, i) => crit(i + 1, c)).join("\n")}\n## Fuera de alcance`);
+
+  it("avisa si la mayoría se comprueba leyendo archivos", () => {
+    const r = checkSpec(spec(["se lee app.js", "se lee composer.json", "se leen las props", "GET /x"]));
+    expect(r.ok).toBe(true);
+    expect(messages(r, "warnings")).toContain("3 de 4 criterios se comprueban leyendo archivos (CA-1, CA-2, CA-3)");
+  });
+
+  it("no avisa si son pocos", () => {
+    const r = checkSpec(spec(["se lee package.json", "se hace GET /inertia", "se corre la prueba", "se ejecuta npm run build"]));
+    expect(messages(r, "warnings")).not.toContain("leyendo archivos");
+  });
+});

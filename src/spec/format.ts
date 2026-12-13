@@ -34,7 +34,8 @@ Dentro de "Criterios de aceptación", cada criterio va así, numerados desde CA-
 - Entonces <el resultado que se puede observar o medir>
 \`\`\`
 
-Cada criterio se tiene que poder comprobar SIN una persona: con una prueba automática, un comando del
-proyecto (build, lint, test) o leyendo el código. Ni las pruebas ni el inspector abren un navegador, miran la
-pantalla ni usan la app a mano: check-spec rechaza criterios que dependan de eso.`;
+Cada criterio describe QUÉ debe pasar (un comportamiento), no cómo está escrito el código, y se tiene que
+poder comprobar SIN una persona: de preferencia con una prueba que ejecute el código, o con un comando del
+proyecto (build, lint, test). Ni las pruebas ni el inspector abren un navegador, miran la pantalla ni usan la
+app a mano: check-spec rechaza criterios que dependan de eso.`;
 }
