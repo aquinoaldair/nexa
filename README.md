@@ -60,18 +60,18 @@ Piensa en una obra de construcción:
 | El cliente firma de recibido | **Tú** unes el PR y el issue se cierra solo | GitHub |
 
 ```mermaid
-flowchart LR
-    idea([💡 Tu idea]) --> plan[📐 Plano<br/>entrevista + dibujante]
+flowchart TD
+    idea([💡 Tu idea]) --> plan[📐 Plano: entrevista + dibujante]
     plan --> spec{check-spec}
     spec -- falta algo --> plan
-    spec -- completo --> open[🗂️ Issue, rama<br/>y mesa de trabajo]
-    open --> coder[🤖 Coder<br/>programa]
+    spec -- completo --> open[🗂️ Issue, rama y mesa de trabajo]
+    open --> coder[🤖 El coder programa]
     coder --> check{🧪 task check<br/>sin IA}
     check -- falla --> coder
     check -- pasa --> review{🔍 Inspector<br/>IA nueva}
     review -- no pasa --> coder
     review -- pasa --> pr([✅ Pull Request])
-    pr --> you([👤 Tú decides<br/>si lo unes])
+    pr --> you([👤 Tú decides si lo unes])
 ```
 
 ### Así se ve una corrida real
