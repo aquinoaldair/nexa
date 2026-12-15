@@ -2,6 +2,26 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.11.0 — 2026-12-14
+
+### Nuevo
+
+- **task:** nexa task edit para cambiar el plano de un task (d4bdc7d)
+
+  Para cambiar un plano solo había salidas a medias: con un borrador, volver a
+  dibujarlo con la misma entrevista o empezar la entrevista de cero; con un
+  task ya abierto, editar el spec en la rama, hacer commit y actualizar el
+  issue a mano. Ahora nexa task edit retoma la entrevista: el entrevistador lee
+  lo acordado y el plano, pregunta qué quieres cambiar, platica solo de eso y
+  reescribe el resumen. Después el dibujante rehace el plano y check-spec lo
+  revisa. Si es un borrador (por nombre), pregunta si lo abres, como task new.
+  Si el task ya está abierto (por número), la plática y el dibujante trabajan
+  dentro de su mesa, viendo el código que ya se hizo; nexa hace commit del
+  plano nuevo en la rama, lo sube y actualiza el título y el cuerpo del issue,
+  y el siguiente task run ajusta el código y el PR. Con el PR unido o cerrado
+  no se edita y te dice qué hacer. --sin-entrevista solo rehace el plano, por
+  ejemplo si editaste entrevista.md a mano.
+
 ## v0.10.0 — 2026-12-14
 
 ### Nuevo
