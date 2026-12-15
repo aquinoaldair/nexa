@@ -2,6 +2,19 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.13.1 — 2026-12-14
+
+### Arreglos
+
+- **init:** sumar las pruebas del front a las del servidor (a08ee85)
+
+  En un proyecto Laravel + Vue, nexa init elegía un solo comando de pruebas:
+  si encontraba Pest o PHPUnit, ignoraba el npm test del proyecto aunque
+  existiera, así que las pruebas del front (Vitest, Jest…) nunca se corrían
+  en task check. Ahora se suman en ese orden, primero las del servidor y
+  luego las del front: test queda como "php artisan test && npm test" (o el
+  comando de Docker que corresponda, seguido de npm test).
+
 ## v0.13.0 — 2026-12-14
 
 ### Nuevo
