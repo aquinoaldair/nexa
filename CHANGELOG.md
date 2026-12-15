@@ -2,6 +2,26 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.12.0 — 2026-12-14
+
+### Nuevo
+
+- **config:** esfuerzo configurable por rol (cd2c373)
+
+  nexa solo dejaba elegir el modelo de cada rol; el esfuerzo (cuánto razona la
+  IA) era siempre el del agente. Ahora cada rol acepta effort (minimal, low,
+  medium, high, xhigh o max) en la config global o en .nexa.yml, igual que el
+  modelo. Por defecto la entrevista y el plano piensan más (xhigh), porque son
+  lo que más pesa en que un task salga bien a la primera, y el coder y el
+  inspector usan high. Cada agente lo recibe con su propio flag: claude con
+  --effort y codex con -c model_reasoning_effort; opencode lo lleva en el
+  modelo, así que ahí se ignora el de fábrica. Un nivel mal escrito es error al
+  cargar la config, porque claude ignora en silencio un esfuerzo que no conoce.
+  nexa agents list muestra el agente, modelo y esfuerzo de cada rol, task run y
+  submit lo muestran al trabajar, y el historial anota el esfuerzo del coder.
+  Si tu config global tiene plantillas viejas sin {effort_flag}, el esfuerzo de
+  fábrica no se aplica; vuelve a generarla o agrega {effort_flag} y effort_flag.
+
 ## v0.11.0 — 2026-12-14
 
 ### Nuevo
