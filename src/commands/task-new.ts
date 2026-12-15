@@ -20,6 +20,7 @@ import { checkSpec, type CheckResult, type Finding } from "../spec/check.js";
 import { specFormatDescription } from "../spec/format.js";
 import { criteriaOverview, manualChecks, parseSpec } from "../spec/parse.js";
 import { draftPaths, ensureGitignored, slugify, type DraftPaths } from "../tasks/drafts.js";
+import { porcelainPath } from "../tasks/edit.js";
 import { gitChanges } from "../tasks/git.js";
 import { runTaskOpen } from "./task-open.js";
 
@@ -74,10 +75,14 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
   printSummary(draft, result);
 
   // --- 6. ¿Abrirlo ya? ---
-  // Es la última oportunidad de revisar el plano antes de que llegue a GitHub: por eso se pregunta.
-  // Si check-spec dejó advertencias, Enter es "no", para que las revises primero.
+  await offerOpen(draft, result, opts.open);
+}
+
+// Es la última oportunidad de revisar el plano antes de que llegue a GitHub: por eso se pregunta.
+// Si check-spec dejó advertencias, Enter es "no", para que las revises primero.
+export async function offerOpen(draft: DraftPaths, result: CheckResult, choice: boolean | undefined): Promise<void> {
   const next = `nexa task open ${draft.slug}`;
-  let open = opts.open;
+  let open = choice;
   if (open === undefined) {
     if (!process.stdin.isTTY) {
       console.log(`  Siguiente: ${next}   (issue, rama y mesa de trabajo en GitHub)`);
@@ -116,7 +121,8 @@ async function interview(config: ReturnType<typeof loadConfig>, root: string, id
   console.log(`\n✓ Entrevista guardada en ${draft.rel.interview}`);
 }
 
-async function drawSpec(config: ReturnType<typeof loadConfig>, root: string, draft: DraftPaths): Promise<CheckResult> {
+// root: la carpeta donde trabaja el dibujante (tu proyecto, o la mesa de un task abierto).
+export async function drawSpec(config: ReturnType<typeof loadConfig>, root: string, draft: DraftPaths): Promise<CheckResult> {
   const agent = config.roles.spec_writer.agent;
   let corrections = "";
   let last: CheckResult | null = null;
@@ -138,7 +144,7 @@ async function drawSpec(config: ReturnType<typeof loadConfig>, root: string, dra
     });
 
     const r = await runAgent(config, "spec_writer", prompt, { mode: "headless", cwd: root, timeoutMs: SPEC_WRITER_TIMEOUT_MS });
-    warnIfTouched(baseline, gitChanges(root), warned);
+    warnIfTouched(baseline, gitChanges(root), warned, draft.rel.dir);
 
     if (r.exitCode !== 0) {
       const tail = (r.stderr || r.stdout).trim().split("\n").slice(-5).join("\n  ");
@@ -184,8 +190,9 @@ function correctionsBlock(draft: DraftPaths, problems: string[]): string {
 }
 
 // Avisa de archivos cambiados respecto a la foto inicial; cada archivo se avisa una sola vez.
-function warnIfTouched(baseline: Set<string>, now: Set<string>, warned: Set<string>) {
-  const touched = [...now].filter((l) => !baseline.has(l) && !warned.has(l));
+function warnIfTouched(baseline: Set<string>, now: Set<string>, warned: Set<string>, ownDir: string) {
+  const own = (l: string) => porcelainPath(l).startsWith(ownDir + "/");
+  const touched = [...now].filter((l) => !baseline.has(l) && !warned.has(l) && !own(l));
   touched.forEach((l) => warned.add(l));
   if (touched.length) {
     console.log("\n  ⚠ ATENCIÓN: el dibujante modificó archivos fuera de su borrador. Revísalos:");
@@ -193,7 +200,13 @@ function warnIfTouched(baseline: Set<string>, now: Set<string>, warned: Set<stri
   }
 }
 
-function printSummary(draft: DraftPaths, result: CheckResult) {
+// El plano de un vistazo: título, criterios con su nombre, revisión manual y advertencias.
+export function printSummary(draft: DraftPaths, result: CheckResult, opts: { footer?: boolean } = {}) {
+  printPlan(draft, result);
+  if (opts.footer !== false) printDraftFooter(draft);
+}
+
+function printPlan(draft: DraftPaths, result: CheckResult) {
   console.log(`\n✓ Plano aprobado: ${result.title}`);
   const parsed = parseSpec(readFileSync(draft.spec, "utf8"));
   console.log("  Criterios:");
@@ -204,6 +217,9 @@ function printSummary(draft: DraftPaths, result: CheckResult) {
     console.log("  Advertencias de check-spec (no bloquean):");
     result.warnings.forEach((f) => console.log(`    ⚠ ${describe(f)}`));
   }
+}
+
+function printDraftFooter(draft: DraftPaths) {
   console.log(`\n  Borrador: ${draft.rel.dir}/`);
   console.log(`    entrevista.md   el resumen de la plática`);
   console.log(`    spec.md         el plano: revísalo, puedes editarlo a mano`);

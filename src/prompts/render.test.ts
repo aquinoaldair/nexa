@@ -40,3 +40,12 @@ describe("prompts reales", () => {
     expect(p).not.toMatch(/\{\{\w+\}\}/);
   });
 });
+
+describe("prompt planner-edit", () => {
+  it("se rellena con la entrevista y el plano", () => {
+    const p = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_plano: "s.md" });
+    expect(p).toContain("`e.md`");
+    expect(p).toContain("`s.md`");
+    expect(p).not.toMatch(/\{\{\w+\}\}/);
+  });
+});

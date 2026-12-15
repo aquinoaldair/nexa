@@ -14,6 +14,7 @@ import { runTaskCheck } from "./commands/task-check.js";
 import { runTaskSubmit } from "./commands/task-submit.js";
 import { runTaskRun } from "./commands/task-run.js";
 import { runTaskClean } from "./commands/task-clean.js";
+import { runTaskEdit } from "./commands/task-edit.js";
 import { runTaskHistory } from "./commands/task-history.js";
 import { runTaskSetup } from "./commands/task-setup.js";
 import { runUpdate } from "./commands/update.js";
@@ -102,6 +103,15 @@ task
   .description("Resumen de las corridas de task run en este repo: intentos, qué falla y cuánto tarda")
   .option("--json", "el resumen completo en JSON")
   .action((opts) => runTaskHistory(opts));
+
+task
+  .command("edit")
+  .description("Cambia el plano de un task: retoma la entrevista, rehace el plano y, si ya está abierto, lo actualiza en su rama y en el issue")
+  .argument("<nombre|numero>", "el nombre de un borrador, o el número de un task ya abierto")
+  .option("--sin-entrevista", "no volver a platicar: solo rehacer el plano (por ejemplo, si editaste entrevista.md a mano)")
+  .option("--open", "si es un borrador, abrirlo sin preguntar al aprobarse el plano")
+  .option("--no-open", "si es un borrador, no abrirlo ni preguntar")
+  .action((target, opts) => runTaskEdit(target, opts));
 
 task
   .command("clean")
