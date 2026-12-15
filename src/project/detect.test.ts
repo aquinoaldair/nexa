@@ -72,6 +72,11 @@ describe("detectProject: Laravel", () => {
     expect(d.test).toBe("vendor/bin/phpunit");
   });
 
+  it("Laravel con pruebas del front: corre las del servidor y las del front, en ese orden", () => {
+    const d = detect({ ...laravelSkeleton, "package.json": pkg({ build: "vite build", test: "vitest run" }, { vitest: "4.0.0" }) });
+    expect(d.test).toBe("php artisan test && npm test");
+  });
+
   it("pruebas de navegador: el script e2e del proyecto gana", () => {
     const d = detect({ ...laravelSkeleton, "package.json": pkg({ build: "vite build", e2e: "sh scripts/e2e.sh" }, { "@playwright/test": "1.66.0" }) });
     expect(d.e2e).toBe("npm run e2e");

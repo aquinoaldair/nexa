@@ -202,7 +202,12 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
     const run = (s: string) => (pm === "npm" && s === "test" ? "npm test" : `${pm} run ${s}`);
     if (scripts.build) d.build = run("build");
     if (scripts.lint && !d.lint) d.lint = run("lint");
-    if (scripts.test && !NPM_PLACEHOLDER_TEST.test(scripts.test) && !d.test) d.test = run("test");
+    // Las pruebas del front (Vitest, Jest…) se suman a las del servidor, no las reemplazan:
+    // en un Laravel + Vue, cada una prueba una parte distinta de la app.
+    if (scripts.test && !NPM_PLACEHOLDER_TEST.test(scripts.test)) {
+      const front = run("test");
+      d.test = d.test ? `${d.test} && ${front}` : front;
+    }
     if (!testsLookedFor) testsLookedFor = "un script test en package.json";
 
     // Pruebas de navegador: el script del proyecto si tiene uno (suele levantar la app antes),

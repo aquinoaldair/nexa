@@ -200,11 +200,12 @@ Comprobar el comando de pruebas:
 |---|---|---|
 | **Laravel** | `artisan` + `laravel/framework` | `composer install`; `.env` desde `.env.example` + `php artisan key:generate`; `php artisan test` si hay Pest o PHPUnit y collision; Pint como lint si está instalado |
 | **PHP** | `composer.json` | `composer install`; `composer test` / `composer lint` si existen, si no `vendor/bin/pest` o `vendor/bin/phpunit` |
-| **JavaScript / TypeScript** | `package.json` (React, Vue, Next.js, Nuxt, Svelte, Vite) | Instalar con el gestor de su lockfile (npm, pnpm, yarn); los scripts `build`, `lint` y `test` |
+| **JavaScript / TypeScript** | `package.json` (React, Vue, Next.js, Nuxt, Svelte, Vite) | Instalar con el gestor de su lockfile (npm, pnpm, yarn); los scripts `build`, `lint` y `test`; `e2e` si hay Playwright o Cypress |
 | **Flutter / Dart** | `pubspec.yaml` | `pub get` y `analyze`; `test` solo si hay carpeta `test/` |
 
 **Las reglas de las recetas:**
 
+- **Las pruebas del servidor y las del front se suman.** En un Laravel + Vue con su propio `npm test` (Vitest, Jest…), `test` corre las dos: `php artisan test && npm test`.
 - **Solo propone lo que existe.** Si no hay con qué correr pruebas, `test` queda comentado en vez de un comando que fallaría siempre. El `test` de relleno de `npm init` no cuenta.
 - **Tu `.env` real no llega a la mesa** si hay un `.env.example`: la mesa arma el suyo desde el ejemplo.
 - **Nunca propone pruebas que borrarían tu base de desarrollo.** Si las pruebas usarían la misma base que desarrollo, deja `test` comentado y te dice cómo arreglarlo.
