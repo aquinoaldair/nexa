@@ -2,6 +2,21 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.10.0 — 2026-12-14
+
+### Nuevo
+
+- **task:** task new pregunta si abrir el task al aprobarse el plano (5e3a36b)
+
+  Después de task new había que correr nexa task open a mano, aunque casi
+  siempre era lo siguiente. Ahora, al aprobarse el plano, task new muestra el
+  título de cada criterio (no solo CA-1, CA-2...) y cuántos pendientes hay de
+  revisión manual, y pregunta "¿Lo abro ya?": con Enter corre task open en ese
+  momento. Si contestas que no, el borrador queda como antes para revisarlo o
+  editarlo. Si check-spec dejó advertencias, Enter es "no". --open lo abre sin
+  preguntar y --no-open solo deja el borrador. La pregunta de sí/no ahora es
+  una sola para todos los comandos (task clean la usa también).
+
 ## v0.9.1 — 2026-12-13
 
 ### Arreglos
