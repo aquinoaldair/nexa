@@ -2,6 +2,27 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.13.0 — 2026-12-14
+
+### Nuevo
+
+- **task:** pruebas de navegador en el plano, el coder y el check (dd7359b)
+
+  Antes, nadie en nexa veía la página: todo lo visual (que aparezca un menú,
+  que un botón lo abra, que la consola no tenga errores) terminaba como
+  revisión manual para la persona. Ahora .nexa.yml acepta commands.e2e, el
+  comando de pruebas de navegador del proyecto (Playwright, Cypress…), y
+  cuando existe cambian las reglas de todos los roles. El entrevistador y el
+  dibujante convierten en criterios lo que se ve o se hace en la página, y
+  dejan la revisión manual solo para gustos que ninguna prueba mide (si un
+  color se ve bien). El coder escribe pruebas de navegador para esos
+  criterios, task check las corre después de test, y el inspector las acepta
+  como evidencia. check-spec ya no rechaza criterios "en el navegador" en
+  esos proyectos, y avisa si un pendiente manual parece comprobable con una
+  prueba (probado con la lista real del task #7 de BinniTaxi: avisa de 4 de
+  5; el que queda es un gusto). nexa init detecta Playwright o Cypress y usa
+  el script e2e del proyecto si existe. Sin commands.e2e, todo sigue igual.
+
 ## v0.12.0 — 2026-12-14
 
 ### Nuevo
