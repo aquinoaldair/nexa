@@ -2,9 +2,11 @@
 // Se GENERA a partir de las mismas listas que usa check-spec (check.ts): así lo que se le pide
 // a la IA y lo que check-spec revisa nunca pueden contradecirse.
 
+import { formatHowToCheck, formatManualBullet } from "./browser.js";
 import { MANUAL_SECTION, RECOMMENDED_SECTIONS, REQUIRED_SECTIONS } from "./check.js";
 
-export function specFormatDescription(): string {
+// e2e: el comando de pruebas de navegador del proyecto, si tiene (cambia qué cuenta como revisión manual).
+export function specFormatDescription(e2e?: string): string {
   const required = REQUIRED_SECTIONS.map((s) => `## ${s}`).join("\n");
   const recommended = RECOMMENDED_SECTIONS.map((s) => `## ${s}`).join("\n");
 
@@ -21,9 +23,7 @@ ${recommended}
 
 - Obligatorias (ninguna puede faltar ni quedar vacía): el título y ${REQUIRED_SECTIONS.map((s) => `"${s}"`).join(", ")}.
 - Recomendadas: ${RECOMMENDED_SECTIONS.map((s) => `"${s}"`).join(", ")}.
-- Opcional: "${MANUAL_SECTION}", una viñeta por cada cosa que solo una persona puede comprobar (cómo se ve
-  en el navegador, la consola del navegador, una animación). No son criterios: van al PR como pendientes
-  para la persona. Úsala solo para eso; si algo se puede comprobar con una prueba, es un criterio.
+${formatManualBullet(MANUAL_SECTION, e2e)}
 
 Dentro de "Criterios de aceptación", cada criterio va así, numerados desde CA-1 sin saltos ni repetidos:
 
@@ -34,8 +34,5 @@ Dentro de "Criterios de aceptación", cada criterio va así, numerados desde CA-
 - Entonces <el resultado que se puede observar o medir>
 \`\`\`
 
-Cada criterio describe QUÉ debe pasar (un comportamiento), no cómo está escrito el código, y se tiene que
-poder comprobar SIN una persona: de preferencia con una prueba que ejecute el código, o con un comando del
-proyecto (build, lint, test). Ni las pruebas ni el inspector abren un navegador, miran la pantalla ni usan la
-app a mano: check-spec rechaza criterios que dependan de eso.`;
+${formatHowToCheck(e2e)}`;
 }

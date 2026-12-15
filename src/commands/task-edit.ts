@@ -19,6 +19,7 @@ import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
 import { run, tryRun } from "../exec.js";
 import { renderPrompt } from "../prompts/render.js";
+import { plannerBrowserRule } from "../spec/browser.js";
 import { pickPr, parseWorktrees, taskBranches, type TaskPr } from "../tasks/clean.js";
 import { draftPaths, slugify, type DraftPaths } from "../tasks/drafts.js";
 import { changesOutside, editBlocker } from "../tasks/edit.js";
@@ -182,7 +183,11 @@ async function editInterview(config: Config, cwd: string, draft: DraftPaths): Pr
   console.log('  2. Cuando diga "Listo, el resumen quedó actualizado en…", cierra la sesión (por ejemplo con /exit).');
   console.log("  Si cierras antes, lo acordado se queda como estaba.\n");
 
-  const prompt = renderPrompt("planner-edit", { archivo_entrevista: draft.rel.interview, archivo_plano: draft.rel.spec });
+  const prompt = renderPrompt("planner-edit", {
+    archivo_entrevista: draft.rel.interview,
+    archivo_plano: draft.rel.spec,
+    regla_navegador: plannerBrowserRule(config.commands.e2e),
+  });
   await runAgent(config, "planner", prompt, { mode: "interactive", cwd });
 
   const after = existsSync(draft.interview) ? readFileSync(draft.interview, "utf8") : "";

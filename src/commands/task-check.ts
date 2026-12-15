@@ -5,7 +5,7 @@
 //   3. Hay trabajo         cambios además del plano (specs/)
 //   4. Commits             todos con formato Conventional Commits
 //   5. Encaja con la obra  se puede unir a origin/<base> sin choques
-//   6. Pruebas             build, lint y test de .nexa.yml (antes, setup si cambiaron las dependencias)
+//   6. Pruebas             build, lint, test y e2e de .nexa.yml (antes, setup si cambiaron las dependencias)
 //
 // Primero lo barato (1-5, milisegundos); si algo falla ahí, no se corren las pruebas (minutos).
 // El veredicto se guarda atado al commit exacto que se revisó: si cambias algo, hay que volver a revisar.
@@ -21,6 +21,9 @@ import { NEXA_DIR } from "../tasks/drafts.js";
 import { isConventional, parseMergeTreeConflicts, parseTaskBranch } from "../tasks/checks.js";
 import { indent, runProjectCommand } from "../tasks/project-command.js";
 import { runSetup, setupReason } from "../tasks/setup.js";
+
+// Los comandos del proyecto que verifican el trabajo, en este orden. e2e va al final: es el más lento.
+export const PROJECT_CHECKS = ["build", "lint", "test", "e2e"] as const;
 
 interface CheckLine {
   name: string;
@@ -140,7 +143,7 @@ export function checkTask(root: string, report: (c: CheckLine) => void): CheckVe
       add({ name: "setup", ok: r.ok, detail: `${reason} → ${r.detail}` });
     }
   }
-  for (const name of ["build", "lint", "test"] as const) {
+  for (const name of PROJECT_CHECKS) {
     const cmd = config.commands[name];
     if (!cmd) {
       add({ name, ok: true, skipped: true, detail: "no configurado en .nexa.yml" });

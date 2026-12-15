@@ -18,6 +18,7 @@ import { NexaError } from "../errors.js";
 import { renderPrompt } from "../prompts/render.js";
 import { checkSpec, type CheckResult, type Finding } from "../spec/check.js";
 import { specFormatDescription } from "../spec/format.js";
+import { plannerBrowserRule, specWriterBrowserRules } from "../spec/browser.js";
 import { criteriaOverview, manualChecks, parseSpec } from "../spec/parse.js";
 import { draftPaths, ensureGitignored, slugify, type DraftPaths } from "../tasks/drafts.js";
 import { porcelainPath } from "../tasks/edit.js";
@@ -109,7 +110,11 @@ async function interview(config: ReturnType<typeof loadConfig>, root: string, id
   console.log('  2. Cuando diga "Listo, el resumen quedó en…", cierra la sesión (por ejemplo con /exit).');
   console.log("  Si cierras antes, no se guarda nada y tendrás que empezar de nuevo.\n");
 
-  const prompt = renderPrompt("planner", { idea, archivo_entrevista: draft.rel.interview });
+  const prompt = renderPrompt("planner", {
+    idea,
+    archivo_entrevista: draft.rel.interview,
+    regla_navegador: plannerBrowserRule(config.commands.e2e),
+  });
   const r = await runAgent(config, "planner", prompt, { mode: "interactive", cwd: root });
 
   if (!hasContent(draft.interview)) {
@@ -139,7 +144,8 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
     const prompt = renderPrompt("spec-writer", {
       archivo_entrevista: draft.rel.interview,
       archivo_spec: draft.rel.spec,
-      formato_spec: specFormatDescription(),
+      formato_spec: specFormatDescription(config.commands.e2e),
+      reglas_navegador: specWriterBrowserRules(config.commands.e2e),
       correcciones: corrections,
     });
 
@@ -158,7 +164,7 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
       continue;
     }
 
-    last = checkSpec(readFileSync(draft.spec, "utf8"));
+    last = checkSpec(readFileSync(draft.spec, "utf8"), { e2e: config.commands.e2e });
     if (last.ok) return last;
 
     console.log(`  ✗ check-spec lo rechazó (${last.errors.length} error${last.errors.length === 1 ? "" : "es"})`);

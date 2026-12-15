@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fillTemplate, renderPrompt } from "./render.js";
+import { coderBrowserRule, plannerBrowserRule, specWriterBrowserRules } from "../spec/browser.js";
 import { specFormatDescription } from "../spec/format.js";
 import { REQUIRED_SECTIONS } from "../spec/check.js";
 
@@ -24,7 +25,11 @@ describe("fillTemplate", () => {
 // Estos tests protegen el contrato entre el código y los archivos de prompts/.
 describe("prompts reales", () => {
   it("planner se rellena con idea y archivo_entrevista", () => {
-    const p = renderPrompt("planner", { idea: "agregar marcador", archivo_entrevista: ".nexa/drafts/x/entrevista.md" });
+    const p = renderPrompt("planner", {
+      idea: "agregar marcador",
+      archivo_entrevista: ".nexa/drafts/x/entrevista.md",
+      regla_navegador: plannerBrowserRule(),
+    });
     expect(p).toContain("agregar marcador");
     expect(p).not.toMatch(/\{\{\w+\}\}/);
   });
@@ -34,16 +39,53 @@ describe("prompts reales", () => {
       archivo_entrevista: "e.md",
       archivo_spec: "s.md",
       formato_spec: specFormatDescription(),
+      reglas_navegador: specWriterBrowserRules(),
       correcciones: "",
     });
     for (const section of REQUIRED_SECTIONS) expect(p).toContain(`## ${section}`);
     expect(p).not.toMatch(/\{\{\w+\}\}/);
   });
+
+  it("sin pruebas de navegador, lo visual va a revisión manual; con ellas, es un criterio", () => {
+    const vars = (e2e?: string) => ({
+      archivo_entrevista: "e.md",
+      archivo_spec: "s.md",
+      formato_spec: specFormatDescription(e2e),
+      reglas_navegador: specWriterBrowserRules(e2e),
+      correcciones: "",
+    });
+    const sin = renderPrompt("spec-writer", vars());
+    const con = renderPrompt("spec-writer", vars("npm run e2e"));
+    expect(sin).toContain("Ni las pruebas ni el inspector abren un navegador");
+    expect(con).not.toContain("Ni las pruebas ni el inspector abren un navegador");
+    expect(con).toContain("`npm run e2e`");
+    expect(con).toMatch(/es un \*\*criterio\*\*/);
+
+    expect(renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", regla_navegador: plannerBrowserRule("npm run e2e") })).toContain(
+      "**pruebas de navegador**",
+    );
+  });
+
+  it("el coder solo recibe la regla de navegador si el proyecto las tiene", () => {
+    const vars = (e2e?: string) => ({
+      numero: "7",
+      rama: "task/7-x",
+      titulo: "X",
+      archivo_plano: "specs/7-x/spec.md",
+      comandos: "   - test: `npm test`",
+      regla_navegador: coderBrowserRule(e2e),
+      correcciones: "",
+    });
+    expect(renderPrompt("coder", vars())).not.toContain("pruebas de navegador");
+    const con = renderPrompt("coder", vars("npm run e2e"));
+    expect(con).toContain("**pruebas de navegador**");
+    expect(con).toMatch(/clases de CSS\.\n5\. Corre/);
+  });
 });
 
 describe("prompt planner-edit", () => {
   it("se rellena con la entrevista y el plano", () => {
-    const p = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_plano: "s.md" });
+    const p = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_plano: "s.md", regla_navegador: plannerBrowserRule() });
     expect(p).toContain("`e.md`");
     expect(p).toContain("`s.md`");
     expect(p).not.toMatch(/\{\{\w+\}\}/);

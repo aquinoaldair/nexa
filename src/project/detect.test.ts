@@ -72,6 +72,25 @@ describe("detectProject: Laravel", () => {
     expect(d.test).toBe("vendor/bin/phpunit");
   });
 
+  it("pruebas de navegador: el script e2e del proyecto gana", () => {
+    const d = detect({ ...laravelSkeleton, "package.json": pkg({ build: "vite build", e2e: "sh scripts/e2e.sh" }, { "@playwright/test": "1.66.0" }) });
+    expect(d.e2e).toBe("npm run e2e");
+    expect(d.stacks).toContain("pruebas de navegador (Playwright)");
+    expect(d.warnings.join("\n")).not.toContain("Playwright");
+  });
+
+  it("pruebas de navegador sin script: el comando de la herramienta, con aviso", () => {
+    const pw = detect({ "package.json": pkg({ build: "vite build" }, { "@playwright/test": "1.66.0" }), "package-lock.json": "{}" });
+    expect(pw.e2e).toBe("npx playwright test");
+    expect(pw.warnings.join("\n")).toContain("webServer");
+    const cy = detect({ "pnpm-lock.yaml": "", "package.json": pkg({ "test:e2e": "cypress run" }, { cypress: "13.0.0" }) });
+    expect(cy.e2e).toBe("pnpm run test:e2e");
+  });
+
+  it("sin Playwright ni Cypress no hay e2e", () => {
+    expect(detect(laravelSkeleton).e2e).toBeUndefined();
+  });
+
   it("Pest", () => {
     const d = detect({ "composer.json": composer({ php: "^8.2" }, { "pestphp/pest": "^3" }) });
     expect(d).toMatchObject({ stacks: ["PHP (composer)"], test: "vendor/bin/pest" });

@@ -280,7 +280,7 @@ test: "docker run --rm --network tienda_default -v \"$PWD\":/var/www/html -w /va
 | Commits convencionales | ¿Todos los mensajes cumplen `tipo(tema): descripción`? |
 | Encaja con la obra | ¿Se puede unir a `origin/<base>` sin choques? Se prueba en memoria. |
 | setup | Si cambiaron los archivos de dependencias (o nunca se preparó la mesa), vuelve a correr `commands.setup`. Si no, se salta. |
-| build / lint / test | ¿Pasan los comandos de `.nexa.yml`? Solo se corren si todo lo anterior pasó. |
+| build / lint / test / e2e | ¿Pasan los comandos de `.nexa.yml`? Solo se corren si todo lo anterior pasó. `e2e`, las pruebas de navegador, va al final porque es el más lento. |
 
 El veredicto se guarda atado al commit exacto (`.nexa/check/<sha>.json`): si cambias una línea, hay que revisar de nuevo.
 
@@ -362,6 +362,7 @@ commands:
   build: "npm run build"
   lint: "npm run lint"
   test: "npm test"
+  e2e: "npm run e2e"   # opcional: pruebas de navegador (ver abajo)
 
 # Hasta cuánto puede trabajar el coder en un intento antes de que nexa lo corte.
 # Es una red de seguridad, no lo que se espera que tarde. Por defecto: 15.
@@ -464,13 +465,25 @@ Es el contrato del task, con encabezados en español:
 
 `nexa check-spec` rechaza un plano sin secciones obligatorias, sin criterios, o con un criterio sin `Dado`, `Cuando` o `Entonces`. También avisa de frases vagas en "Entonces", como "funciona correctamente". En [`examples/`](examples/) hay un plano aprobado y uno rechazado.
 
-**Cada criterio se comprueba sin una persona:** con una prueba, un comando del proyecto o leyendo el código. Ni las pruebas ni el inspector abren un navegador, así que `check-spec` rechaza criterios como "abrir la página y revisar la consola", y el dibujante los reescribe solo. Lo que de verdad solo puede ver una persona va en **"Revisión manual"**, y el PR te lo muestra como lista de pendientes:
+**Cada criterio se comprueba sin una persona:** con una prueba, un comando del proyecto o leyendo el código. Lo que de verdad solo puede ver una persona va en **"Revisión manual"**, y el PR te lo muestra como lista de pendientes:
 
 ```markdown
 ## Revisión manual (para ti)
 - [ ] Abrir http://localhost:8000/inertia y ver el título y el mensaje.
 - [ ] Revisar que la consola del navegador no muestre errores.
 ```
+
+**Con o sin pruebas de navegador.** Qué cuenta como "revisión manual" depende de si el proyecto tiene `commands.e2e` en `.nexa.yml`:
+
+| | Sin `e2e` | Con `e2e` |
+|---|---|---|
+| "En el celular, el botón abre el menú" | Revisión manual: nadie en nexa ve la página | **Criterio**, con una prueba de navegador que lo comprueba |
+| "La consola no muestra errores" | Revisión manual | **Criterio** |
+| "El amarillo combina con el fondo" | Revisión manual | Revisión manual: es un gusto, ninguna prueba lo mide |
+
+Sin `e2e`, `check-spec` rechaza criterios como "abrir la página en el navegador" y el dibujante los reescribe solo. Con `e2e`, el entrevistador y el dibujante convierten en criterios lo que se ve o se hace en la página, el coder escribe pruebas de navegador para ellos, `task check` las corre y el inspector las acepta como evidencia. `check-spec` avisa si un pendiente manual parece algo que una prueba de navegador podría comprobar. Sigue rechazando lo que solo hace una persona ("a mano", "a simple vista").
+
+El comando `e2e` es del proyecto: nexa solo lo corre. Debe **levantar la app con el código de la carpeta donde se corre** (la mesa del task, no tus contenedores) y salir con error si una prueba falla. `nexa init` lo detecta si usas Playwright o Cypress; si tienes un script `e2e` en `package.json`, usa ese.
 
 Si el PR cambia dependencias (`composer.lock`, `package-lock.json`…), la lista empieza con lo que tienes que instalar en tu carpeta principal después de unirlo, por ejemplo `composer install` y `npm ci`. Al unir llega el código nuevo, pero no sus librerías. nexa solo pone los instaladores, nunca el `setup` completo: pasos como `cp .env.example .env` borrarían tu `.env` real.
 

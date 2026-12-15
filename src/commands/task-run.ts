@@ -19,12 +19,13 @@ import { AgentError, NexaError } from "../errors.js";
 import { renderPrompt } from "../prompts/render.js";
 import { run } from "../exec.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
+import { coderBrowserRule } from "../spec/browser.js";
 import { feedbackFromCheck, feedbackFromReview, feedbackFromTimeout } from "../tasks/feedback.js";
 import { nexaVersion, parseNumstat, recordAttempt, type AttemptEntry, type DiffStats } from "../tasks/history.js";
 import { worksRoot } from "../tasks/names.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { runSetup, setupReason } from "../tasks/setup.js";
-import { checkTask, printLine } from "./task-check.js";
+import { checkTask, printLine, PROJECT_CHECKS } from "./task-check.js";
 import { printReview, publishWork, reviewerLabel, reviewWork, taskContext, type TaskContext } from "./task-submit.js";
 
 export const MAX_ATTEMPTS = 5;
@@ -101,6 +102,7 @@ export async function runTaskRun(numberArg: string): Promise<void> {
         titulo: ctx.spec.title!,
         archivo_plano: ctx.specRel,
         comandos: commandsList(ctx),
+        regla_navegador: coderBrowserRule(ctx.config.commands.e2e),
         correcciones: feedback,
       });
       console.log(`  ▶ Coder ${attempt === 1 ? "programando" : "corrigiendo"}...`);
@@ -202,7 +204,7 @@ function findWorktree(number: number): string {
 }
 
 function commandsList(ctx: TaskContext): string {
-  const cmds = (["build", "lint", "test"] as const).filter((k) => ctx.config.commands[k]).map((k) => `   - ${k}: \`${ctx.config.commands[k]}\``);
+  const cmds = PROJECT_CHECKS.filter((k) => ctx.config.commands[k]).map((k) => `   - ${k}: \`${ctx.config.commands[k]}\``);
   return cmds.length ? cmds.join("\n") : "   (este proyecto no tiene comandos configurados en .nexa.yml)";
 }
 

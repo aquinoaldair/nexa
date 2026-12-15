@@ -1,4 +1,4 @@
-// Correr los comandos del proyecto (los de .nexa.yml: setup, build, lint, test) dentro de una mesa.
+// Correr los comandos del proyecto (los de .nexa.yml: setup, build, lint, test, e2e) dentro de una mesa.
 //
 // Estos SÍ pasan por la terminal (shell): los escribiste tú (texto confiable) y pueden necesitar
 // cosas como "composer install && npm ci". Los prompts de IA, nunca.

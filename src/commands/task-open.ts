@@ -42,7 +42,7 @@ export function runTaskOpen(slug: string): void {
     );
   }
   const specText = readFileSync(draft.spec, "utf8");
-  const check = checkSpec(specText);
+  const check = checkSpec(specText, { e2e: config.commands.e2e });
   if (!check.ok) {
     throw new NexaError(`check-spec rechaza el plano (${check.errors.length} errores). Revísalo con: nexa check-spec ${draft.rel.spec}`);
   }

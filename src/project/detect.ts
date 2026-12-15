@@ -26,6 +26,7 @@ export interface Detection {
   build?: string;
   lint?: string;
   test?: string;
+  e2e?: string; // pruebas de navegador (Playwright o Cypress)
   // De dónde sale el .env de la mesa: "example" = se arma desde .env.example (tu .env real no
   // llega), "copy" = se copia tu .env (no hay ejemplo del que partir).
   env?: "example" | "copy";
@@ -84,6 +85,9 @@ function composerMajor(root: string, name: string, constraint: unknown): string 
   return from.match(/(\d+)/)?.[1];
 }
 
+// Los nombres de script que suelen correr las pruebas de navegador, en orden de preferencia.
+const E2E_SCRIPTS = ["e2e", "test:e2e", "e2e:test", "test:browser"];
+
 // npm crea este script de relleno con `npm init`: no es una prueba.
 const NPM_PLACEHOLDER_TEST = /no test specified/;
 
@@ -97,6 +101,7 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
   let testsLookedFor = "";
   let testsUnsafe = false;
   let dockerLabel = ""; // va al final de "detectado", después de todos los stacks
+  let e2eLabel = "";
 
   // --- PHP / Laravel ---
   const composer = readJson(join(root, "composer.json"));
@@ -199,6 +204,21 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
     if (scripts.lint && !d.lint) d.lint = run("lint");
     if (scripts.test && !NPM_PLACEHOLDER_TEST.test(scripts.test) && !d.test) d.test = run("test");
     if (!testsLookedFor) testsLookedFor = "un script test en package.json";
+
+    // Pruebas de navegador: el script del proyecto si tiene uno (suele levantar la app antes),
+    // si no, el comando de la herramienta, que necesita que la app arranque sola.
+    const e2eTool = "@playwright/test" in deps ? "Playwright" : "cypress" in deps ? "Cypress" : null;
+    if (e2eTool) {
+      const script = E2E_SCRIPTS.find((s) => scripts[s]);
+      d.e2e = script ? run(script) : e2eTool === "Playwright" ? "npx playwright test" : "npx cypress run";
+      e2eLabel = `pruebas de navegador (${e2eTool})`;
+      if (!script) {
+        d.warnings.push(
+          `Encontré ${e2eTool} sin un script e2e en package.json: propongo \`${d.e2e}\`. Revisa que levante la app ` +
+            `sola (en Playwright, con webServer en playwright.config), o escribe tu comando en \`e2e:\` de .nexa.yml.`,
+        );
+      }
+    }
   }
 
   // --- Flutter / Dart ---
@@ -227,6 +247,7 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
   }
 
   if (dockerLabel) d.stacks.push(dockerLabel);
+  if (e2eLabel) d.stacks.push(e2eLabel);
 
   const steps = [...setup, ...envSteps]; // el .env al final: key:generate necesita vendor/
   if (steps.length) d.setup = steps.join(" && ");

@@ -1,7 +1,8 @@
 // check-spec, el revisor de formato del plano: revisa un spec ya leído y devuelve errores (lo rechazan) y advertencias (solo avisan).
 // Son reglas fijas, sin IA: el mismo spec siempre da el mismo resultado.
 
-import { normalizeHeading, parseSpec, type ParsedSpec } from "./parse.js";
+import { looksAutomatable } from "./browser.js";
+import { manualChecks, normalizeHeading, parseSpec, type ParsedSpec } from "./parse.js";
 
 // Si falta una, el spec se rechaza.
 export const REQUIRED_SECTIONS = ["Problema", "Qué debe hacer", "Criterios de aceptación", "Fuera de alcance"];
@@ -10,14 +11,20 @@ export const RECOMMENDED_SECTIONS = ["Contexto del código", "Supuestos"];
 // Opcional: lo que solo una persona puede comprobar. No son criterios; van al PR como pendientes.
 export const MANUAL_SECTION = "Revisión manual";
 
-// Señales de un criterio que solo una persona puede comprobar. Ni las pruebas ni el inspector abren
-// un navegador ni usan la app a mano: un criterio así se marcaría "no cumple" en cada intento.
-const MANUAL_SIGNALS: [RegExp, string][] = [
-  [/\bnavegador/, "en el navegador"],
-  [/herramientas de desarrollador|\bdevtools\b/, "con las herramientas de desarrollador"],
-  [/\bvisualmente\b|a simple vista/, "a la vista"],
-  [/\bmanualmente\b|\ba mano\b/, "a mano"],
+// Señales de un criterio que solo una persona puede comprobar: un criterio así se marcaría "no cumple"
+// en cada intento. `browser`: deja de ser señal si el proyecto tiene pruebas de navegador, que sí
+// abren la página y miran su consola. "A simple vista" y "a mano" siempre hablan de una persona.
+const MANUAL_SIGNALS: { re: RegExp; how: string; browser?: boolean }[] = [
+  { re: /\bnavegador/, how: "en el navegador", browser: true },
+  { re: /herramientas de desarrollador|\bdevtools\b/, how: "con las herramientas de desarrollador", browser: true },
+  { re: /\bvisualmente\b|a simple vista/, how: "a la vista" },
+  { re: /\bmanualmente\b|\ba mano\b/, how: "a mano" },
 ];
+
+export interface CheckOptions {
+  // El comando de pruebas de navegador del proyecto (commands.e2e), si tiene.
+  e2e?: string;
+}
 
 // Frases que no se pueden comprobar: ¿qué es "correctamente"? Se buscan solo en el "Entonces".
 const VAGUE_PHRASES = [
@@ -55,7 +62,7 @@ function isEmpty(body: string): boolean {
   return body.replace(/<!--[\s\S]*?-->/g, "").trim() === "";
 }
 
-export function checkParsed(spec: ParsedSpec): CheckResult {
+export function checkParsed(spec: ParsedSpec, opts: CheckOptions = {}): CheckResult {
   const errors: Finding[] = [];
   const warnings: Finding[] = [];
   const error = (line: number | null, message: string) => errors.push({ level: "error", line, message });
@@ -106,11 +113,18 @@ export function checkParsed(spec: ParsedSpec): CheckResult {
     }
 
     const whole = [c.dado, c.cuando, c.entonces].filter(Boolean).join(" ").toLowerCase();
-    const manual = MANUAL_SIGNALS.find(([re]) => re.test(whole));
-    if (manual) {
+    const manual = MANUAL_SIGNALS.find((s) => !(s.browser && opts.e2e) && s.re.test(whole));
+    if (manual && opts.e2e) {
       error(
         c.line,
-        `${label}: se comprueba ${manual[1]}, y ni las pruebas ni el inspector pueden hacerlo. Reescríbelo para ` +
+        `${label}: se comprueba ${manual.how}, como lo haría una persona. Reescríbelo como lo que una prueba de ` +
+          `navegador puede comprobar (qué aparece en la página, qué pasa al hacer clic); si es un juicio de gusto ` +
+          `que nadie puede medir, pásalo a "## ${MANUAL_SECTION}" (ahí no es un criterio).`,
+      );
+    } else if (manual) {
+      error(
+        c.line,
+        `${label}: se comprueba ${manual.how}, y ni las pruebas ni el inspector pueden hacerlo. Reescríbelo para ` +
           `que se compruebe con una prueba, un comando o leyendo el código; si de verdad solo lo puede ver ` +
           `una persona, pásalo a "## ${MANUAL_SECTION}" (ahí no es un criterio).`,
       );
@@ -137,6 +151,18 @@ export function checkParsed(spec: ParsedSpec): CheckResult {
     );
   }
 
+  // --- Revisión manual que una prueba de navegador podría hacer (solo advertencia) ---
+  if (opts.e2e) {
+    const section = spec.sections.find((x) => x.key === normalizeHeading(MANUAL_SECTION));
+    for (const item of manualChecks(spec).filter(looksAutomatable)) {
+      warn(
+        section?.line ?? null,
+        `Revisión manual: "${item}" parece algo que una prueba de navegador puede comprobar (${opts.e2e}). ` +
+          `Si es así, es un criterio y no un pendiente para la persona`,
+      );
+    }
+  }
+
   // --- Numeración: CA-1, CA-2, CA-3... sin huecos (solo advertencia) ---
   const nums = [...ids.keys()].map((id) => Number(id.slice(3)));
   const expected = nums.map((_, i) => i + 1);
@@ -147,6 +173,6 @@ export function checkParsed(spec: ParsedSpec): CheckResult {
   return { ok: errors.length === 0, title: spec.title, criteria: [...ids.keys()], errors, warnings };
 }
 
-export function checkSpec(text: string): CheckResult {
-  return checkParsed(parseSpec(text));
+export function checkSpec(text: string, opts: CheckOptions = {}): CheckResult {
+  return checkParsed(parseSpec(text), opts);
 }

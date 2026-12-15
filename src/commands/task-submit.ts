@@ -49,9 +49,10 @@ export function taskContext(root: string): TaskContext {
   if (!task) throw new NexaError(`La rama "${branch}" no es task/<n>-<nombre>. Entra a la mesa de trabajo del task.`);
   const specRel = join("specs", `${task.number}-${task.slug}`, "spec.md");
   if (!existsSync(join(root, specRel))) throw new NexaError(`No encuentro el plano del task en ${specRel}`);
-  const spec = checkSpec(readFileSync(join(root, specRel), "utf8"));
+  const config = loadConfig(root);
+  const spec = checkSpec(readFileSync(join(root, specRel), "utf8"), { e2e: config.commands.e2e });
   if (!spec.ok) throw new NexaError(`El plano archivado no pasa check-spec. Revísalo con: nexa check-spec ${specRel}`);
-  return { root, config: loadConfig(root), number: task.number, slug: task.slug, branch, specRel, spec };
+  return { root, config, number: task.number, slug: task.slug, branch, specRel, spec };
 }
 
 export async function runTaskSubmit(): Promise<void> {

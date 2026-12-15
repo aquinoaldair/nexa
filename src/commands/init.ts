@@ -57,11 +57,15 @@ base_branch: ${baseBranch}
 #          dependencias, .env y demás hay que instalarlos o copiarlos). Corre al abrir el task
 #          y otra vez cuando cambian los archivos de dependencias. $NEXA_REPO_ROOT es tu carpeta.${envComment(d.env)}
 #   build, lint, test: lo que \`nexa task check\` corre para verificar el trabajo.
+#   e2e:  pruebas de navegador (Playwright, Cypress…): abren la app en un navegador real. Con ellas,
+#         lo que se ve o se hace en la página es un criterio del plano y no una revisión manual.
+#         Deben levantar la app con el código de la carpeta donde se corren (la mesa del task).
 commands:
 ${commandLine("setup", d.setup)}
 ${commandLine("build", d.build)}
 ${commandLine("lint", d.lint)}
 ${commandLine("test", d.test)}
+${commandLine("e2e", d.e2e)}
 
 # (Opcional) Límites. coder_minutes: hasta cuánto puede trabajar el coder en un intento antes
 # de que nexa lo corte (por defecto 15). Súbelo si el proyecto tarda en instalar o compilar.

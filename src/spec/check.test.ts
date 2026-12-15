@@ -157,6 +157,54 @@ describe("checkSpec: criterios que solo una persona puede comprobar", () => {
   });
 });
 
+describe("checkSpec: con pruebas de navegador (commands.e2e)", () => {
+  const e2e = { e2e: "npm run e2e" };
+  const withCriterion = (dado: string, cuando: string, entonces: string) =>
+    VALID.replace(
+      "### CA-2 — Restar un gol\n- Dado un marcador 1-0\n- Cuando el operador presiona \"-1 local\"\n- Entonces el video muestra 0-0",
+      `### CA-2 — Algo\n- Dado ${dado}\n- Cuando ${cuando}\n- Entonces ${entonces}`,
+    );
+
+  it("acepta criterios en el navegador y sobre su consola: una prueba de navegador los comprueba", () => {
+    expect(checkSpec(withCriterion("la app en el navegador, en un celular", "toco el botón del menú", "aparece el enlace Inicio"), e2e).ok).toBe(true);
+    expect(checkSpec(withCriterion("la página abierta", "se revisa la consola de las herramientas de desarrollador", "no hay errores"), e2e).ok).toBe(true);
+  });
+
+  it("sigue rechazando lo que solo hace una persona: a mano o a simple vista", () => {
+    const r = checkSpec(withCriterion("la app", "se prueba manualmente", "funciona el botón"), e2e);
+    expect(r.ok).toBe(false);
+    expect(messages(r, "errors")).toContain("prueba de navegador");
+    expect(checkSpec(withCriterion("la app", "se mira", "el logo se ve centrado a simple vista"), e2e).ok).toBe(false);
+  });
+
+  it("advierte de pendientes manuales que una prueba de navegador podría hacer, no de los gustos", () => {
+    const spec =
+      VALID +
+      "\n## Revisión manual\n- En el celular, el botón abre el menú\n- La consola no muestra errores\n- El amarillo de la marca combina con el fondo oscuro\n";
+    const r = checkSpec(spec, e2e);
+    expect(r.ok).toBe(true);
+    const w = messages(r, "warnings");
+    expect(w).toContain('"En el celular, el botón abre el menú"');
+    expect(w).toContain('"La consola no muestra errores"');
+    expect(w).not.toContain("amarillo");
+    // Sin pruebas de navegador, los pendientes manuales no se cuestionan.
+    expect(messages(checkSpec(spec), "warnings")).not.toContain("prueba de navegador");
+  });
+
+  it("caso real (task #7 de BinniTaxi): avisa de lo comprobable y deja los gustos", () => {
+    const items = [
+      'En escritorio, en `/dashboard`: menú lateral oscuro con "BinniTaxi" en amarillo y el enlace "Inicio" marcado en amarillo',
+      "Los enlaces del menú tienen una transición suave al pasar el mouse.",
+      'La pestaña del navegador en `/dashboard` dice "Inicio - BinniTaxi" (un solo título, sin duplicar).',
+      "En una pantalla chica, el menú lateral está escondido; el botón de hamburguesa lo abre y lo vuelve a cerrar.",
+      "`/inertia` sigue mostrando el título y el mensaje, sin el menú lateral ni la barra superior.",
+    ];
+    const r = checkSpec(VALID + "\n## Revisión manual\n" + items.map((i) => `- ${i}`).join("\n") + "\n", e2e);
+    expect(r.warnings.filter((w) => w.message.startsWith("Revisión manual")).length).toBe(4);
+    expect(messages(r, "warnings")).not.toContain("transición suave");
+  });
+});
+
 describe("checkSpec: criterios sobre cómo está escrito el código", () => {
   const crit = (n: number, cuando: string) => `### CA-${n} — C${n}\n- Dado el proyecto\n- Cuando ${cuando}\n- Entonces pasa algo medible ${n}\n`;
   const spec = (cuandos: string[]) =>
