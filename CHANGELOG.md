@@ -2,6 +2,30 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.13.2 — 2026-12-15
+
+### Arreglos
+
+- **spec:** planos más cortos: un criterio por comportamiento y supuestos que importan (72d0a7a)
+
+  Los planos salían más largos que el trabajo: el del task #9 de BinniTaxi
+  (un enlace y una página vacía) tenía 11 criterios y 1,673 palabras para 80
+  líneas de código. Tres causas, y sus arreglos:
+
+  - El dibujante repetía un comportamiento por dispositivo y por nivel de
+    prueba. Ahora escribe un criterio por comportamiento, lo cubre con la
+    prueba más barata que lo demuestre (servidor, front o navegador) y no
+    escribe criterios sobre nombres internos que nada usa.
+  - "Supuestos" mezclaba decisiones con notas técnicas y frases como "todas
+    las rutas existen". Ahora solo lleva decisiones que alguien podría querer
+    cambiar; las notas técnicas van a "Contexto del código".
+  - El entrevistador anotaba con la persona en qué archivo iba cada prueba.
+    Ahora habla de resultados en palabras de persona; el archivo, la
+    herramienta y el nivel de cada prueba los elige el dibujante.
+
+  Redibujado con la misma entrevista del #9: de 11 a 8 criterios, de 1,673 a
+  1,344 palabras y de 6 a 2 supuestos, los dos decisiones reales.
+
 ## v0.13.1 — 2026-12-14
 
 ### Arreglos
