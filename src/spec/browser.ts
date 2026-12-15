@@ -44,7 +44,8 @@ export function specWriterBrowserRules(e2e?: string): string {
     `- Este proyecto tiene pruebas de navegador (\`${e2e}\`): ${WHAT_IT_DOES}. Lo que una persona vería o haría ` +
       `en la página (${OBSERVABLE}) es un **criterio**, que se comprueba con una prueba de navegador. Escríbelo ` +
       'como lo viviría una persona, por ejemplo: "Dado que entro a `/dashboard` desde un celular, Cuando toco el ' +
-      'botón del menú, Entonces aparece el enlace Inicio". Si el resumen lo puso como revisión manual, pásalo a criterio.',
+      'botón del menú, Entonces aparece el enlace Inicio". Si el resumen lo puso como revisión manual, pásalo a criterio. ' +
+      "Si algo pasa igual en escritorio y en celular, es un solo criterio.",
     '- "## Revisión manual" es solo para un juicio de gusto que ninguna prueba puede medir (si un color o un tamaño ' +
       "se ve bien). Casi siempre se omite.",
   ].join("\n");

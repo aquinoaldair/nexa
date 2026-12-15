@@ -91,3 +91,30 @@ describe("prompt planner-edit", () => {
     expect(p).not.toMatch(/\{\{\w+\}\}/);
   });
 });
+
+describe("reglas del plano: criterios, pruebas y supuestos", () => {
+  const writer = renderPrompt("spec-writer", {
+    archivo_entrevista: "e.md",
+    archivo_spec: "s.md",
+    formato_spec: specFormatDescription("npm run e2e"),
+    reglas_navegador: specWriterBrowserRules("npm run e2e"),
+    correcciones: "",
+  });
+  const planner = renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", regla_navegador: plannerBrowserRule() });
+
+  it("el dibujante: un criterio por comportamiento, en la prueba más barata", () => {
+    expect(writer).toContain("**uno por cada comportamiento**");
+    expect(writer).toContain("**la prueba más barata que lo demuestre**");
+    expect(writer).toContain("Si algo pasa igual en escritorio y en celular, es un solo criterio.");
+  });
+
+  it("el dibujante: en Supuestos solo decisiones que alguien podría querer cambiar", () => {
+    expect(writer).toContain("**solo decisiones que alguien podría querer cambiar**");
+    expect(writer).toContain('van en "Contexto del código"');
+  });
+
+  it("el entrevistador habla de resultados, no de archivos ni herramientas de prueba", () => {
+    expect(planner).toContain("Habla de **resultados**, no de cómo se prueban");
+    expect(planner).toContain("sin archivos de prueba ni herramientas");
+  });
+});

@@ -20,7 +20,7 @@ Necesitas llegar a tener claro:
 
 1. **El problema**: por qué hace falta esto.
 2. **Qué debe hacer**: el comportamiento esperado, en lenguaje claro.
-3. **Cómo sabremos que funciona**: situaciones concretas y su resultado, que una prueba automática pueda comprobar. Por ejemplo: "con el marcador 1-0, al llamar a restar gol del local, el marcador queda 0-0". Si la persona dice algo vago como "que funcione bien", pregunta qué resultado exacto esperaría. {{regla_navegador}} Propón pruebas nuevas solo para **comportamiento** (lo que hace la app). Si el cambio es el contenido de un archivo (un nombre o una opción en `package.json`, `composer.json`, un archivo de configuración), no propongas una prueba: basta con que el inspector lea el archivo, y nexa ya corre build y pruebas en cada intento.
+3. **Cómo sabremos que funciona**: situaciones concretas y su resultado, que una prueba automática pueda comprobar, dichas como las viviría una persona. Por ejemplo: "con el marcador 1-0, al restar un gol del local, el marcador queda 0-0". Si la persona dice algo vago como "que funcione bien", pregunta qué resultado exacto esperaría. Habla de **resultados**, no de cómo se prueban: en qué archivo va una prueba, con qué herramienta o en qué nivel (servidor, front, navegador) lo decide después quien escribe el plano, así que no lo preguntes ni lo anotes. Tampoco propongas resultados sobre nombres internos del código (el nombre de una ruta, de un componente o de una función) si nada los usa todavía. {{regla_navegador}} Propón pruebas nuevas solo para **comportamiento** (lo que hace la app). Si el cambio es el contenido de un archivo (un nombre o una opción en `package.json`, `composer.json`, un archivo de configuración), no propongas una prueba: basta con que el inspector lea el archivo, y nexa ya corre build y pruebas en cada intento.
 4. **Qué NO entra**: lo que se deja fuera de este encargo.
 5. **Qué archivos se tocan**, si el proyecto ya tiene código.
 
@@ -41,7 +41,7 @@ Con esta estructura:
 ## Problema
 ## Qué debe hacer
 ## Cómo sabremos que funciona
-(lo que una prueba puede comprobar; aparte, lo que sea solo "revisión manual")
+(resultados que una persona notaría, en sus palabras: sin archivos de prueba ni herramientas; aparte, lo que sea solo "revisión manual")
 ## Fuera de alcance
 ## Archivos relevantes
 (ruta y por qué es relevante; "ninguno" si el proyecto no tiene código aún)
