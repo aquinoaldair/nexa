@@ -160,7 +160,7 @@ nexa task new "poder restar un gol cuando se marcó por error" --slug restar-gol
 #  → plano en .nexa/drafts/restar-goles/spec.md
 ```
 
-**3. Abre el task.** Issue, rama y mesa de trabajo:
+**3. Abre el task.** Issue, rama y mesa de trabajo. Al final de `task new`, nexa te muestra los criterios y pregunta "¿Lo abro ya?": con Enter se abre en ese momento. Si contestas que no, revisa el plano y ábrelo después:
 
 ```bash
 nexa task open restar-goles
@@ -245,6 +245,7 @@ test: "docker run --rm --network tienda_default -v \"$PWD\":/var/www/html -w /va
 | `nexa task new "<idea>" [--slug <nombre>]` | Entrevista interactiva; luego el dibujante escribe el plano y `check-spec` lo revisa (con hasta 2 correcciones automáticas). Deja un borrador en `.nexa/drafts/<nombre>/`. | ✅ |
 | `nexa task new … --reuse-interview` | Rehace el plano a partir de una entrevista ya guardada, sin repetirla. | ✅ |
 | `nexa task new … --force` | Reemplaza un borrador que ya existe con ese nombre. | ✅ |
+| `nexa task new … --open` / `--no-open` | Al final, `task new` muestra los criterios y pregunta "¿Lo abro ya?": Enter corre `task open` en el momento. `--open` lo abre sin preguntar; `--no-open` solo deja el borrador. Si check-spec dejó advertencias, Enter es "no". | ✅ |
 | `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub. Después crea el issue, la rama `task/<n>-<nombre>` y la mesa de trabajo, archiva el plano en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara la mesa con `commands.setup`. | — |
 | `nexa task setup` | Corre `commands.setup` a mano dentro de la mesa, para una mesa creada antes de configurarlo o para repararla. | — |
 | `nexa task check [--json]` | Control de calidad dentro de la mesa de trabajo. Rápido; córrelo las veces que quieras. | — |

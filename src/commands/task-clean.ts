@@ -8,7 +8,7 @@
 
 import { existsSync } from "node:fs";
 import { relative, sep } from "node:path";
-import { createInterface } from "node:readline/promises";
+import { confirm } from "../ask.js";
 import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
 import { run, tryRun } from "../exec.js";
@@ -105,15 +105,4 @@ export async function runTaskClean(numero: string | undefined, opts: Options): P
     if (t.remote) git("push", "--quiet", "origin", "--delete", t.branch);
     console.log(`  ✓ #${t.number} ${t.slug} limpio`);
   }
-}
-
-// Sí/no. Si solo hay trabajo ya unido, Enter es "sí"; si algo se pierde, Enter es "no".
-async function confirm(question: string, defaultYes: boolean, opts: Options): Promise<boolean> {
-  if (opts.yes) return true;
-  if (!process.stdin.isTTY) throw new NexaError("Necesito confirmación y no hay terminal. Usa --yes si es a propósito.");
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = (await rl.question(`${question} ${defaultYes ? "[S/n]" : "[s/N]"} `)).trim();
-  rl.close();
-  if (!answer) return defaultYes;
-  return /^s(i|í)?$/i.test(answer);
 }

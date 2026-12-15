@@ -5,19 +5,23 @@
 //   3. dibujante    spec_writer, HEADLESS: lee la entrevista y escribe spec.md
 //   4. formato      check-spec; si rechaza, el dibujante corrige (máx. MAX_CORRECTIONS veces)
 //   5. resumen
+//   6. abrirlo       pregunta si corre `nexa task open` de una vez (--open / --no-open para no preguntar)
 //
 // La IA solo aparece en 2 y 3. Todo lo demás es código de nexa, siempre igual.
 
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { runAgent } from "../agents/run.js";
+import { confirm } from "../ask.js";
 import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
 import { renderPrompt } from "../prompts/render.js";
 import { checkSpec, type CheckResult, type Finding } from "../spec/check.js";
 import { specFormatDescription } from "../spec/format.js";
+import { criteriaOverview, manualChecks, parseSpec } from "../spec/parse.js";
 import { draftPaths, ensureGitignored, slugify, type DraftPaths } from "../tasks/drafts.js";
 import { gitChanges } from "../tasks/git.js";
+import { runTaskOpen } from "./task-open.js";
 
 const MAX_CORRECTIONS = 2; // 1 intento + 2 correcciones = 3 en total
 const SPEC_WRITER_TIMEOUT_MS = 10 * 60 * 1000;
@@ -26,6 +30,7 @@ interface TaskNewOptions {
   slug?: string;
   reuseInterview?: boolean;
   force?: boolean;
+  open?: boolean; // true: abrirlo sin preguntar · false: no abrirlo ni preguntar · sin valor: preguntar
 }
 
 export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<void> {
@@ -67,6 +72,25 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
 
   // --- 5. Resumen ---
   printSummary(draft, result);
+
+  // --- 6. ¿Abrirlo ya? ---
+  // Es la última oportunidad de revisar el plano antes de que llegue a GitHub: por eso se pregunta.
+  // Si check-spec dejó advertencias, Enter es "no", para que las revises primero.
+  const next = `nexa task open ${draft.slug}`;
+  let open = opts.open;
+  if (open === undefined) {
+    if (!process.stdin.isTTY) {
+      console.log(`  Siguiente: ${next}   (issue, rama y mesa de trabajo en GitHub)`);
+      return;
+    }
+    open = await confirm("\n¿Lo abro ya (issue, rama y mesa de trabajo en GitHub)?", result.warnings.length === 0);
+  }
+  if (!open) {
+    console.log(`  Cuando quieras: ${next}`);
+    return;
+  }
+  console.log("");
+  runTaskOpen(draft.slug);
 }
 
 function hasContent(file: string): boolean {
@@ -171,7 +195,11 @@ function warnIfTouched(baseline: Set<string>, now: Set<string>, warned: Set<stri
 
 function printSummary(draft: DraftPaths, result: CheckResult) {
   console.log(`\n✓ Plano aprobado: ${result.title}`);
-  console.log(`  Criterios: ${result.criteria.join(", ")}`);
+  const parsed = parseSpec(readFileSync(draft.spec, "utf8"));
+  console.log("  Criterios:");
+  criteriaOverview(parsed).forEach((l) => console.log(`    ${l}`));
+  const manual = manualChecks(parsed).length;
+  if (manual) console.log(`  Revisión manual: ${manual} pendiente${manual === 1 ? "" : "s"} para ti en el PR`);
   if (result.warnings.length) {
     console.log("  Advertencias de check-spec (no bloquean):");
     result.warnings.forEach((f) => console.log(`    ⚠ ${describe(f)}`));
@@ -180,5 +208,4 @@ function printSummary(draft: DraftPaths, result: CheckResult) {
   console.log(`    entrevista.md   el resumen de la plática`);
   console.log(`    spec.md         el plano: revísalo, puedes editarlo a mano`);
   console.log(`\n  Si lo editas, vuelve a revisarlo con: nexa check-spec ${draft.rel.spec}`);
-  console.log(`  Siguiente: nexa task open ${draft.slug}   (issue, rama y mesa de trabajo en GitHub)`);
 }

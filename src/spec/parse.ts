@@ -137,6 +137,12 @@ function parseCriteria(section: Section): Criterion[] {
   return criteria;
 }
 
+// Una línea por criterio, para mostrar el plano de un vistazo: "CA-1  La primera visita…".
+export function criteriaOverview(spec: ParsedSpec): string[] {
+  const width = Math.max(0, ...spec.criteria.map((c) => (c.id ?? "").length));
+  return spec.criteria.map((c) => `${(c.id ?? "").padEnd(width)}  ${c.title}`.trim());
+}
+
 // Los pendientes de la sección "Revisión manual" (lo que solo una persona puede comprobar),
 // uno por viñeta, para ponerlos en el PR como lista.
 export function manualChecks(spec: ParsedSpec): string[] {

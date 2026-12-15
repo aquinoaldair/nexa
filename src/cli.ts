@@ -65,6 +65,8 @@ task
   .option("--slug <nombre>", "nombre del borrador (por defecto, sale de la idea)")
   .option("--reuse-interview", "reutiliza la entrevista existente y solo vuelve a dibujar el plano")
   .option("-f, --force", "borra el borrador existente y empieza de cero")
+  .option("--open", "al aprobarse el plano, abre el task sin preguntar")
+  .option("--no-open", "no abrir el task ni preguntar: solo dejar el borrador")
   .action((idea, opts) => runTaskNew(idea, opts));
 
 task

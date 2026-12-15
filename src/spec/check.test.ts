@@ -173,3 +173,10 @@ describe("checkSpec: criterios sobre cómo está escrito el código", () => {
     expect(messages(r, "warnings")).not.toContain("leyendo archivos");
   });
 });
+
+describe("criteriaOverview", () => {
+  it("una línea por criterio, con el id alineado y su título", async () => {
+    const { criteriaOverview } = await import("./parse.js");
+    expect(criteriaOverview(parseSpec(VALID))).toEqual(["CA-1  Sumar un gol al local", "CA-2  Restar un gol"]);
+  });
+});
