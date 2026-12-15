@@ -13,7 +13,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { runAgent, type AgentResult } from "../agents/run.js";
+import { appliedEffort, resolveRole, roleLabel, runAgent, type AgentResult } from "../agents/run.js";
 import { findRepoRoot } from "../config/paths.js";
 import { AgentError, NexaError } from "../errors.js";
 import { renderPrompt } from "../prompts/render.js";
@@ -37,11 +37,12 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   const ctx = taskContext(root);
   const { config } = ctx;
   const minutes = config.limits.coder_minutes;
-  const coder = config.roles.coder;
+  const coder = resolveRole(config, "coder");
+  const coderEffort = appliedEffort(coder, "headless");
 
   console.log(`Task #${number}: ${ctx.spec.title}`);
   console.log(`  Mesa:   ${root}`);
-  console.log(`  Coder:  ${coder.agent}${coder.model ? ` · ${coder.model}` : ""} (hasta ${minutes} min por intento, máximo ${MAX_ATTEMPTS} intentos)`);
+  console.log(`  Coder:  ${roleLabel(config, "coder", "headless")} (hasta ${minutes} min por intento, máximo ${MAX_ATTEMPTS} intentos)`);
 
   // Antes del primer intento: la mesa debe tener sus dependencias, o el coder no puede ni correr las pruebas.
   const setupCmd = config.commands.setup;
@@ -78,7 +79,7 @@ export async function runTaskRun(numberArg: string): Promise<void> {
       task: number,
       titulo: ctx.spec.title!,
       intento: attempt,
-      coder: { agente: coder.agent, ...(coder.model ? { modelo: coder.model } : {}) },
+      coder: { agente: coder.agentName, ...(coder.model ? { modelo: coder.model } : {}), ...(coderEffort ? { esfuerzo: coderEffort } : {}) },
       resultado,
       seg,
       cambio: diffStats(root, config.base_branch),

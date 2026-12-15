@@ -3,9 +3,9 @@
 
 import { spawn } from "node:child_process";
 import { AgentError, ConfigError } from "../errors.js";
-import { ROLE_PERMISSIONS } from "../config/defaults.js";
+import { DEFAULT_EFFORT, ROLE_PERMISSIONS } from "../config/defaults.js";
 import type { Agent, PermissionLevel, ResolvedConfig, RoleName } from "../config/schema.js";
-import { buildArgv, resolveModel, type Mode } from "./template.js";
+import { buildArgv, effortProblem, resolveEffort, resolveModel, type Mode } from "./template.js";
 
 // Linux limita cada argumento a 128 KiB. Dejamos margen y fallamos con un mensaje claro.
 // (Los prompts grandes, como un diff para el reviewer, se pasarán por archivo en un paso futuro.)
@@ -15,6 +15,8 @@ export interface AgentTarget {
   agentName: string;
   agent: Agent;
   model?: string;
+  effort?: string;
+  effortExplicit?: boolean;
 }
 
 export interface AgentResult {
@@ -36,7 +38,22 @@ export function resolveRole(config: ResolvedConfig, role: RoleName): AgentTarget
   const r = config.roles[role];
   const agent = config.agents[r.agent];
   if (!agent) throw new ConfigError(`El rol "${role}" usa el agente "${r.agent}", que no existe`);
-  return { agentName: r.agent, agent, model: resolveModel(r, agent) };
+  const { effort, explicit } = resolveEffort(r, DEFAULT_EFFORT[role]);
+  return { agentName: r.agent, agent, model: resolveModel(r, agent), effort, effortExplicit: explicit };
+}
+
+// El esfuerzo que de verdad se va a usar en ese modo: el pedido, o undefined si el agente no sabe
+// recibirlo (entonces usa el suyo). Uno pedido explícitamente que no se puede aplicar falla al ejecutar.
+export function appliedEffort(target: AgentTarget, mode: Mode): string | undefined {
+  if (!target.effort) return undefined;
+  return effortProblem(target.agentName, target.agent, mode) && !target.effortExplicit ? undefined : target.effort;
+}
+
+// "claude · opus · esfuerzo high": para mostrar quién trabaja en cada rol.
+export function roleLabel(config: ResolvedConfig, role: RoleName, mode: Mode): string {
+  const t = resolveRole(config, role);
+  const effort = appliedEffort(t, mode);
+  return [t.agentName, t.model, effort ? `esfuerzo ${effort}` : undefined].filter(Boolean).join(" · ");
 }
 
 // Ejecuta un agente concreto. Útil directamente para `nexa agents test`.
@@ -47,6 +64,8 @@ export function runTarget(target: AgentTarget, prompt: string, opts: RunOptions)
 
   const [program, ...args] = buildArgv(target.agentName, target.agent, opts.mode, prompt, {
     model: target.model,
+    effort: target.effort,
+    effortExplicit: target.effortExplicit,
     permission: opts.permission,
   });
   const started = Date.now();

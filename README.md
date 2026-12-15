@@ -305,7 +305,7 @@ $ nexa task history
       3 × revisor: criterio sin cumplir
 ```
 
-Cada línea guarda el task, el número de intento, el coder (agente y modelo), cómo terminó (`entregado`, `falla_check`, `no_pasa`, `tiempo` o `error`), los segundos del coder y del inspector, el tamaño del cambio, qué revisiones o criterios fallaron y, si se entregó, el PR.
+Cada línea guarda el task, el número de intento, el coder (agente, modelo y esfuerzo), cómo terminó (`entregado`, `falla_check`, `no_pasa`, `tiempo` o `error`), los segundos del coder y del inspector, el tamaño del cambio, qué revisiones o criterios fallaron y, si se entregó, el PR.
 
 - **Solo vive en tu máquina:** nada sale a internet.
 - **Los archivos de prueba se reconocen por el nombre** (`*.test.ts`, `*Test.php`, `*_test.dart`, `tests/`…). Es una aproximación.
@@ -328,14 +328,24 @@ Hay dos archivos, y el del proyecto gana sobre el global:
 
 ### Roles
 
-| Rol | Trabajo | Modo | Llave |
-|---|---|---|---|
-| `planner` | Te entrevista | interactivo | (tú apruebas en la conversación) |
-| `spec_writer` | Escribe el plano | headless | `write` |
-| `coder` | Programa | headless | `full` |
-| `reviewer` | Revisa contra el plano | headless | `write` |
+| Rol | Trabajo | Modo | Llave | Esfuerzo por defecto |
+|---|---|---|---|---|
+| `planner` | Te entrevista | interactivo | (tú apruebas en la conversación) | `xhigh` |
+| `spec_writer` | Escribe el plano | headless | `write` | `xhigh` |
+| `coder` | Programa | headless | `full` | `high` |
+| `reviewer` | Revisa contra el plano | headless | `write` | `high` |
 
 Por defecto **los 4 roles usan `claude`**. El reviewer puede ser el mismo agente que el coder: corre en una sesión nueva, sin ver el razonamiento del coder, así que revisa con ojos frescos.
+
+**Modelo y esfuerzo por rol.** Cada rol puede tener su `model` y su `effort` (cuánto razona la IA: `minimal`, `low`, `medium`, `high`, `xhigh` o `max`; cada agente acepta los suyos). La entrevista y el plano piensan más por defecto, porque son lo que más pesa en que un task salga bien a la primera. Si un rol no dice `effort`, se usa el de la tabla. Un nivel mal escrito es error al cargar la config: claude, por ejemplo, ignora en silencio un esfuerzo que no conoce. Míralo todo con `nexa agents list`.
+
+```yaml
+roles:
+  planner:     { agent: claude, effort: xhigh }
+  spec_writer: { agent: claude, model: opus, effort: xhigh }
+  coder:       { agent: claude, model: opus, effort: high }
+  reviewer:    { agent: claude, effort: max }
+```
 
 Las **llaves** (permisos) las fija nexa por rol, no la config, para que un error en un archivo no le dé a un rol más permisos de los que necesita:
 
@@ -360,7 +370,7 @@ limits:
 
 # Solo en este proyecto (cada rol se reemplaza completo):
 # roles:
-#   coder: { agent: claude, model: opus }
+#   coder: { agent: claude, model: opus, effort: xhigh }
 ```
 
 <details>
@@ -411,9 +421,10 @@ Cada agente es una plantilla de comando con huecos:
 ```yaml
 agents:
   mi-agente:
-    interactive: "mi-agente {model_flag} {prompt}"
-    headless: "mi-agente run {model_flag} {permission_flag} {prompt}"
+    interactive: "mi-agente {model_flag} {effort_flag} {prompt}"
+    headless: "mi-agente run {model_flag} {effort_flag} {permission_flag} {prompt}"
     model_flag: "--model {model}"
+    effort_flag: "--effort {effort}"   # opcional: si no lo tiene, se usa el esfuerzo del agente
     default_model: rapido          # opcional
     permissions:
       write: "--allow-edits"
@@ -421,7 +432,8 @@ agents:
 ```
 
 - `{prompt}` se inserta como **un solo argumento**, sin pasar por una terminal: el texto de la IA nunca se interpreta como comando.
-- `{model_flag}` y `{permission_flag}` desaparecen si no aplican.
+- `{model_flag}`, `{effort_flag}` y `{permission_flag}` desaparecen si no aplican.
+- Un agente sin `effort_flag` (como opencode, que lleva el esfuerzo en el modelo) ignora el esfuerzo de fábrica; uno que pidas tú en un rol es error, antes de ejecutar.
 - Revisa el resultado con `nexa agents preview coder`.
 
 </details>

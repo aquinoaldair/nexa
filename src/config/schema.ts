@@ -12,12 +12,18 @@ export type RoleName = (typeof ROLE_NAMES)[number];
 //   write  leer el proyecto y escribir archivos (spec_writer, reviewer)
 //   full   además ejecutar comandos, como los tests (coder)
 export const PERMISSION_LEVELS = ["write", "full"] as const;
+
+// Niveles de esfuerzo: cuánto razona la IA antes de responder. Cada agente acepta los suyos
+// (claude: low…max; codex: minimal…xhigh); un valor que el agente no acepte lo rechaza su CLI.
+export const EFFORT_LEVELS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+export type EffortLevel = (typeof EFFORT_LEVELS)[number];
 export type PermissionLevel = (typeof PERMISSION_LEVELS)[number];
 
 // Un agente = cómo invocar un CLI de IA en sus dos modos.
 // Placeholders que nexa reemplaza:
 //   {prompt}           el texto con las instrucciones
 //   {model_flag}       se sustituye por `model_flag` (con {model} rellenado) o desaparece si no hay modelo
+//   {effort_flag}      se sustituye por `effort_flag` (con {effort} rellenado) o desaparece si no hay esfuerzo
 //   {permission_flag}  se sustituye por permissions.<nivel> o desaparece si el rol no pide llaves
 export const AgentSchema = z
   .object({
@@ -25,6 +31,7 @@ export const AgentSchema = z
     headless: z.string().min(1),
     model_flag: z.string().min(1).optional(),
     default_model: z.string().min(1).optional(),
+    effort_flag: z.string().min(1).optional(),
     // Cómo traduce ESTE agente cada nivel a sus propios flags.
     permissions: z
       .object({
@@ -37,11 +44,12 @@ export const AgentSchema = z
   .strict(); // .strict() = un campo desconocido (p. ej. un typo) es error, no se ignora en silencio
 export type Agent = z.infer<typeof AgentSchema>;
 
-// Un rol apunta a un agente y, opcionalmente, a un modelo.
+// Un rol apunta a un agente y, opcionalmente, a un modelo y a un esfuerzo.
 export const RoleSchema = z
   .object({
     agent: z.string().min(1),
     model: z.string().min(1).optional(),
+    effort: z.enum(EFFORT_LEVELS).optional(),
   })
   .strict();
 export type Role = z.infer<typeof RoleSchema>;

@@ -10,7 +10,7 @@
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { runAgent } from "../agents/run.js";
+import { roleLabel, runAgent } from "../agents/run.js";
 import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
 import type { ResolvedConfig } from "../config/schema.js";
@@ -85,8 +85,7 @@ export async function runTaskSubmit(): Promise<void> {
 }
 
 export function reviewerLabel(ctx: TaskContext): string {
-  const r = ctx.config.roles.reviewer;
-  return `Inspector (${r.agent}${r.model ? ` · ${r.model}` : ""})`;
+  return `Inspector (${roleLabel(ctx.config, "reviewer", "headless")})`;
 }
 
 // ---------- 2. El inspector ----------

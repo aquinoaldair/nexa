@@ -5,16 +5,29 @@ import { ROLE_PERMISSIONS } from "../config/defaults.js";
 import { findRepoRoot } from "../config/paths.js";
 import { ROLE_NAMES, type RoleName } from "../config/schema.js";
 import { ConfigError } from "../errors.js";
-import { resolveRole, runTarget, type AgentTarget } from "../agents/run.js";
+import { appliedEffort, resolveRole, runTarget, type AgentTarget } from "../agents/run.js";
 import { buildArgv, type Mode } from "../agents/template.js";
 
-// nexa agents list: qué agentes hay y qué roles usa cada uno.
+// El modo en que trabaja cada rol: el planner platica contigo; los demás trabajan solos.
+const ROLE_MODE: Record<RoleName, Mode> = { planner: "interactive", spec_writer: "headless", coder: "headless", reviewer: "headless" };
+
+// nexa agents list: qué agentes hay, y qué agente, modelo y esfuerzo usa cada rol.
 export function runAgentsList(): void {
   const config = loadConfig();
+  console.log("Agentes");
   for (const [name, agent] of Object.entries(config.agents)) {
     const roles = ROLE_NAMES.filter((r) => config.roles[r].agent === name);
     const model = agent.default_model ? `default_model: ${agent.default_model}` : "modelo: el default del CLI";
-    console.log(`${name.padEnd(10)} ${model.padEnd(32)} roles: ${roles.join(", ") || "—"}`);
+    console.log(`  ${name.padEnd(10)} ${model.padEnd(32)} roles: ${roles.join(", ") || "—"}`);
+  }
+  console.log("\nRoles");
+  for (const role of ROLE_NAMES) {
+    const t = resolveRole(config, role);
+    const effort = appliedEffort(t, ROLE_MODE[role]);
+    const why = t.effort && !effort ? ` (${t.agentName} no recibe esfuerzo: usa el suyo)` : "";
+    console.log(
+      `  ${role.padEnd(12)} ${t.agentName.padEnd(9)} modelo: ${(t.model ?? "el del CLI").padEnd(12)} esfuerzo: ${effort ?? "el del CLI"}${why}`,
+    );
   }
 }
 
@@ -26,11 +39,17 @@ export function runAgentsPreview(role: string, prompt: string, opts: { mode: Mod
   const config = loadConfig();
   const t = resolveRole(config, role as RoleName);
   const permission = opts.mode === "headless" ? ROLE_PERMISSIONS[role as RoleName] : undefined;
-  const argv = buildArgv(t.agentName, t.agent, opts.mode, prompt, { model: t.model, permission });
+  const argv = buildArgv(t.agentName, t.agent, opts.mode, prompt, {
+    model: t.model,
+    effort: t.effort,
+    effortExplicit: t.effortExplicit,
+    permission,
+  });
 
   console.log(`rol:     ${role}`);
   console.log(`agente:  ${t.agentName}`);
   console.log(`modelo:  ${t.model ?? "(default del CLI)"}`);
+  console.log(`esfuerzo: ${appliedEffort(t, opts.mode) ?? "(default del CLI)"}`);
   console.log(`modo:    ${opts.mode}`);
   console.log(`llaves:  ${permission ?? "ninguna (en interactivo tú apruebas cada acción)"}`);
   console.log("argv (cada línea es UN argumento que recibe el programa):");

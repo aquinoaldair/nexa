@@ -38,10 +38,11 @@ export function tokenize(template: string): string[] {
   return tokens;
 }
 
-// Reemplaza {prompt} y {model} dentro de UNA pieza, en una sola pasada.
+// Reemplaza {prompt}, {model} y {effort} dentro de UNA pieza, en una sola pasada.
 // Una sola pasada importa: si el prompt contiene el texto "{model}", no debe reemplazarse.
-function fill(token: string, values: { prompt: string; model?: string }): string {
-  return token.replace(/\{(prompt|model)\}/g, (_match, key: "prompt" | "model") => {
+type FillKey = "prompt" | "model" | "effort";
+function fill(token: string, values: { prompt: string; model?: string; effort?: string }): string {
+  return token.replace(/\{(prompt|model|effort)\}/g, (_match, key: FillKey) => {
     const value = values[key];
     if (value === undefined) throw new ConfigError(`La plantilla usa {${key}} pero no hay valor para él`);
     return value;
@@ -53,16 +54,34 @@ export function resolveModel(role: Role, agent: Agent): string | undefined {
   return role.model ?? agent.default_model;
 }
 
+// El esfuerzo que toca: el del rol > el de fábrica para ese rol > ninguno.
+// `explicit` dice si lo pediste tú: uno pedido que no se puede aplicar es error; uno de fábrica
+// que el agente no sabe recibir (por ejemplo opencode) se ignora sin avisar.
+export function resolveEffort(role: Role, fallback?: string): { effort?: string; explicit: boolean } {
+  if (role.effort) return { effort: role.effort, explicit: true };
+  return { effort: fallback, explicit: false };
+}
+
+// ¿Se puede aplicar un esfuerzo con este agente en este modo? Devuelve el motivo si no.
+export function effortProblem(agentName: string, agent: Agent, mode: Mode): string | null {
+  if (!agent.effort_flag) return `el agente "${agentName}" no define effort_flag`;
+  if (!tokenize(agent[mode]).includes("{effort_flag}")) return `la plantilla "${mode}" del agente "${agentName}" no tiene {effort_flag}`;
+  return null;
+}
+
 export type Mode = "interactive" | "headless";
 
 export interface BuildOptions {
   model?: string;
+  effort?: string;
+  effortExplicit?: boolean; // si el esfuerzo lo pediste tú (entonces, si no se puede aplicar, es error)
   permission?: PermissionLevel; // las llaves; solo tiene sentido en headless
 }
 
 // Construye el argv final. argv[0] es el programa (p. ej. "claude"), el resto sus argumentos.
 export function buildArgv(agentName: string, agent: Agent, mode: Mode, prompt: string, opts: BuildOptions = {}): string[] {
   const { model, permission } = opts;
+  let effort = opts.effort;
   const template = agent[mode];
   const tokens = tokenize(template);
   const where = `la plantilla "${mode}" del agente "${agentName}"`;
@@ -75,6 +94,11 @@ export function buildArgv(agentName: string, agent: Agent, mode: Mode, prompt: s
   }
   if (model && !agent.model_flag) {
     throw new ConfigError(`Se pidió el modelo "${model}" pero el agente "${agentName}" no define model_flag`);
+  }
+  if (effort) {
+    const problem = effortProblem(agentName, agent, mode);
+    if (problem && opts.effortExplicit) throw new ConfigError(`Se pidió el esfuerzo "${effort}" pero ${problem}`);
+    if (problem) effort = undefined; // el de fábrica no aplica a este agente: se usa el suyo
   }
   // Si un rol necesita llaves y no se le pueden dar, es mejor fallar ANTES de ejecutar:
   // sin ellas, la IA trabajaría sin poder escribir y fallaría de forma confusa.
@@ -91,6 +115,9 @@ export function buildArgv(agentName: string, agent: Agent, mode: Mode, prompt: s
     if (token === "{model_flag}") {
       // Sin modelo, la pieza desaparece por completo; con modelo, se expande (p. ej. ["--model", "opus"]).
       if (model) argv.push(...tokenize(agent.model_flag!).map((t) => fill(t, { prompt, model })));
+    } else if (token === "{effort_flag}") {
+      // Sin esfuerzo, la pieza desaparece; con esfuerzo, se expande (p. ej. ["--effort", "high"]).
+      if (effort) argv.push(...tokenize(agent.effort_flag!).map((t) => fill(t, { prompt, effort })));
     } else if (token === "{permission_flag}") {
       // Igual: sin llaves desaparece; con llaves se expande (p. ej. ["--permission-mode", "acceptEdits"]).
       if (permissionFlags) argv.push(...tokenize(permissionFlags));

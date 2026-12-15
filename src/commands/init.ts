@@ -68,11 +68,11 @@ ${commandLine("test", d.test)}
 # limits:
 #   coder_minutes: 15
 
-# (Opcional) Sobrescribe qué agente/modelo usa cada rol SOLO en este proyecto.
+# (Opcional) Sobrescribe qué agente, modelo y esfuerzo usa cada rol SOLO en este proyecto.
 # Cada rol se reemplaza completo. Agentes definidos en ~/.config/nexa/config.yml
 # roles:
-#   coder: { agent: codex }
-#   reviewer: { agent: claude, model: opus }
+#   coder: { agent: codex, effort: high }
+#   reviewer: { agent: claude, model: opus, effort: xhigh }
 `;
 }
 
@@ -82,43 +82,49 @@ const GLOBAL_TEMPLATE = `# Configuración global de nexa (de TU máquina; no va 
 # Cómo invocar cada CLI de IA. Placeholders:
 #   {prompt}           instrucciones que nexa genera
 #   {model_flag}       se reemplaza por model_flag (con {model}) o desaparece si no hay modelo
+#   {effort_flag}      se reemplaza por effort_flag (con {effort}) o desaparece si no hay esfuerzo
 #   {permission_flag}  se reemplaza por permissions.<nivel> o desaparece si el rol no pide llaves
 # Niveles de permiso (qué nivel recibe cada rol lo decide nexa, no esta config):
 #   write = leer el proyecto y escribir archivos · full = además ejecutar comandos
 agents:
   claude:
-    interactive: "claude {model_flag} {prompt}"
-    headless: "claude -p {model_flag} {permission_flag} {prompt}"
+    interactive: "claude {model_flag} {effort_flag} {prompt}"
+    headless: "claude -p {model_flag} {effort_flag} {permission_flag} {prompt}"
     model_flag: "--model {model}"
+    effort_flag: "--effort {effort}"   # low, medium, high, xhigh, max
     permissions:
       write: "--permission-mode acceptEdits"
       full: "--permission-mode bypassPermissions"
     # default_model: sonnet
   codex:
-    interactive: "codex {model_flag} {prompt}"
-    headless: "codex exec {model_flag} {permission_flag} {prompt}"
+    interactive: "codex {model_flag} {effort_flag} {prompt}"
+    headless: "codex exec {model_flag} {effort_flag} {permission_flag} {prompt}"
     model_flag: "--model {model}"
+    effort_flag: "-c model_reasoning_effort={effort}"   # minimal, low, medium, high, xhigh
     permissions:
       write: "--sandbox workspace-write"
       full: "--sandbox danger-full-access"
   opencode:
     interactive: "opencode {model_flag} --prompt {prompt}"
     headless: "opencode run {model_flag} {permission_flag} {prompt}"
-    model_flag: "--model {model}"   # formato proveedor/modelo
+    model_flag: "--model {model}"   # formato proveedor/modelo; el esfuerzo va en el modelo: proveedor/modelo#variante
     permissions:
       write: "--auto"   # opencode no distingue niveles desde la línea de comandos
       full: "--auto"
 
-# Qué agente (y opcionalmente qué modelo) usa cada rol, por defecto.
+# Qué agente, modelo y esfuerzo usa cada rol, por defecto.
 # Para usar otro agente en todo (por ejemplo codex), cambia "claude" en estas 4 líneas.
 # El reviewer puede ser el mismo agente que el coder: corre en una sesión nueva, sin ver
 # el razonamiento del coder, así que revisa con ojos frescos.
 # Prioridad del modelo: roles.<rol>.model > agents.<agente>.default_model > default del CLI.
+# effort: cuánto razona la IA (minimal, low, medium, high, xhigh, max; cada agente acepta los suyos).
+# Si un rol no dice effort, nexa usa: planner y spec_writer xhigh, coder y reviewer high.
+# Ejemplo con modelo: coder: { agent: claude, model: opus, effort: high }
 roles:
-  planner: { agent: claude }
-  spec_writer: { agent: claude }
-  coder: { agent: claude }
-  reviewer: { agent: claude }
+  planner: { agent: claude, effort: xhigh }
+  spec_writer: { agent: claude, effort: xhigh }
+  coder: { agent: claude, effort: high }
+  reviewer: { agent: claude, effort: high }
 `;
 
 // Pregunta sí/no; Enter es "sí".

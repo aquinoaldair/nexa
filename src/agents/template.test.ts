@@ -1,7 +1,7 @@
 // Tests de la parte más delicada: que el prompt llegue intacto y la plantilla se respete.
 
 import { describe, expect, it } from "vitest";
-import { buildArgv, resolveModel, tokenize } from "./template.js";
+import { buildArgv, resolveEffort, resolveModel, tokenize } from "./template.js";
 import type { Agent } from "../config/schema.js";
 
 const claude: Agent = {
@@ -108,5 +108,47 @@ describe("resolveModel", () => {
 
   it("sin ninguno, no hay modelo", () => {
     expect(resolveModel({ agent: "claude" }, claude)).toBeUndefined();
+  });
+});
+
+describe("esfuerzo", () => {
+  const withEffort = {
+    interactive: "claude {model_flag} {effort_flag} {prompt}",
+    headless: "claude -p {model_flag} {effort_flag} {prompt}",
+    model_flag: "--model {model}",
+    effort_flag: "--effort {effort}",
+  };
+  const codex = {
+    interactive: "codex {effort_flag} {prompt}",
+    headless: "codex exec {effort_flag} {prompt}",
+    effort_flag: "-c model_reasoning_effort={effort}",
+  };
+
+  it("pone el esfuerzo con el flag de cada agente", () => {
+    expect(buildArgv("claude", withEffort, "headless", "hola", { model: "opus", effort: "xhigh" })).toEqual([
+      "claude", "-p", "--model", "opus", "--effort", "xhigh", "hola",
+    ]);
+    expect(buildArgv("codex", codex, "headless", "hola", { effort: "high" })).toEqual(["codex", "exec", "-c", "model_reasoning_effort=high", "hola"]);
+  });
+
+  it("sin esfuerzo, el hueco desaparece", () => {
+    expect(buildArgv("claude", withEffort, "headless", "hola")).toEqual(["claude", "-p", "hola"]);
+  });
+
+  it("el de fábrica se ignora si el agente no sabe recibirlo (plantilla vieja u opencode)", () => {
+    expect(buildArgv("claude", claude, "headless", "hola", { effort: "high" })).toEqual(["claude", "-p", "hola"]);
+  });
+
+  it("uno pedido por ti que no se puede aplicar es error, antes de ejecutar", () => {
+    expect(() => buildArgv("claude", claude, "headless", "x", { effort: "high", effortExplicit: true })).toThrow(/no tiene \{effort_flag\}|no define effort_flag/);
+  });
+
+  it("un prompt con el texto {effort} no se altera", () => {
+    expect(buildArgv("claude", withEffort, "headless", "usa {effort}", { effort: "low" }).at(-1)).toBe("usa {effort}");
+  });
+
+  it("resolveEffort: el del rol gana; si no hay, el de fábrica", () => {
+    expect(resolveEffort({ agent: "claude", effort: "low" }, "xhigh")).toEqual({ effort: "low", explicit: true });
+    expect(resolveEffort({ agent: "claude" }, "xhigh")).toEqual({ effort: "xhigh", explicit: false });
   });
 });

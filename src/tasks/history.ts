@@ -35,7 +35,7 @@ export interface AttemptEntry {
   task: number;
   titulo: string;
   intento: number;
-  coder: { agente: string; modelo?: string };
+  coder: { agente: string; modelo?: string; esfuerzo?: string };
   resultado: AttemptResult;
   seg: { coder: number; revisor?: number; total: number };
   cambio?: DiffStats; // contra la rama base, sin contar specs/
