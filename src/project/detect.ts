@@ -13,7 +13,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { delimiter, isAbsolute, join, normalize } from "node:path";
 import { RECIPES } from "../recipes/index.js";
-import type { Contribution, Json, Project } from "../recipes/types.js";
+import type { Contribution, Json, PhpExtension, Project } from "../recipes/types.js";
+import { tryRun } from "../exec.js";
 import {
   composeHostsUsed,
   dockerTestPlan,
@@ -44,6 +45,8 @@ export interface DetectOptions {
   hasTool?: (name: string) => boolean;
   // La configuración final de Docker Compose (para las pruebas se reemplaza)
   composeConfig?: (root: string) => ComposeConfig | null;
+  // Las extensiones que tiene tu PHP y su versión (para las pruebas se reemplaza)
+  phpInfo?: () => PhpInfo | null;
 }
 
 // Busca la herramienta en el PATH, sin ejecutarla.
@@ -58,6 +61,50 @@ function isGitignored(root: string, file: string): boolean {
   } catch {
     return false;
   }
+}
+
+export interface PhpInfo {
+  version: string; // "8.4"
+  extensions: string[]; // como las lista `php -m`
+}
+
+// Lo que dice `php -m` de tu PHP, o null si no hay php.
+function readPhpInfo(): PhpInfo | null {
+  const modules = tryRun("php", ["-m"]);
+  const version = tryRun("php", ["-r", 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;']);
+  if (modules === null || version === null) return null;
+  const extensions = modules.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("["));
+  return { version: version.trim(), extensions };
+}
+
+// "Zend OPcache", "zend-opcache" y "zend_opcache" son la misma.
+const normExt = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, "_");
+
+// El paquete de Debian/Ubuntu que trae cada extensión, cuando no se llama igual.
+const APT_PACKAGE: Record<string, string> = {
+  pdo_mysql: "mysql",
+  mysqli: "mysql",
+  pdo_sqlite: "sqlite3",
+  pdo_pgsql: "pgsql",
+  dom: "xml",
+  simplexml: "xml",
+  xmlreader: "xml",
+  xmlwriter: "xml",
+  zend_opcache: "opcache",
+};
+
+// Las extensiones que pide el proyecto y tu PHP no tiene, como aviso; null si no falta ninguna.
+export function missingPhpExtensions(required: PhpExtension[], php: PhpInfo): string | null {
+  const have = new Set(php.extensions.map(normExt));
+  const missing = required.filter((e) => !have.has(normExt(e.name)));
+  if (!missing.length) return null;
+  const list = missing.map((e) => `${e.name} (la pide ${e.neededBy})`).join(", ");
+  const apt = [...new Set(missing.map((e) => `php${php.version}-${APT_PACKAGE[normExt(e.name)] ?? normExt(e.name)}`))].join(" ");
+  return (
+    `A tu PHP ${php.version} le ${missing.length === 1 ? "falta una extensión" : "faltan extensiones"} que pide el proyecto: ${list}. ` +
+    `Sin ${missing.length === 1 ? "ella" : "ellas"}, \`composer install\` falla en la mesa de cada task. ` +
+    `En Ubuntu o Debian: \`sudo apt install ${apt}\`.`
+  );
 }
 
 // La vista del proyecto que reciben las recetas: solo lectura y solo dentro de la carpeta.
@@ -101,6 +148,7 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
   let testsLookedFor = "";
   let testsUnsafe = false;
 
+  const phpExtensions: PhpExtension[] = [];
   const contributions = RECIPES.map((r) => r.detect?.(project)).filter((c): c is Contribution => !!c);
   for (const c of contributions) {
     (c.kind === "tool" ? toolLabels : d.stacks).push(c.label);
@@ -115,6 +163,7 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
     d.e2e ??= c.e2e;
     testsLookedFor ||= c.testsLookedFor ?? "";
     d.warnings.push(...(c.warnings ?? []));
+    phpExtensions.push(...(c.phpExtensions ?? []));
 
     let test = c.test;
     if (test && c.testCheck === "phpunit") {
@@ -159,6 +208,12 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
       "setup copia tu .env a la mesa, donde trabaja la IA. Si tiene secretos reales, crea un " +
         ".env.example con valores falsos y vuelve a correr `nexa init --force`.",
     );
+  }
+  // setup corre composer install en tu máquina (aunque las pruebas corran en Docker).
+  if (phpExtensions.length && hasTool("php")) {
+    const php = opts.phpInfo ? opts.phpInfo() : readPhpInfo();
+    const warning = php && missingPhpExtensions(phpExtensions, php);
+    if (warning) d.warnings.push(warning);
   }
   const missing = [...needTools].filter((t) => !hasTool(t));
   if (missing.length) {

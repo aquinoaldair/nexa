@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { detectProject } from "./detect.js";
+import { detectProject, missingPhpExtensions, type PhpInfo } from "./detect.js";
 import type { ComposeConfig } from "./docker-tests.js";
 
 // Un proyecto de prueba con los archivos dados (y un repo git, para saber qué se ignora).
@@ -18,8 +18,8 @@ function project(files: Record<string, string>): string {
 }
 
 // Por defecto, como si todas las herramientas estuvieran instaladas y no hubiera Docker Compose.
-const detect = (files: Record<string, string>, hasTool = (_: string) => true) =>
-  detectProject(project(files), { hasTool, composeConfig: () => null });
+const detect = (files: Record<string, string>, hasTool = (_: string) => true, phpInfo: PhpInfo | null = null) =>
+  detectProject(project(files), { hasTool, composeConfig: () => null, phpInfo: () => phpInfo });
 
 const pkg = (scripts: Record<string, string>, devDependencies: Record<string, string> = {}) =>
   JSON.stringify({ scripts, devDependencies });
@@ -298,6 +298,41 @@ describe("detectProject: Flutter y Dart", () => {
   it("Dart sin Flutter", () => {
     const d = detect({ "pubspec.yaml": "name: cli\n", "test/a_test.dart": "" });
     expect(d).toMatchObject({ stacks: ["Dart"], setup: "dart pub get", test: "dart test" });
+  });
+});
+
+describe("detectProject: extensiones de PHP", () => {
+  const conZip = {
+    ...laravelSkeleton,
+    "composer.json": composer({ php: "^8.3", "laravel/framework": "^12.0", "ext-mbstring": "*" }),
+    "composer.lock": JSON.stringify({
+      packages: [
+        { name: "laravel/framework", version: "v12.1.0", require: { php: "^8.2", "ext-mbstring": "*" } },
+        { name: "openspout/openspout", version: "v4.32.0", require: { "ext-zip": "*", "ext-dom": "*" } },
+      ],
+      "packages-dev": [{ name: "pestphp/pest", version: "v3.0.0", require: { "ext-pdo_sqlite": "*" } }],
+    }),
+  };
+
+  it("avisa las que faltan, con quién las pide y el paquete de apt", () => {
+    const d = detect(conZip, () => true, { version: "8.4", extensions: ["Core", "mbstring", "dom"] });
+    const w = d.warnings.find((x) => x.includes("le faltan extensiones"));
+    expect(w).toContain("zip (la pide openspout/openspout), pdo_sqlite (la pide pestphp/pest)");
+    expect(w).toContain("`sudo apt install php8.4-zip php8.4-sqlite3`");
+  });
+
+  it("con todas instaladas no dice nada", () => {
+    const d = detect(conZip, () => true, { version: "8.4", extensions: ["mbstring", "zip", "dom", "pdo_sqlite"] });
+    expect(d.warnings.join(" ")).not.toMatch(/extensi/);
+  });
+
+  it("sin php en tu máquina no revisa extensiones (ya avisa que falta php)", () => {
+    const d = detect(conZip, (t) => t !== "php", { version: "8.4", extensions: [] });
+    expect(d.warnings.join(" ")).not.toMatch(/extensi/);
+  });
+
+  it("los nombres se comparan sin importar mayúsculas, guiones o espacios", () => {
+    expect(missingPhpExtensions([{ name: "zend-opcache", neededBy: "x" }], { version: "8.4", extensions: ["Zend OPcache"] })).toBeNull();
   });
 });
 

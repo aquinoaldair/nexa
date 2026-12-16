@@ -1,6 +1,6 @@
 // Lo que comparten las recetas de PHP (Laravel y PHP a secas).
 
-import type { Json, Project } from "./types.js";
+import type { Json, PhpExtension, Project } from "./types.js";
 
 export const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {});
 
@@ -44,3 +44,21 @@ export function composerLint(c: Composer): string | undefined {
 }
 
 export const COMPOSER_INSTALLER = { files: ["composer.json", "composer.lock"], command: () => "composer install" };
+
+// Las extensiones de PHP que pide el proyecto: las de su composer.json y las de cada paquete de
+// composer.lock (composer install instala también los de desarrollo). Una por nombre, con el primero
+// que la pide.
+export function composerExtensions(project: Project, c: Composer): PhpExtension[] {
+  const found = new Map<string, string>();
+  const add = (reqs: Json, by: string) => {
+    for (const key of Object.keys(reqs)) {
+      if (key.startsWith("ext-") && !found.has(key.slice(4))) found.set(key.slice(4), by);
+    }
+  };
+  add(c.all, "el proyecto");
+  const lock = project.json("composer.lock");
+  for (const p of [...((lock?.packages as Json[]) ?? []), ...((lock?.["packages-dev"] as Json[]) ?? [])]) {
+    if (typeof p.name === "string") add(obj(p.require), p.name);
+  }
+  return [...found].map(([name, neededBy]) => ({ name, neededBy }));
+}

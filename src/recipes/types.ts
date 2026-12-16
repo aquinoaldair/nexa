@@ -36,6 +36,14 @@ export interface Contribution {
   e2e?: string; // pruebas de navegador: gana el de la primera receta
   testsLookedFor?: string; // qué buscó, para el aviso de "no encontré pruebas": "PHPUnit ni Pest"
   warnings?: string[];
+  // Extensiones de PHP que pide el proyecto (y qué paquete pide cada una). nexa revisa si tu PHP las
+  // tiene: sin ellas, `composer install` falla en la mesa.
+  phpExtensions?: PhpExtension[];
+}
+
+export interface PhpExtension {
+  name: string; // como la nombra composer, sin "ext-": "zip", "pdo_sqlite"
+  neededBy: string; // "openspout/openspout" o "el proyecto"
 }
 
 // Cómo reinstalar las dependencias del stack cuando cambian sus archivos (en la mesa de cada task y

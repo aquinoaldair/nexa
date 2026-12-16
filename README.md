@@ -210,7 +210,7 @@ Comprobar el comando de pruebas:
 - **Solo propone lo que existe.** Si no hay con qué correr pruebas, `test` queda comentado en vez de un comando que fallaría siempre. El `test` de relleno de `npm init` no cuenta.
 - **Tu `.env` real no llega a la mesa** si hay un `.env.example`: la mesa arma el suyo desde el ejemplo.
 - **Nunca propone pruebas que borrarían tu base de desarrollo.** Si las pruebas usarían la misma base que desarrollo, deja `test` comentado y te dice cómo arreglarlo.
-- **Te avisa lo que falta:** pruebas, o herramientas que no están en tu máquina.
+- **Te avisa lo que falta:** pruebas, herramientas que no están en tu máquina, o extensiones de PHP que pide el proyecto (las de `composer.lock`) y tu PHP no tiene, con el `apt install` que las trae.
 - **¿Proyecto sin pruebas?** Haz que el primer task las agregue y que ese mismo task ponga `test:` en `.nexa.yml`. La revisión lee el `.nexa.yml` del task, así que las pruebas nuevas se corren desde ese primer PR.
 
 Todo se puede cambiar a mano en `.nexa.yml`; `nexa init --force` lo vuelve a generar.
