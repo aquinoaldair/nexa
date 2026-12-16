@@ -2,6 +2,70 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.14.0 — 2026-12-16
+
+### Nuevo
+
+- **init:** comprobar también build y lint, no solo las pruebas (82a8227)
+
+  Antes, `nexa init` solo corría las pruebas para comprobarlas. Si el lint ya
+  fallaba en tu carpeta (en ficein-v2, Pint marcaba 39 archivos viejos), nadie
+  se enteraba hasta el primer task: cada intento del coder fallaba por
+  archivos que ni tocó.
+
+  Ahora init corre build, lint y pruebas una vez (con una sola pregunta). Si
+  alguno ya falla, lo dice y explica qué hacer: arreglarlo primero o comentar
+  ese comando en .nexa.yml. Una salida de una sola línea enorme, como el JSON
+  de Pint, se recorta para que quepa en la terminal.
+
+- **init:** avisar de extensiones de PHP que faltan en tu máquina (517b1dc)
+
+  Antes, si el proyecto pedía una extensión de PHP que tu máquina no tenía
+  (por ejemplo zip, que Filament necesita a través de openspout), `nexa init`
+  no decía nada: el setup de cada task fallaba en `composer install` y había
+  que descubrir por qué a mano.
+
+  Ahora las recetas de PHP leen qué extensiones pide el proyecto (su
+  composer.json y cada paquete de composer.lock) y `nexa init` las compara con
+  las de tu PHP (`php -m`). Si falta alguna, avisa cuál, qué paquete la pide y
+  el `sudo apt install php8.4-…` que la trae.
+
+- **init:** una receta por stack, y proyectos de Python (ac7668e)
+
+  Antes, lo que nexa sabía de cada stack estaba repartido en cuatro archivos
+  (la detección, el aviso de dependencias del PR, la huella del setup...):
+  enseñarle un stack nuevo obligaba a tocarlos todos. Y un proyecto de Python
+  no se reconocía: `nexa init` decía "No reconocí el tipo de proyecto".
+
+  Ahora cada stack es una receta en src/recipes/, un archivo con todo lo que
+  nexa sabe de él: cómo reconocerlo, qué comandos proponer y qué archivos
+  obligan a reinstalar. Una receta es una función pura: mira el proyecto solo
+  para leer (y sin salir de su carpeta) y devuelve datos. Una prueba falla si
+  una receta importa algo de fuera o usa process, fetch, require o eval. Así,
+  revisar un PR con una receta nueva es revisar los comandos que propone.
+
+  La primera receta nueva es Python, con pip, uv o poetry según el lockfile:
+  - setup crea el entorno virtual e instala (`uv sync --locked`,
+    `poetry install` o `python3 -m venv .venv` + `pip install`), y hace que
+    git ignore .venv si el proyecto no lo ignora;
+  - `pytest` y `ruff` corren dentro del entorno, solo si están en las
+    dependencias: un test_algo.py suelto puede ser un script que llama a un
+    servicio de verdad;
+  - avisa si git no ignora __pycache__/.
+
+  Los demás proyectos detectan lo mismo que antes.
+
+### Arreglos
+
+- **init:** en Laravel 6, vendor/bin/phpunit en vez de php artisan test (a993639)
+
+  Antes, en un proyecto Laravel 6 (con nunomaduro/collision 3), `nexa init`
+  proponía `php artisan test`, que no existe hasta Laravel 7: las pruebas
+  fallaban desde el primer intento sin que fuera culpa del código.
+
+  Ahora `php artisan test` solo se propone con collision 4 o más nueva (la
+  que lo trae); antes de eso se usa `vendor/bin/phpunit` (o Pest) directo.
+
 ## v0.13.2 — 2026-12-15
 
 ### Arreglos
