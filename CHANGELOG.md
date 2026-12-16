@@ -2,6 +2,46 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.17.0 — 2026-12-16
+
+### Nuevo
+
+- **init:** qué comprueba nexa y el task que agrega lo que falta (af5153e)
+
+  Antes: en un proyecto sin pruebas, init daba un aviso suelto ("No encontré
+  pruebas…") y no decía nada del lint ni de las pruebas de navegador.
+  Después nadie lo volvía a recordar: un PR sin pruebas se veía igual que
+  uno probado, aunque su ✅ fuera solo la opinión de la IA.
+
+  Ahora init cierra con un resumen de lo que nexa comprueba antes de
+  entregar cada task (setup, build, test, e2e, lint): qué gana el dev con
+  cada pieza y qué pierde sin ella. Para cada pieza que falta, recomienda el
+  task que la agrega, listo para copiar en `nexa task new`. Ese task
+  termina poniendo su comando en .nexa.yml, así que las pruebas nuevas se
+  corren desde el mismo PR.
+
+  - Cada receta sabe qué recomendar para su stack: Pest en Laravel (con una
+    base solo para pruebas), Vitest y Playwright en un front, ESLint,
+    pytest y Ruff en Python, flutter_test en Flutter.
+  - Las pruebas de navegador solo se recomiendan si hay páginas.
+  - Con PHP en Docker, el comando recomendado ya va con {docker}.
+  - Las pruebas del servidor y las del front son dos tasks; si ya hay unas,
+    el resumen marca test como incompleto y dice cuáles faltan.
+  - Un proyecto no reconocido recibe una recomendación genérica, y el aviso
+    aclara que nexa funciona igual, pero solo con la opinión del revisor.
+
+  Los PR también lo dicen:
+  - Sin `test:`, el PR abre con "⚠️ Sin pruebas automáticas: nadie corrió
+    este código, solo lo revisó la IA", antes de que alguien lo una.
+  - Si trae revisiones manuales y no hay pruebas de navegador, dice que con
+    `e2e:` nexa las haría.
+  - `nexa task check` explica qué significa que test no esté configurado.
+
+  Arreglos:
+  - "busqué PHPUnit ni Pest" ahora dice "busqué PHPUnit y Pest".
+  - Cuando falta docker y PHP corre en Docker, el aviso ya no dice "nexa
+    corre los comandos aquí, no dentro de Docker".
+
 ## v0.16.0 — 2026-12-16
 
 ### Nuevo
