@@ -2,6 +2,44 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.15.0 — 2026-12-16
+
+### Nuevo
+
+- **forge:** issues y PRs en GitHub o en GitLab (709887a)
+
+  Antes, nexa solo hablaba con GitHub: `task open`, `task submit`, `task edit`
+  y `task clean` llamaban a `gh` directo. En un proyecto alojado en GitLab
+  (como el GitLab propio de una empresa) no se podía abrir ni entregar un task.
+
+  Ahora cada proyecto tiene una forja: GitHub o GitLab (gitlab.com o uno
+  propio). El issue y el PR (MR en GitLab) van ahí, y el número del task es el
+  que devuelve esa forja (en GitLab, el iid que se ve en la página).
+
+  - Cuál es: `forge: github | gitlab` en .nexa.yml. Si falta, nexa la deduce
+    del remoto origin; un GitLab con otro nombre (vcs.empresa.com) no se puede
+    adivinar, y `nexa init` lo deja comentado y avisa que hay que escribirlo.
+  - GitHub sigue con los mismos comandos de `gh`.
+  - GitLab usa la API REST a través de `glab api`, con el host y la ruta del
+    proyecto sacados del remoto origin, para que un GitLab propio funcione
+    igual que gitlab.com. La sesión es la de glab; nexa no guarda tokens.
+  - `nexa init` escribe `forge:` y avisa si falta la CLI (gh o glab).
+  - Cada forja es un archivo en src/forge/, con sus pruebas.
+
+### Arreglos
+
+- **forge:** GitLab propio detectado por la sesión de glab, y "MR" en los mensajes (6515bcf)
+
+  Probado contra un GitLab propio de verdad: issue, plano, MR, volver a
+  entregar (actualiza el mismo MR) y task clean funcionaron. Quedaban dos
+  detalles:
+
+  - `nexa init` no podía saber que vcs.empresa.com es un GitLab, porque el
+    nombre no lo dice, y dejaba `forge:` comentado. Ahora, si glab (o gh, para
+    un GitHub Enterprise) tiene sesión en ese host, lo detecta solo.
+  - En GitLab, algunos mensajes seguían diciendo "PR" ("PR #1 abierto",
+    "Revisa el PR"). Ahora dicen "MR".
+
 ## v0.14.0 — 2026-12-16
 
 ### Nuevo
