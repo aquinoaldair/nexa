@@ -38,6 +38,7 @@ Los agentes de IA escriben código rápido, pero "ya quedó" no es lo mismo que 
 - 🔁 **Corrige solo.** Si algo falla, el coder recibe la lista exacta de qué arreglar, hasta 5 intentos.
 - 🔌 **Conectar y listo.** `nexa init` reconoce Laravel, Python, React, Vue, Flutter… y hasta pruebas que corren en Docker.
 - 🛡️ **Tú tienes la última palabra.** nexa nunca une un PR ni usa `--force`.
+- 🦊 **GitHub o GitLab.** El issue y el PR (MR en GitLab) van a donde vive el proyecto, también a un GitLab propio de tu empresa.
 - 📊 **Mejora con datos.** Un historial de cada intento: cuánto tarda, qué falla más, qué entregas no tocaron pruebas.
 
 ---
@@ -111,7 +112,9 @@ Intento 1/5
 
 - **Node.js 22** o más nuevo.
 - **git 2.38** o más nuevo (nexa usa `git merge-tree --write-tree` para probar choques sin tocar tus archivos).
-- **GitHub CLI (`gh`)** con sesión iniciada (`gh auth login`) en la cuenta dueña de los repos.
+- La CLI de donde viven tus repos, con sesión iniciada:
+  - **GitHub:** `gh` (`gh auth login`).
+  - **GitLab** (gitlab.com o uno propio): `glab` (`glab auth login --hostname tu-gitlab.com`).
 - Al menos un **agente de IA** instalado y con sesión: `claude`, `codex` u `opencode`.
 
 ### Instalar
@@ -360,6 +363,7 @@ Las **llaves** (permisos) las fija nexa por rol, no la config, para que un error
 
 ```yaml
 base_branch: main
+forge: github        # o gitlab; si falta, nexa lo deduce del remoto origin
 
 commands:
   setup: "npm ci"
@@ -532,6 +536,7 @@ mi-proyecto-tasks/                  ← mesas de trabajo, AL LADO del repo
 - **opencode** no distingue niveles de permiso desde la línea de comandos: `write` y `full` usan `--auto`.
 - Aún no hay un comando para **limpiar tasks terminados**. Por ahora, después de unir un PR: `git worktree remove ../<repo>-tasks/<n>-<nombre>` y `git branch -d task/<n>-<nombre>`.
 - `gh pr edit` falla en algunas versiones de `gh` (por "Projects classic"), así que nexa actualiza los PRs con `gh api` directamente.
+- **GitLab:** nexa usa la API REST a través de `glab api`, con el host y la ruta del proyecto sacados del remoto `origin` (no de lo que glab adivine), para que un GitLab propio funcione igual que gitlab.com. El número del task es el **iid** del issue (el que se ve en la página). Cada forja es un archivo en `src/forge/`.
 
 ---
 
@@ -568,6 +573,7 @@ src/
 ├── prompts/            ← relleno estricto de plantillas de prompt
 ├── review/             ← formulario del inspector y cálculo del veredicto
 ├── recipes/            ← lo que nexa sabe de cada stack: una receta pura por archivo
+├── forge/              ← dónde viven los issues y los PRs: GitHub (gh) o GitLab (glab api)
 ├── project/            ← nexa init: junta las recetas y revisa las pruebas en Docker
 ├── tasks/              ← piezas puras: nombres, borradores, revisiones, PR, correcciones, historial
 ├── release/            ← npm run release: versión y CHANGELOG a partir de los commits

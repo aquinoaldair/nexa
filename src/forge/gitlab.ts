@@ -1,0 +1,87 @@
+// GitLab (gitlab.com o uno propio), con la API REST a través de `glab api`.
+//
+// El host y la ruta del proyecto salen del remoto origin, no de lo que glab adivine: así un GitLab
+// propio (vcs.empresa.com) funciona igual que gitlab.com. La sesión es la de glab
+// (`glab auth login --hostname <host>`).
+
+import { NexaError } from "../errors.js";
+import type { Remote } from "./remote.js";
+import type { Cli, Forge, ForgePr } from "./types.js";
+
+interface GitlabMr {
+  iid: number;
+  state: "opened" | "merged" | "closed" | "locked";
+  source_branch: string;
+  sha: string;
+  web_url: string;
+}
+
+const MR_STATE: Record<GitlabMr["state"], ForgePr["state"]> = {
+  opened: "OPEN",
+  locked: "OPEN", // un MR "locked" se está uniendo: todavía no terminó
+  merged: "MERGED",
+  closed: "CLOSED",
+};
+
+export function gitlab(glab: Cli, remote: Remote): Forge {
+  const project = `projects/${encodeURIComponent(remote.path)}`;
+  const api = (method: string, endpoint: string, body?: object) =>
+    glab(
+      ["api", "--hostname", remote.host, "-X", method, `${project}${endpoint}`, ...(body ? ["--input", "-"] : [])],
+      body ? JSON.stringify(body) : undefined,
+    );
+  const json = <T>(text: string) => JSON.parse(text) as T;
+
+  return {
+    kind: "gitlab",
+    name: "GitLab",
+    pr: "MR",
+    repoUrl() {
+      try {
+        return json<{ web_url: string }>(api("GET", "")).web_url;
+      } catch (e) {
+        throw new NexaError(
+          `No pude leer el proyecto ${remote.path} en ${remote.host}. ¿glab tiene sesión ahí? ` +
+            `Revisa con: glab auth status --hostname ${remote.host}\n  ${(e as Error).message}`,
+        );
+      }
+    },
+    fileUrl: (repoUrl, branch, file) => `${repoUrl}/-/blob/${branch}/${file}`,
+    createIssue(title, body) {
+      const issue = json<{ iid: number; web_url: string }>(api("POST", "/issues", { title, description: body }));
+      return { number: issue.iid, url: issue.web_url };
+    },
+    editIssue(number, { title, body }) {
+      api("PUT", `/issues/${number}`, { ...(title ? { title } : {}), description: body });
+    },
+    issueClosed(number) {
+      try {
+        return json<{ state: string }>(api("GET", `/issues/${number}`)).state === "closed";
+      } catch {
+        return null;
+      }
+    },
+    prs(branches) {
+      return branches.flatMap((branch) =>
+        json<GitlabMr[]>(api("GET", `/merge_requests?state=all&per_page=100&source_branch=${encodeURIComponent(branch)}`)).map((mr) => ({
+          number: mr.iid,
+          state: MR_STATE[mr.state] ?? "CLOSED",
+          branch: mr.source_branch,
+          headSha: mr.sha,
+          url: mr.web_url,
+        })),
+      );
+    },
+    updatePr(number, title, body) {
+      api("PUT", `/merge_requests/${number}`, { title, description: body });
+    },
+    createPr(base, branch, title, body) {
+      const mr = json<{ web_url: string }>(
+        api("POST", "/merge_requests", { source_branch: branch, target_branch: base, title, description: body }),
+      );
+      return mr.web_url;
+    },
+    closeIssueHint: (number) =>
+      `glab api --hostname ${remote.host} -X PUT ${project}/issues/${number} -f state_event=close`,
+  };
+}

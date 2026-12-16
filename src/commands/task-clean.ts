@@ -1,4 +1,4 @@
-// `nexa task clean [numero]`: quita los tasks terminados (mesa de trabajo, rama local y rama en GitHub).
+// `nexa task clean [numero]`: quita los tasks terminados (mesa de trabajo, rama local y rama remota).
 //
 //   sin número   limpia los tasks cuyo PR ya se unió: su trabajo está a salvo en la rama base
 //   con número   también uno cerrado sin unir o sin PR (su trabajo se pierde; pide confirmación)
@@ -11,8 +11,10 @@ import { relative, sep } from "node:path";
 import { confirm } from "../ask.js";
 import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
+import { openForge } from "../forge/index.js";
+import { loadConfig } from "../config/load.js";
 import { run, tryRun } from "../exec.js";
-import { decideClean, parseWorktrees, pickPr, taskBranches, type CleanDecision, type TaskPr, type TaskState } from "../tasks/clean.js";
+import { decideClean, parseWorktrees, pickPr, taskBranches, type CleanDecision, type TaskState } from "../tasks/clean.js";
 
 interface Options {
   yes?: boolean;
@@ -30,15 +32,14 @@ export async function runTaskClean(numero: string | undefined, opts: Options): P
   const root = main ?? here;
   const git = (...args: string[]) => run("git", args, { cwd: root });
 
-  // Lo que hay en GitHub hoy: ramas (sin las borradas) y PRs de cada rama.
+  // Lo que hay en el remoto hoy: ramas (sin las borradas) y PRs de cada rama.
   git("fetch", "--quiet", "--prune", "origin");
   const local = git("for-each-ref", "--format=%(refname:short)", "refs/heads/task/").split("\n").filter(Boolean);
   const remote = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/task/").split("\n").filter(Boolean);
-  const prs = JSON.parse(
-    run("gh", ["pr", "list", "--state", "all", "--limit", "500", "--json", "number,state,headRefName,headRefOid"], { cwd: root }),
-  ) as { number: number; state: TaskPr["state"]; headRefName: string; headRefOid: string }[];
+  const branches = taskBranches([...local, ...remote]);
+  const prs = branches.length ? openForge(root, loadConfig(root).forge).prs(branches.map((t) => t.branch)) : [];
 
-  let tasks: TaskState[] = taskBranches([...local, ...remote]).map((t) => {
+  let tasks: TaskState[] = branches.map((t) => {
     const worktree = byBranch.get(t.branch) ?? null;
     return {
       ...t,
@@ -46,15 +47,15 @@ export async function runTaskClean(numero: string | undefined, opts: Options): P
       dirty: worktree !== null && existsSync(worktree) && run("git", ["status", "--porcelain"], { cwd: worktree }) !== "",
       localSha: tryRun("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${t.branch}`], { cwd: root }),
       remote: remote.includes(`origin/${t.branch}`),
-      pr: pickPr(prs.filter((p) => p.headRefName === t.branch).map((p) => ({ number: p.number, state: p.state, headSha: p.headRefOid }))),
+      pr: pickPr(prs.filter((p) => p.branch === t.branch)),
     };
   });
   if (explicit !== null) {
     tasks = tasks.filter((t) => t.number === explicit);
-    if (!tasks.length) throw new NexaError(`No encuentro el task #${explicit}: no hay una rama task/${explicit}-… ni aquí ni en GitHub.`);
+    if (!tasks.length) throw new NexaError(`No encuentro el task #${explicit}: no hay una rama task/${explicit}-… ni aquí ni en el remoto.`);
   }
   if (!tasks.length) {
-    console.log("No hay tasks que limpiar: no hay ramas task/… ni aquí ni en GitHub.");
+    console.log("No hay tasks que limpiar: no hay ramas task/… ni aquí ni en el remoto.");
     return;
   }
 
@@ -83,7 +84,7 @@ export async function runTaskClean(numero: string | undefined, opts: Options): P
   for (const t of chosen) {
     if (t.worktree) console.log(`  - la mesa de trabajo  ${relative(root, t.worktree) || t.worktree}`);
     if (t.localSha) console.log(`  - la rama local       ${t.branch}`);
-    if (t.remote) console.log(`  - la rama en GitHub   ${t.branch}`);
+    if (t.remote) console.log(`  - la rama remota     ${t.branch}`);
   }
   const unmerged = chosen.filter((t) => t.pr?.state !== "MERGED");
   if (unmerged.length) {

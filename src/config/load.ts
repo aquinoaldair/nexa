@@ -81,6 +81,7 @@ export function loadConfig(cwd: string = process.cwd()): ResolvedConfig {
     agents,
     roles,
     base_branch: project?.base_branch ?? DEFAULT_BASE_BRANCH,
+    forge: project?.forge,
     commands: project?.commands ?? {},
     limits: { coder_minutes: project?.limits?.coder_minutes ?? DEFAULT_CODER_MINUTES },
     sources: {

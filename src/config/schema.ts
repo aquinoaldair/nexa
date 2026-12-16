@@ -77,6 +77,8 @@ export type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 export const ProjectConfigSchema = z
   .object({
     base_branch: z.string().min(1).optional(),
+    // Dónde viven los issues y los PRs. Si falta, nexa lo deduce del remoto origin.
+    forge: z.enum(["github", "gitlab"]).optional(),
     commands: z
       .object({
         setup: z.string().min(1).optional(),
@@ -104,6 +106,7 @@ export interface ResolvedConfig {
   agents: Record<string, Agent>;
   roles: Record<RoleName, Role>;
   base_branch: string;
+  forge?: "github" | "gitlab";
   commands: { setup?: string; build?: string; lint?: string; test?: string; e2e?: string };
   limits: { coder_minutes: number };
   sources: { global: string | null; project: string | null };

@@ -1,4 +1,4 @@
-// `nexa task open <nombre>`: el plano aprobado se hace oficial en GitHub.
+// `nexa task open <nombre>`: el plano aprobado se hace oficial en la forja (GitHub o GitLab).
 //
 //   A. Revisar TODO lo que puede fallar, sin tocar nada  (si algo está mal, no queda nada a medias)
 //   B. Crear el issue                                    (el primer cambio en GitHub: de aquí sale el número)
@@ -10,7 +10,7 @@
 //
 // setup va al final a propósito: si falla, el task ya es oficial y no hay que deshacer nada en
 // GitHub; solo arreglas lo que falló y corres `nexa task setup` dentro de la mesa.
-// No usa IA: todo es git, gh y código de nexa.
+// No usa IA: todo es git, la CLI de la forja (gh o glab) y código de nexa.
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -20,7 +20,8 @@ import { NexaError } from "../errors.js";
 import { run, tryRun } from "../exec.js";
 import { checkSpec } from "../spec/check.js";
 import { draftPaths, NEXA_DIR } from "../tasks/drafts.js";
-import { issueBody, issueNumberFromUrl, taskNames, worksRoot } from "../tasks/names.js";
+import { openForge } from "../forge/index.js";
+import { issueBody, taskNames, worksRoot } from "../tasks/names.js";
 import { runSetup } from "../tasks/setup.js";
 
 const ok = (msg: string) => console.log(`  ✓ ${msg}`);
@@ -48,13 +49,12 @@ export function runTaskOpen(slug: string): void {
   }
   ok(`Plano aprobado por check-spec: ${check.title}`);
 
-  // ¿El repo está en GitHub? (gh lo sabe por el remoto "origin")
-  const repoJson = tryRun("gh", ["repo", "view", "--json", "nameWithOwner,url"], { cwd: root });
-  if (!repoJson) throw new NexaError("Este repo no está en GitHub (o gh no tiene acceso). Súbelo con: gh repo create --source . --push");
-  const repo = JSON.parse(repoJson) as { nameWithOwner: string; url: string };
-  ok(`Repo en GitHub: ${repo.nameWithOwner}`);
+  // ¿Dónde viven los issues y los PRs, y nexa tiene acceso? (GitHub o GitLab, por el remoto origin)
+  const forge = openForge(root, config.forge);
+  const repoUrl = forge.repoUrl();
+  ok(`Repo en ${forge.name}: ${repoUrl}`);
 
-  // La rama base, recién traída de GitHub: la mesa del task parte de ahí, no de tu carpeta.
+  // La rama base, recién traída del remoto: la mesa del task parte de ahí, no de tu carpeta.
   run("git", ["fetch", "--quiet", "origin", base], { cwd: root });
   ok(`Base actualizada: origin/${base}`);
 
@@ -66,15 +66,11 @@ export function runTaskOpen(slug: string): void {
   ok("No hay otro task con ese nombre");
 
   // ---------- B. Crear el issue ----------
-  const issueUrl = run("gh", ["issue", "create", "--title", check.title!, "--body-file", "-"], {
-    cwd: root,
-    input: issueBody(specText),
-  });
-  const number = issueNumberFromUrl(issueUrl);
+  const { number, url: issueUrl } = forge.createIssue(check.title!, issueBody(specText));
   const names = taskNames(root, number, slug);
   ok(`Issue #${number} creado: ${issueUrl}`);
 
-  // Desde aquí ya existe algo en GitHub. Si algo falla, decimos exactamente qué quedó hecho.
+  // Desde aquí ya existe algo en la forja. Si algo falla, decimos exactamente qué quedó hecho.
   try {
     // ---------- C. Mesa de trabajo ----------
     mkdirSync(worksRoot(root), { recursive: true });
@@ -95,15 +91,15 @@ export function runTaskOpen(slug: string): void {
     ok(`Plano archivado en ${names.specsDir}/ y subido`);
 
     // ---------- E. Link al plano en el issue ----------
-    const specUrl = `${repo.url}/blob/${names.branch}/${names.specsDir}/spec.md`;
-    run("gh", ["issue", "edit", String(number), "--body-file", "-"], { cwd: root, input: issueBody(specText, specUrl) });
+    const specUrl = forge.fileUrl(repoUrl, names.branch, `${names.specsDir}/spec.md`);
+    forge.editIssue(number, { body: issueBody(specText, specUrl) });
     ok("Issue actualizado con el link al plano");
   } catch (e) {
     throw new NexaError(
       `${(e as Error).message}\n\n` +
-        `  ⚠ El issue #${number} YA existe en GitHub, pero el task quedó a medias.\n` +
+        `  ⚠ El issue #${number} YA existe en ${forge.name}, pero el task quedó a medias.\n` +
         `  Para deshacerlo y volver a intentar:\n` +
-        `    gh issue close ${number} --reason "not planned"\n` +
+        `    ${forge.closeIssueHint(number)}\n` +
         `    git worktree remove --force ${names.worktree}   (si se creó)\n` +
         `    git branch -D ${names.branch}                    (si se creó)`,
     );

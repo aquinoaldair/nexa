@@ -8,7 +8,9 @@ import { dirname, join } from "node:path";
 import { ConfigError } from "../errors.js";
 import { tryRun } from "../exec.js";
 import { findRepoRoot, globalConfigPath, PROJECT_CONFIG_FILE } from "../config/paths.js";
-import { detectProject, type Detection } from "../project/detect.js";
+import { forgeFromHost, parseRemote } from "../forge/remote.js";
+import type { ForgeKind } from "../forge/types.js";
+import { detectProject, toolOnPath, type Detection } from "../project/detect.js";
 import { ensureGitignored, NEXA_DIR } from "../tasks/drafts.js";
 import { runProjectCommand } from "../tasks/project-command.js";
 
@@ -25,6 +27,35 @@ function detectBaseBranch(root: string): string {
       return "main";
     }
   }
+}
+
+// La forja, por el remoto origin. host: para decir cuál no se pudo reconocer.
+interface ForgeGuess {
+  kind: ForgeKind | null;
+  host: string | null;
+}
+
+function detectForge(root: string): ForgeGuess {
+  const url = tryRun("git", ["remote", "get-url", "origin"], { cwd: root });
+  const remote = url ? parseRemote(url) : null;
+  return { kind: remote ? forgeFromHost(remote.host) : null, host: remote?.host ?? null };
+}
+
+function forgeLines(f: ForgeGuess): string {
+  const head = "# Dónde viven los issues y los PRs (MRs en GitLab): github o gitlab (gitlab.com o uno propio).";
+  if (f.kind) return `${head}\n# Detectado por el remoto origin (${f.host}).\nforge: ${f.kind}`;
+  if (f.host) return `${head}\n# No pude saber por el nombre si ${f.host} es GitHub o GitLab: escríbelo aquí.\n# forge: gitlab`;
+  return `${head}\n# Este repo todavía no tiene remoto origin: agrégalo y escribe aquí cuál es.\n# forge: github`;
+}
+
+// Lo que falta para hablar con la forja: su CLI instalada (la sesión la revisa task open).
+function forgeWarnings(f: ForgeGuess): string[] {
+  if (!f.kind && f.host) return [`No sé si ${f.host} es GitHub o GitLab: pon \`forge: github\` o \`forge: gitlab\` en .nexa.yml.`];
+  if (f.kind === "gitlab" && !toolOnPath("glab")) {
+    return [`El proyecto está en GitLab y no encontré glab, la CLI de GitLab. Instálala y entra con: glab auth login --hostname ${f.host}`];
+  }
+  if (f.kind === "github" && !toolOnPath("gh")) return ["El proyecto está en GitHub y no encontré gh. Instálalo y entra con: gh auth login"];
+  return [];
 }
 
 // Una línea de comando en YAML: si no se detectó, queda comentada como pista.
@@ -45,12 +76,14 @@ function envComment(env: Detection["env"]): string {
   return "";
 }
 
-function projectTemplate(baseBranch: string, d: Detection): string {
+function projectTemplate(baseBranch: string, d: Detection, forge: ForgeGuess): string {
   return `# Configuración de nexa para este proyecto.
 # Este archivo SE VERSIONA en git: nunca pongas secretos aquí.
 
 # Rama contra la que se crean las ramas de cada task y los PRs.
 base_branch: ${baseBranch}
+
+${forgeLines(forge)}
 
 # Comandos del proyecto. Detectado: ${d.stacks.length ? d.stacks.join(" + ") : "ningún stack conocido"}
 #   setup: prepara la mesa de trabajo de cada task (la mesa solo trae lo que está en git:
@@ -220,10 +253,11 @@ export async function runInit(opts: { force?: boolean }): Promise<void> {
     console.log(`= ${projectFile} ya existe (usa --force para sobrescribirlo)`);
   } else {
     detection = detectProject(root);
-    writeFileSync(projectFile, projectTemplate(detectBaseBranch(root), detection));
+    const forge = detectForge(root);
+    writeFileSync(projectFile, projectTemplate(detectBaseBranch(root), detection, forge));
     const stack = detection.stacks.length ? detection.stacks.join(" + ") : "ningún stack conocido";
     console.log(`+ Creado ${projectFile}  (detectado: ${stack})`);
-    warnings = detection.warnings;
+    warnings = [...forgeWarnings(forge), ...detection.warnings];
   }
 
   // 2) Los borradores de nexa (.nexa/) nunca se suben a git

@@ -15,7 +15,8 @@ import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
 import type { ResolvedConfig } from "../config/schema.js";
 import { NexaError } from "../errors.js";
-import { run, tryRun } from "../exec.js";
+import { openForge } from "../forge/index.js";
+import { run } from "../exec.js";
 import { renderPrompt } from "../prompts/render.js";
 import { evaluateReview, type Evaluation, type Finding } from "../review/review.js";
 import { checkSpec, type CheckResult } from "../spec/check.js";
@@ -162,18 +163,19 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
     throw new NexaError(`Hubo commits después de la revisión (revisado ${sha.slice(0, 7)}, ahora ${head.slice(0, 7)}). Vuelve a entregar.`);
   }
 
-  // Subir exactamente ese commit. Sin --force: si GitHub tiene algo que tú no, nexa se detiene.
+  // Subir exactamente ese commit. Sin --force: si el remoto tiene algo que tú no, nexa se detiene.
   try {
     run("git", ["push", "--quiet", "origin", `${sha}:refs/heads/${branch}`], { cwd: root });
   } catch (e) {
     throw new NexaError(
-      `No pude subir la rama ${branch}. Si GitHub tiene commits que tú no tienes, tráelos (git pull), ` +
+      `No pude subir la rama ${branch}. Si el remoto tiene commits que tú no tienes, tráelos (git pull), ` +
         `revisa y vuelve a entregar. nexa nunca usa --force.\n  ${(e as Error).message}`,
     );
   }
   console.log(`  ✓ Rama subida: ${branch} @ ${sha.slice(0, 7)}`);
 
-  const repoUrl = (JSON.parse(run("gh", ["repo", "view", "--json", "url"], { cwd: root })) as { url: string }).url;
+  const forge = openForge(root, config.forge);
+  const repoUrl = forge.repoUrl();
   const subjects = git("log", "--no-merges", "--format=%s", `origin/${config.base_branch}..${sha}`).split("\n").filter(Boolean);
   const title = prTitle(subjects, spec.title!);
   const manual = manualChecks(parseSpec(readFileSync(join(root, specRel), "utf8")));
@@ -181,7 +183,7 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
   const deps = dependencyNotice(changedFiles, (f) => existsSync(join(root, f)), usesDocker(config.commands));
   const body = prBody({
     issue: number,
-    specUrl: `${repoUrl}/blob/${branch}/${specRel}`,
+    specUrl: forge.fileUrl(repoUrl, branch, specRel),
     sha,
     review: evaluation,
     checks: check.checks,
@@ -190,25 +192,15 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
   });
 
   // ¿Ya hay un PR abierto para esta rama? (pasa al volver a entregar después de corregir)
-  const open = JSON.parse(
-    tryRun("gh", ["pr", "list", "--head", branch, "--state", "open", "--json", "number,url"], { cwd: root }) ?? "[]",
-  ) as { number: number; url: string }[];
+  const open = forge.prs([branch]).find((p) => p.state === "OPEN");
 
-  if (open.length) {
-    // Con la API directa y no con `gh pr edit`: algunas versiones de gh fallan al editar
-    // porque intentan leer "Projects (classic)", que GitHub ya retiró.
-    run("gh", ["api", "-X", "PATCH", `repos/{owner}/{repo}/pulls/${open[0].number}`, "--input", "-"], {
-      cwd: root,
-      input: JSON.stringify({ title, body }),
-    });
-    console.log(`  ✓ PR #${open[0].number} actualizado con el nuevo reporte`);
-    return open[0].url;
+  if (open) {
+    forge.updatePr(open.number, title, body);
+    console.log(`  ✓ ${forge.pr} #${open.number} actualizado con el nuevo reporte`);
+    return open.url;
   }
-  const url = run("gh", ["pr", "create", "--base", config.base_branch, "--head", branch, "--title", title, "--body-file", "-"], {
-    cwd: root,
-    input: body,
-  });
-  console.log(`  ✓ PR creado: ${title}`);
+  const url = forge.createPr(config.base_branch, branch, title, body);
+  console.log(`  ✓ ${forge.pr} creado: ${title}`);
   return url;
 }
 

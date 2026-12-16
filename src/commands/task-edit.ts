@@ -17,10 +17,11 @@ import { runAgent } from "../agents/run.js";
 import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
+import { openForge } from "../forge/index.js";
 import { run, tryRun } from "../exec.js";
 import { renderPrompt } from "../prompts/render.js";
 import { plannerBrowserRule } from "../spec/browser.js";
-import { pickPr, parseWorktrees, taskBranches, type TaskPr } from "../tasks/clean.js";
+import { pickPr, parseWorktrees, taskBranches } from "../tasks/clean.js";
 import { draftPaths, slugify, type DraftPaths } from "../tasks/drafts.js";
 import { changesOutside, editBlocker } from "../tasks/edit.js";
 import { issueBody } from "../tasks/names.js";
@@ -82,14 +83,15 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
   const task = taskBranches(all).find((t) => t.number === number);
   if (!task) {
     // Sin rama: o nunca existió, o ya terminó y se limpió. El issue lo dice.
-    const issue = tryRun("gh", ["issue", "view", String(number), "--json", "state", "-q", ".state"], { cwd: root });
+    const closed = openForge(root, config.forge).issueClosed(number);
     throw new NexaError(
-      issue === "CLOSED"
+      closed
         ? `El task #${number} ya terminó (su issue está cerrado y su rama ya no existe): lo que quieras cambiar ahora es un task nuevo (nexa task new).`
-        : `No encuentro el task #${number}: no hay una rama task/${number}-… ni aquí ni en GitHub.`,
+        : `No encuentro el task #${number}: no hay una rama task/${number}-… ni aquí ni en el remoto.`,
     );
   }
 
+  const forge = openForge(root, config.forge);
   const { byBranch } = parseWorktrees(git("worktree", "list", "--porcelain"));
   const table = byBranch.get(task.branch);
   if (!table || !existsSync(table)) {
@@ -97,10 +99,7 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
   }
 
   // ¿Su PR sigue vivo?
-  const prs = JSON.parse(
-    run("gh", ["pr", "list", "--head", task.branch, "--state", "all", "--json", "number,state,headRefOid"], { cwd: root }),
-  ) as { number: number; state: TaskPr["state"]; headRefOid: string }[];
-  const pr = pickPr(prs.map((p) => ({ number: p.number, state: p.state, headSha: p.headRefOid })));
+  const pr = pickPr(forge.prs([task.branch]));
   const blocker = editBlocker(number, pr);
   if (blocker) throw new NexaError(blocker);
 
@@ -113,7 +112,7 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
   }
   const behind = tryRun("git", ["rev-list", "--count", `HEAD..origin/${task.branch}`], { cwd: table });
   if (behind && Number(behind) > 0) {
-    throw new NexaError(`GitHub tiene ${behind} commit(s) de ${task.branch} que tu mesa no tiene. Tráelos primero (git pull dentro de la mesa).`);
+    throw new NexaError(`El remoto tiene ${behind} commit(s) de ${task.branch} que tu mesa no tiene. Tráelos primero (git pull dentro de la mesa).`);
   }
 
   const draft: DraftPaths = {
@@ -125,7 +124,7 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
   };
   if (!existsSync(draft.interview)) throw new NexaError(`El task #${number} no tiene entrevista archivada en ${draft.rel.interview}.`);
 
-  console.log(`Task #${number}: ${task.branch}${pr ? ` · PR #${pr.number} abierto` : ""}`);
+  console.log(`Task #${number}: ${task.branch}${pr ? ` · ${forge.pr} #${pr.number} abierto` : ""}`);
   if (!opts.sinEntrevista) {
     const changed = await editInterview(config, table, draft);
     if (!changed && !changesIn(table, specsDir)) {
@@ -153,17 +152,13 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
   }
   console.log(`\n  ✓ Plano nuevo guardado en ${draft.rel.spec} y subido`);
 
-  const repoUrl = run("gh", ["repo", "view", "--json", "url", "-q", ".url"], { cwd: root });
-  const specUrl = `${repoUrl}/blob/${task.branch}/${draft.rel.spec}`;
-  run("gh", ["issue", "edit", String(number), "--title", result.title!, "--body-file", "-"], {
-    cwd: root,
-    input: issueBody(readFileSync(draft.spec, "utf8"), specUrl),
-  });
+  const specUrl = forge.fileUrl(forge.repoUrl(), task.branch, draft.rel.spec);
+  forge.editIssue(number, { title: result.title!, body: issueBody(readFileSync(draft.spec, "utf8"), specUrl) });
   console.log(`  ✓ Issue #${number} actualizado con el plano nuevo`);
 
   if (pr) {
-    console.log(`\n  El PR #${pr.number} todavía tiene el trabajo hecho con el plano anterior.`);
-    console.log(`  Siguiente: nexa task run ${number}   (el coder lo ajusta al plano nuevo y el PR se actualiza)`);
+    console.log(`\n  El ${forge.pr} #${pr.number} todavía tiene el trabajo hecho con el plano anterior.`);
+    console.log(`  Siguiente: nexa task run ${number}   (el coder lo ajusta al plano nuevo y el ${forge.pr} se actualiza)`);
   } else {
     console.log(`\n  Siguiente: nexa task run ${number}`);
   }

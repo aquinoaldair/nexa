@@ -28,7 +28,7 @@ const program = new Command();
 
 program
   .name("nexa")
-  .description("Mini framework personal: planea y ejecuta tasks con agentes de IA + GitHub")
+  .description("Mini framework personal: planea y ejecuta tasks con agentes de IA + GitHub o GitLab")
   .version(pkg.version);
 
 program
@@ -72,7 +72,7 @@ task
 
 task
   .command("open")
-  .description("Hace oficial un plano aprobado: issue en GitHub, rama, mesa de trabajo y plano archivado")
+  .description("Hace oficial un plano aprobado: issue en GitHub o GitLab, rama, mesa de trabajo y plano archivado")
   .argument("<nombre>", "nombre del borrador (la carpeta dentro de .nexa/drafts/)")
   .action((slug) => runTaskOpen(slug));
 
@@ -115,7 +115,7 @@ task
 
 task
   .command("clean")
-  .description("Quita los tasks terminados: mesa de trabajo, rama local y rama en GitHub (pregunta antes)")
+  .description("Quita los tasks terminados: mesa de trabajo, rama local y rama remota (pregunta antes)")
   .argument("[numero]", "un task en particular, aunque su PR se haya cerrado sin unir o no tenga PR")
   .option("-y, --yes", "no preguntar")
   .action((n, opts) => runTaskClean(n, opts));

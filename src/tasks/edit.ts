@@ -8,7 +8,7 @@ export function editBlocker(number: number, pr: TaskPr | null): string | null {
     return `El PR #${pr.number} del task #${number} ya se unió: lo que quieras cambiar ahora es un task nuevo (nexa task new).`;
   }
   if (pr?.state === "CLOSED") {
-    return `El PR #${pr.number} del task #${number} se cerró sin unir. Reábrelo en GitHub para seguir con este task, o límpialo con: nexa task clean ${number}`;
+    return `El PR #${pr.number} del task #${number} se cerró sin unir. Reábrelo para seguir con este task, o límpialo con: nexa task clean ${number}`;
   }
   return null;
 }

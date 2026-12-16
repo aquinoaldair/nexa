@@ -86,10 +86,10 @@ export async function offerOpen(draft: DraftPaths, result: CheckResult, choice: 
   let open = choice;
   if (open === undefined) {
     if (!process.stdin.isTTY) {
-      console.log(`  Siguiente: ${next}   (issue, rama y mesa de trabajo en GitHub)`);
+      console.log(`  Siguiente: ${next}   (issue, rama y mesa de trabajo)`);
       return;
     }
-    open = await confirm("\n¿Lo abro ya (issue, rama y mesa de trabajo en GitHub)?", result.warnings.length === 0);
+    open = await confirm("\n¿Lo abro ya (issue, rama y mesa de trabajo)?", result.warnings.length === 0);
   }
   if (!open) {
     console.log(`  Cuando quieras: ${next}`);
