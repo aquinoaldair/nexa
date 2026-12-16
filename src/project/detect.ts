@@ -1,15 +1,19 @@
-// Recetas por stack: mirar un proyecto y proponer sus comandos para .nexa.yml, sin preguntarte nada.
+// Proponer los comandos de .nexa.yml mirando el proyecto, sin preguntarte nada.
 //
 // La idea es "conectar y listo": nexa reconoce el stack (como una computadora reconoce una
 // impresora) y escribe la configuración que ese stack necesita. Solo propone lo que de verdad
 // existe en el proyecto (no `php artisan test` si no hay PHPUnit) y te avisa de lo que falta.
 //
-// Un proyecto puede tener varias partes (Laravel trae composer.json Y package.json): cada receta
-// aporta lo suyo y se combinan.
+// Lo que nexa sabe de cada stack vive en src/recipes/, una receta por archivo. Este módulo no sabe
+// de ningún stack: le pasa el proyecto a cada receta (solo lectura), junta lo que aportan y hace lo
+// que no es puro (revisar si las pruebas borrarían tu base, si tienen que correr en Docker, qué
+// herramientas faltan en tu máquina).
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { delimiter, isAbsolute, join, normalize } from "node:path";
+import { RECIPES } from "../recipes/index.js";
+import type { Contribution, Json, Project } from "../recipes/types.js";
 import {
   composeHostsUsed,
   dockerTestPlan,
@@ -42,26 +46,6 @@ export interface DetectOptions {
   composeConfig?: (root: string) => ComposeConfig | null;
 }
 
-type Json = Record<string, unknown>;
-
-function readJson(file: string): Json | null {
-  try {
-    return JSON.parse(readFileSync(file, "utf8")) as Json;
-  } catch {
-    return null;
-  }
-}
-
-function readText(file: string): string {
-  try {
-    return readFileSync(file, "utf8");
-  } catch {
-    return "";
-  }
-}
-
-const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {});
-
 // Busca la herramienta en el PATH, sin ejecutarla.
 export function toolOnPath(name: string): boolean {
   return (process.env.PATH ?? "").split(delimiter).some((dir) => dir && existsSync(join(dir, name)));
@@ -76,170 +60,74 @@ function isGitignored(root: string, file: string): boolean {
   }
 }
 
-// La versión mayor de un paquete de composer: primero la instalada (composer.lock), si no la pedida.
-function composerMajor(root: string, name: string, constraint: unknown): string | undefined {
-  const lock = readJson(join(root, "composer.lock"));
-  const pkgs = [...((lock?.packages as Json[]) ?? []), ...((lock?.["packages-dev"] as Json[]) ?? [])];
-  const locked = pkgs.find((p) => p.name === name)?.version;
-  const from = typeof locked === "string" ? locked : typeof constraint === "string" ? constraint : "";
-  return from.match(/(\d+)/)?.[1];
+// La vista del proyecto que reciben las recetas: solo lectura y solo dentro de la carpeta.
+export function projectView(root: string): Project {
+  const inside = (path: string) => !isAbsolute(path) && !normalize(path).split(/[\\/]/).includes("..");
+  const read = (path: string): string | null => {
+    if (!inside(path)) return null;
+    try {
+      return readFileSync(join(root, path), "utf8");
+    } catch {
+      return null;
+    }
+  };
+  return {
+    has: (path) => inside(path) && existsSync(join(root, path)),
+    text: (path) => read(path) ?? "",
+    json: (path) => {
+      const t = read(path);
+      if (t === null) return null;
+      try {
+        const v: unknown = JSON.parse(t);
+        return v && typeof v === "object" ? (v as Json) : null;
+      } catch {
+        return null;
+      }
+    },
+    ignored: (path) => inside(path) && isGitignored(root, path),
+  };
 }
-
-// Los nombres de script que suelen correr las pruebas de navegador, en orden de preferencia.
-const E2E_SCRIPTS = ["e2e", "test:e2e", "e2e:test", "test:browser"];
-
-// npm crea este script de relleno con `npm init`: no es una prueba.
-const NPM_PLACEHOLDER_TEST = /no test specified/;
 
 export function detectProject(root: string, opts: DetectOptions = {}): Detection {
   const has = (f: string) => existsSync(join(root, f));
   const hasTool = opts.hasTool ?? toolOnPath;
+  const project = projectView(root);
   const d: Detection = { stacks: [], warnings: [] };
+  const toolLabels: string[] = []; // Docker y pruebas de navegador: se listan después de los stacks
   const setup: string[] = [];
   const envSteps: string[] = [];
+  const tests: string[] = [];
   const needTools = new Set<string>();
   let testsLookedFor = "";
   let testsUnsafe = false;
-  let dockerLabel = ""; // va al final de "detectado", después de todos los stacks
-  let e2eLabel = "";
 
-  // --- PHP / Laravel ---
-  const composer = readJson(join(root, "composer.json"));
-  if (composer) {
-    const req = obj(composer.require);
-    const dev = obj(composer["require-dev"]);
-    const all = { ...req, ...dev };
-    const scripts = obj(composer.scripts);
-    const isLaravel = has("artisan") && "laravel/framework" in req;
-    const major = isLaravel ? composerMajor(root, "laravel/framework", req["laravel/framework"]) : undefined;
-    d.stacks.push(isLaravel ? `Laravel${major ? ` ${major}` : ""}` : "PHP (composer)");
-    setup.push("composer install");
-    needTools.add("php").add("composer");
-
-    // Pruebas: solo si el proyecto trae con qué correrlas.
-    // `php artisan test` necesita nunomaduro/collision además de PHPUnit o Pest.
-    const hasPest = "pestphp/pest" in all;
-    const hasPhpunit = "phpunit/phpunit" in all;
-    if (isLaravel && (hasPest || hasPhpunit) && "nunomaduro/collision" in all) d.test = "php artisan test";
-    else if (scripts.test) d.test = "composer test";
-    else if (hasPest) d.test = "vendor/bin/pest";
-    else if (hasPhpunit) d.test = "vendor/bin/phpunit";
-    testsLookedFor = "PHPUnit ni Pest";
-
-    // Estilo: el script del proyecto, o Pint si está instalado.
-    if (scripts.lint) d.lint = "composer lint";
-    else if ("laravel/pint" in all) d.lint = "vendor/bin/pint --test";
-
-    // .env: en Laravel la mesa arma el suyo desde .env.example, con su propia llave.
-    if (isLaravel && has(".env.example")) {
-      envSteps.push("cp .env.example .env", "php artisan key:generate");
+  const contributions = RECIPES.map((r) => r.detect?.(project)).filter((c): c is Contribution => !!c);
+  for (const c of contributions) {
+    (c.kind === "tool" ? toolLabels : d.stacks).push(c.label);
+    setup.push(...(c.setup ?? []));
+    if (c.envSetup?.length) {
+      envSteps.push(...c.envSetup);
       d.env = "example";
     }
+    for (const t of c.tools ?? []) needTools.add(t);
+    d.build ??= c.build;
+    d.lint ??= c.lint;
+    d.e2e ??= c.e2e;
+    testsLookedFor ||= c.testsLookedFor ?? "";
+    d.warnings.push(...(c.warnings ?? []));
 
-    // ¿Son seguras las pruebas, y dónde tienen que correr?
-    if (d.test) {
-      const envs = testEnvironment(root);
-      const shared = sharedDevDatabase(envs);
-      if (shared) {
-        // RefreshDatabase vacía la base que usan las pruebas: con la de desarrollo, se la lleva.
-        d.warnings.push(
-          `Las pruebas usarían tu base de desarrollo (${shared}) y la borrarían: no propongo \`test\`. ` +
-            `Pon en phpunit.xml una base solo para pruebas (por ejemplo DB_DATABASE=${shared}_test, con ` +
-            `force="true") o SQLite en memoria, y vuelve a correr \`nexa init --force\`.`,
-        );
-        d.test = undefined;
-        testsUnsafe = true;
-      } else {
-        const compose = opts.composeConfig ? opts.composeConfig(root) : readComposeConfig(root);
-        const hosts = compose ? composeHostsUsed(envs.testEnv, compose) : [];
-        if (hosts.length || !hasTool("php")) {
-          const why = hosts.length ? `hablan con ${hosts.join(", ")} de Docker Compose` : "no hay php en tu máquina";
-          const plan = compose ? dockerTestPlan(root, compose, d.test, hosts) : null;
-          if (plan) {
-            d.test = plan.command;
-            d.testDocker = plan;
-            dockerLabel = `pruebas en Docker (${plan.service} → ${hosts.join(", ") || "sin servicios"})`;
-          } else {
-            d.warnings.push(
-              `Las pruebas tienen que correr en Docker (${why}), pero no encontré el servicio que monta ` +
-                `esta carpeta. Escribe tú el comando en \`test:\` de .nexa.yml.`,
-            );
-          }
-        }
-      }
+    let test = c.test;
+    if (test && c.testCheck === "phpunit") {
+      const checked = checkPhpunitTests(root, test, hasTool, opts, d);
+      test = checked.test;
+      testsUnsafe ||= checked.unsafe;
+      if (checked.label) toolLabels.unshift(checked.label);
     }
+    if (test) tests.push(test);
   }
+  if (tests.length) d.test = tests.join(" && ");
 
-  // --- JavaScript / TypeScript ---
-  const pkg = readJson(join(root, "package.json"));
-  if (pkg) {
-    // El lockfile delata qué gestor de paquetes usa el proyecto.
-    const pm = has("pnpm-lock.yaml") ? "pnpm" : has("yarn.lock") ? "yarn" : "npm";
-    const deps = { ...obj(pkg.dependencies), ...obj(pkg.devDependencies) };
-    const frameworks = [
-      ["next", "Next.js"],
-      ["nuxt", "Nuxt"],
-      ["react", "React"],
-      ["vue", "Vue"],
-      ["svelte", "Svelte"],
-      ["vite", "Vite"],
-    ]
-      .filter(([dep]) => dep! in deps)
-      .map(([, label]) => label!);
-    d.stacks.push(`${frameworks.length ? frameworks.join(" + ") : "Node"} (${pm})`);
-    setup.push(
-      pm === "pnpm"
-        ? "pnpm install --frozen-lockfile"
-        : pm === "yarn"
-          ? "yarn install --frozen-lockfile"
-          : has("package-lock.json")
-            ? "npm ci"
-            : "npm install",
-    );
-    needTools.add("node").add(pm);
-
-    const scripts = obj(pkg.scripts) as Record<string, string>;
-    const run = (s: string) => (pm === "npm" && s === "test" ? "npm test" : `${pm} run ${s}`);
-    if (scripts.build) d.build = run("build");
-    if (scripts.lint && !d.lint) d.lint = run("lint");
-    // Las pruebas del front (Vitest, Jest…) se suman a las del servidor, no las reemplazan:
-    // en un Laravel + Vue, cada una prueba una parte distinta de la app.
-    if (scripts.test && !NPM_PLACEHOLDER_TEST.test(scripts.test)) {
-      const front = run("test");
-      d.test = d.test ? `${d.test} && ${front}` : front;
-    }
-    if (!testsLookedFor) testsLookedFor = "un script test en package.json";
-
-    // Pruebas de navegador: el script del proyecto si tiene uno (suele levantar la app antes),
-    // si no, el comando de la herramienta, que necesita que la app arranque sola.
-    const e2eTool = "@playwright/test" in deps ? "Playwright" : "cypress" in deps ? "Cypress" : null;
-    if (e2eTool) {
-      const script = E2E_SCRIPTS.find((s) => scripts[s]);
-      d.e2e = script ? run(script) : e2eTool === "Playwright" ? "npx playwright test" : "npx cypress run";
-      e2eLabel = `pruebas de navegador (${e2eTool})`;
-      if (!script) {
-        d.warnings.push(
-          `Encontré ${e2eTool} sin un script e2e en package.json: propongo \`${d.e2e}\`. Revisa que levante la app ` +
-            `sola (en Playwright, con webServer en playwright.config), o escribe tu comando en \`e2e:\` de .nexa.yml.`,
-        );
-      }
-    }
-  }
-
-  // --- Flutter / Dart ---
-  if (has("pubspec.yaml")) {
-    const isFlutter = /^\s*flutter:/m.test(readText(join(root, "pubspec.yaml")));
-    const tool = isFlutter ? "flutter" : "dart";
-    d.stacks.push(isFlutter ? "Flutter" : "Dart");
-    setup.push(`${tool} pub get`);
-    needTools.add(tool);
-    d.lint ??= `${tool} analyze`;
-    // `flutter test` sin carpeta test/ falla: solo se propone si hay pruebas.
-    if (has("test")) d.test ??= `${tool} test`;
-    if (!testsLookedFor) testsLookedFor = "una carpeta test/";
-  }
-
-  // --- .env fuera de Laravel ---
+  // --- .env fuera de las recetas ---
   // Un .env que git ignora no llega a la mesa: se arma desde el ejemplo si hay, si no se copia el tuyo.
   if (!d.env && has(".env") && isGitignored(root, ".env")) {
     if (has(".env.example")) {
@@ -251,9 +139,7 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
     }
   }
 
-  if (dockerLabel) d.stacks.push(dockerLabel);
-  if (e2eLabel) d.stacks.push(e2eLabel);
-
+  d.stacks.push(...toolLabels);
   const steps = [...setup, ...envSteps]; // el .env al final: key:generate necesita vendor/
   if (steps.length) d.setup = steps.join(" && ");
 
@@ -284,4 +170,40 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
   }
 
   return d;
+}
+
+// Pruebas que leen phpunit.xml: ¿son seguras, y dónde tienen que correr?
+function checkPhpunitTests(
+  root: string,
+  test: string,
+  hasTool: (name: string) => boolean,
+  opts: DetectOptions,
+  d: Detection,
+): { test?: string; unsafe: boolean; label?: string } {
+  const envs = testEnvironment(root);
+  const shared = sharedDevDatabase(envs);
+  if (shared) {
+    // RefreshDatabase vacía la base que usan las pruebas: con la de desarrollo, se la lleva.
+    d.warnings.push(
+      `Las pruebas usarían tu base de desarrollo (${shared}) y la borrarían: no propongo \`test\`. ` +
+        `Pon en phpunit.xml una base solo para pruebas (por ejemplo DB_DATABASE=${shared}_test, con ` +
+        `force="true") o SQLite en memoria, y vuelve a correr \`nexa init --force\`.`,
+    );
+    return { unsafe: true };
+  }
+  const compose = opts.composeConfig ? opts.composeConfig(root) : readComposeConfig(root);
+  const hosts = compose ? composeHostsUsed(envs.testEnv, compose) : [];
+  if (!hosts.length && hasTool("php")) return { test, unsafe: false };
+
+  const why = hosts.length ? `hablan con ${hosts.join(", ")} de Docker Compose` : "no hay php en tu máquina";
+  const plan = compose ? dockerTestPlan(root, compose, test, hosts) : null;
+  if (plan) {
+    d.testDocker = plan;
+    return { test: plan.command, unsafe: false, label: `pruebas en Docker (${plan.service} → ${hosts.join(", ") || "sin servicios"})` };
+  }
+  d.warnings.push(
+    `Las pruebas tienen que correr en Docker (${why}), pero no encontré el servicio que monta ` +
+      `esta carpeta. Escribe tú el comando en \`test:\` de .nexa.yml.`,
+  );
+  return { test, unsafe: false };
 }

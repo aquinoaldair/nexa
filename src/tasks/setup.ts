@@ -16,29 +16,13 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { run } from "../exec.js";
+import { DEPENDENCY_FILES } from "../recipes/index.js";
 import { NEXA_DIR } from "./drafts.js";
 import { indent, runProjectCommand, type CommandResult } from "./project-command.js";
 
-// Archivos que, si cambian, piden volver a instalar dependencias (solo en la raíz del repo).
-export const DEPENDENCY_FILES = [
-  "package.json",
-  "package-lock.json",
-  "pnpm-lock.yaml",
-  "yarn.lock",
-  "composer.json",
-  "composer.lock",
-  "pubspec.yaml",
-  "pubspec.lock",
-  "requirements.txt",
-  "pyproject.toml",
-  "poetry.lock",
-  "Gemfile",
-  "Gemfile.lock",
-  "go.mod",
-  "go.sum",
-  "Cargo.toml",
-  "Cargo.lock",
-];
+// Archivos que, si cambian, piden volver a instalar dependencias (solo en la raíz del repo): los
+// declara cada receta de src/recipes/.
+export { DEPENDENCY_FILES };
 
 // La huella: un hash del nombre y contenido de cada archivo de dependencias que exista.
 // Pieza pura: recibe los contenidos ya leídos.

@@ -36,7 +36,7 @@ Los agentes de IA escriben código rápido, pero "ya quedó" no es lo mismo que 
 - 🧪 **Pruebas de verdad.** nexa corre tus pruebas; no se fía de lo que diga la IA.
 - 🔍 **Un inspector independiente.** Otra sesión de IA revisa criterio por criterio, sin ver el razonamiento de quien programó.
 - 🔁 **Corrige solo.** Si algo falla, el coder recibe la lista exacta de qué arreglar, hasta 5 intentos.
-- 🔌 **Conectar y listo.** `nexa init` reconoce Laravel, React, Vue, Flutter… y hasta pruebas que corren en Docker.
+- 🔌 **Conectar y listo.** `nexa init` reconoce Laravel, Python, React, Vue, Flutter… y hasta pruebas que corren en Docker.
 - 🛡️ **Tú tienes la última palabra.** nexa nunca une un PR ni usa `--force`.
 - 📊 **Mejora con datos.** Un historial de cada intento: cuánto tarda, qué falla más, qué entregas no tocaron pruebas.
 
@@ -202,6 +202,7 @@ Comprobar el comando de pruebas:
 | **PHP** | `composer.json` | `composer install`; `composer test` / `composer lint` si existen, si no `vendor/bin/pest` o `vendor/bin/phpunit` |
 | **JavaScript / TypeScript** | `package.json` (React, Vue, Next.js, Nuxt, Svelte, Vite) | Instalar con el gestor de su lockfile (npm, pnpm, yarn); los scripts `build`, `lint` y `test`; `e2e` si hay Playwright o Cypress |
 | **Flutter / Dart** | `pubspec.yaml` | `pub get` y `analyze`; `test` solo si hay carpeta `test/` |
+| **Python** | `pyproject.toml` o `requirements*.txt` (pip, uv o poetry según el lockfile) | Crear el entorno virtual e instalar (`uv sync --locked`, `poetry install` o `python3 -m venv .venv` + `pip install`); `pytest` y `ruff` dentro del entorno, solo si están en las dependencias |
 
 **Las reglas de las recetas:**
 
@@ -213,6 +214,8 @@ Comprobar el comando de pruebas:
 - **¿Proyecto sin pruebas?** Haz que el primer task las agregue y que ese mismo task ponga `test:` en `.nexa.yml`. La revisión lee el `.nexa.yml` del task, así que las pruebas nuevas se corren desde ese primer PR.
 
 Todo se puede cambiar a mano en `.nexa.yml`; `nexa init --force` lo vuelve a generar.
+
+**¿Tu stack no está?** Cada stack es una **receta**: un archivo en `src/recipes/` con todo lo que nexa sabe de él (cómo reconocerlo, qué comandos proponer, qué archivos obligan a reinstalar). Una receta es una función pura: mira el proyecto solo para leer y devuelve datos; no corre comandos ni usa la red, y una prueba lo garantiza. Las recetas viven solo en este repo: para agregar una (Django, Go, Rails…), abre un PR con el archivo, su lugar en `src/recipes/index.ts` y sus pruebas en `src/project/detect.test.ts`. Revisarla es revisar los comandos que propone, porque son los que nexa correrá en la máquina de quien la use.
 
 <details>
 <summary><b>🐳 Pruebas en Docker: cómo arma el comando</b></summary>
@@ -404,6 +407,7 @@ La mesa de trabajo de cada task es un `git worktree`: **solo trae lo que está e
 | React / Vue | `npm ci` (o `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`) |
 | Laravel | `composer install && npm ci && cp .env.example .env && php artisan key:generate` |
 | Flutter | `flutter pub get` |
+| Python | `uv sync --locked`, `poetry install` o `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt` |
 
 - **Cuándo corre:** al final de `task open`, antes del primer intento de `task run` si la mesa no está lista, y en `task check` cuando cambian los archivos de dependencias (`package.json`, `composer.lock`, `pubspec.yaml`…). A mano: `nexa task setup`.
 - **`$NEXA_REPO_ROOT`** es tu carpeta principal, para copiar desde ahí lo que git no trae. **`$PWD`** es la mesa del task.
@@ -563,7 +567,8 @@ src/
 ├── spec/               ← lectura y revisión del plano (check-spec)
 ├── prompts/            ← relleno estricto de plantillas de prompt
 ├── review/             ← formulario del inspector y cálculo del veredicto
-├── project/            ← recetas por stack de nexa init (y pruebas en Docker)
+├── recipes/            ← lo que nexa sabe de cada stack: una receta pura por archivo
+├── project/            ← nexa init: junta las recetas y revisa las pruebas en Docker
 ├── tasks/              ← piezas puras: nombres, borradores, revisiones, PR, correcciones, historial
 ├── release/            ← npm run release: versión y CHANGELOG a partir de los commits
 └── commands/           ← un archivo por comando

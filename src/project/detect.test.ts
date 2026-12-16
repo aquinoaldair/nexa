@@ -285,6 +285,82 @@ describe("detectProject: Flutter y Dart", () => {
   });
 });
 
+describe("detectProject: Python", () => {
+  it("pip: crea el entorno virtual, instala los requirements y corre pytest y ruff dentro", () => {
+    const d = detect({
+      "requirements.txt": "flask==3.1.0\n",
+      "requirements-dev.txt": "pytest==8.3.4\nruff>=0.8\n",
+      ".gitignore": ".venv/\n__pycache__/\n",
+    });
+    expect(d.stacks).toEqual(["Python (pip)"]);
+    expect(d).toMatchObject({
+      setup: "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt",
+      test: ".venv/bin/python -m pytest",
+      lint: ".venv/bin/python -m ruff check .",
+    });
+    expect(d.warnings).toEqual([]);
+  });
+
+  it("pip: si git no ignora .venv, setup lo ignora (para que el coder no suba el entorno)", () => {
+    const d = detect({ "requirements.txt": "pytest\n", ".gitignore": "venv/\n" });
+    expect(d.setup).toBe("python3 -m venv .venv && echo '*' > .venv/.gitignore && .venv/bin/pip install -r requirements.txt");
+  });
+
+  it("avisa si git no ignora __pycache__/ (el coder podría subirlo)", () => {
+    const d = detect({ "requirements.txt": "pytest\n", ".gitignore": ".venv/\n" });
+    expect(d.warnings.join(" ")).toMatch(/Git no ignora `__pycache__\/`/);
+  });
+
+  it("un test_algo.py suelto sin pytest no es una prueba: avisa que faltan", () => {
+    const d = detect({ "requirements.txt": "openai==1.83.0\npytest-cov\n", "test_openai.py": "print('hola')\n" });
+    expect(d.test).toBeUndefined();
+    expect(d.warnings.join(" ")).toMatch(/No encontré pruebas \(busqué pytest en las dependencias\)/);
+  });
+
+  it("pyproject con extras dev y pip: los instala", () => {
+    const d = detect({
+      "pyproject.toml": '[project]\nname = "app"\ndependencies = ["httpx"]\n\n[project.optional-dependencies]\ndev = ["pytest>=8"]\n',
+      ".gitignore": ".venv\n",
+    });
+    expect(d.setup).toBe('python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"');
+    expect(d.test).toBe(".venv/bin/python -m pytest");
+  });
+
+  it("uv: uv sync --locked y uv run", () => {
+    const d = detect({
+      "pyproject.toml": '[project]\nname = "app"\n\n[dependency-groups]\ndev = ["pytest>=8.3", "ruff"]\n',
+      "uv.lock": "version = 1\n",
+    });
+    expect(d.stacks).toEqual(["Python (uv)"]);
+    expect(d).toMatchObject({ setup: "uv sync --locked", test: "uv run pytest", lint: "uv run ruff check ." });
+  });
+
+  it("poetry: poetry install y poetry run", () => {
+    const d = detect({
+      "pyproject.toml": '[tool.poetry]\nname = "app"\n\n[tool.poetry.group.dev.dependencies]\npytest = "^8.0"\n',
+      "poetry.lock": "",
+    });
+    expect(d).toMatchObject({ stacks: ["Python (poetry)"], setup: "poetry install", test: "poetry run pytest" });
+  });
+
+  it("Python + front: las pruebas se suman", () => {
+    const d = detect({
+      "requirements.txt": "pytest\n",
+      ".gitignore": ".venv/\n",
+      "package.json": pkg({ build: "vite build", test: "vitest run" }, { vite: "^6.0" }),
+      "package-lock.json": "{}",
+    });
+    expect(d.stacks).toEqual(["Python (pip)", "Vite (npm)"]);
+    expect(d.test).toBe(".venv/bin/python -m pytest && npm test");
+    expect(d.setup).toBe("python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && npm ci");
+  });
+
+  it("avisa si falta python3 (o uv) en tu máquina", () => {
+    const d = detect({ "pyproject.toml": "[project]\n", "uv.lock": "" }, (t) => t !== "uv");
+    expect(d.warnings.join(" ")).toMatch(/No encontré uv en tu máquina/);
+  });
+});
+
 describe("detectProject: avisos generales", () => {
   it("proyecto no reconocido", () => {
     const d = detect({ "README.md": "hola" });

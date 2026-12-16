@@ -8,29 +8,11 @@
 // `cp .env.example .env` o `php artisan key:generate`, que en tu carpeta borrarían tu .env real.
 // Solo pone el instalador de cada ecosistema cuyos archivos cambiaron.
 
-interface Installer {
-  files: string[]; // si cambia cualquiera de estos...
-  command: (exists: (f: string) => boolean) => string; // ...se corre esto
-  restart?: boolean; // si hay que reiniciar lo que ya está corriendo (un servidor de desarrollo)
-}
+import { RECIPES } from "../recipes/index.js";
+import type { Installer } from "../recipes/types.js";
 
-const INSTALLERS: Installer[] = [
-  { files: ["composer.json", "composer.lock"], command: () => "composer install" },
-  {
-    files: ["package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"],
-    command: (exists) =>
-      exists("pnpm-lock.yaml") ? "pnpm install" : exists("yarn.lock") ? "yarn install" : exists("package-lock.json") ? "npm ci" : "npm install",
-    restart: true,
-  },
-  { files: ["pubspec.yaml", "pubspec.lock"], command: () => "flutter pub get" },
-  {
-    files: ["requirements.txt", "pyproject.toml", "poetry.lock"],
-    command: (exists) => (exists("poetry.lock") ? "poetry install" : exists("requirements.txt") ? "pip install -r requirements.txt" : "pip install -e ."),
-  },
-  { files: ["Gemfile", "Gemfile.lock"], command: () => "bundle install" },
-  { files: ["go.mod", "go.sum"], command: () => "go mod download" },
-  { files: ["Cargo.toml", "Cargo.lock"], command: () => "cargo fetch" },
-];
+// Cada receta de src/recipes/ dice qué archivos son sus dependencias y cómo reinstalarlas.
+const INSTALLERS: Installer[] = RECIPES.flatMap((r) => (r.installer ? [r.installer] : []));
 
 // changed: archivos que cambió el PR (rutas desde la raíz). exists: si un archivo existe en la raíz.
 // usesDocker: si los comandos del proyecto corren en Docker (entonces se instala dentro del contenedor).
