@@ -2,6 +2,47 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.16.0 — 2026-12-16
+
+### Nuevo
+
+- **docker:** PHP corre en la imagen del proyecto, igual que en producción (06496fb)
+
+  Antes: si el proyecto tenía Docker Compose, solo las pruebas podían correr
+  en Docker, y solo cuando hablaban con un servicio (DB_HOST=db) o no había
+  php en tu máquina. composer install, Pint y php artisan corrían con el PHP
+  de tu máquina, que casi nunca es el de producción. Así, un composer.lock
+  resuelto en tu máquina podía no instalar en producción, faltaban
+  extensiones (había que instalar php8.4-zip) y unas pruebas en verde no
+  garantizaban nada.
+
+  Ahora: si Docker Compose tiene un servicio de PHP que monta la carpeta,
+  nexa init escribe una sección docker: en .nexa.yml (la imagen y su
+  carpeta) y pone {docker} delante de cada paso de PHP: composer, php,
+  vendor/bin/. nexa cambia {docker} por un docker run desechable:
+  - con tu usuario, para que vendor/ y las cachés queden a tu nombre;
+  - con la mesa del task montada;
+  - sin el entrypoint de la imagen (se activa con entrypoint: true);
+  - con la caché de composer de tu máquina, así una mesa nueva instala en
+    segundos.
+  node y npm siguen en tu máquina.
+
+  Lo que cambia con eso:
+  - Las pruebas corren con -d memory_limit=-1: las imágenes de PHP no traen
+    php.ini y se quedan sin memoria con 128 MB.
+  - La red de compose solo se agrega si las pruebas hablan con un servicio.
+  - init avisa si falta la imagen y deja de pedir extensiones de PHP en tu
+    máquina.
+  - El coder recibe los comandos ya expandidos, más el prefijo para
+    cualquier otro comando de PHP (composer require, php artisan make:…).
+  - El aviso de dependencias del PR trae el composer install con su docker
+    run, listo para copiar.
+
+  Probado en una copia de ficein-v2 (PHP 8.3.14 en la imagen, 8.4 en la
+  máquina): setup en 6 s y 63 pruebas en verde dentro de la imagen. En
+  BinniTaxi, con PostgreSQL en la red de compose: 13 pruebas de PHP y 8 de
+  Vitest.
+
 ## v0.15.0 — 2026-12-16
 
 ### Nuevo
