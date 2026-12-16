@@ -84,3 +84,10 @@ describe("taskBranches", () => {
     ]);
   });
 });
+
+describe("decideClean en GitLab", () => {
+  it("dice MR en vez de PR", () => {
+    const t = { branch: "task/1-a", number: 1, slug: "a", worktree: null, dirty: false, localSha: null, remote: true, pr: { number: 3, state: "OPEN" as const, headSha: "x" } };
+    expect(decideClean(t, false, "MR")).toEqual({ clean: false, status: "MR #3 abierto", reason: "el MR sigue abierto: únelo o ciérralo primero" });
+  });
+});

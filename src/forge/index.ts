@@ -23,3 +23,13 @@ export function openForge(root: string, configured?: ForgeKind): Forge {
   if (kind === "github") return github((args, input) => run("gh", args, { cwd: root, input }));
   return gitlab((args, input) => run("glab", args, { cwd: root, input }), remote);
 }
+
+// Como le dice la forja del proyecto a un PR ("PR" o "MR"), para los mensajes. Sin red: solo lee el
+// remoto. Si no se puede saber, "PR".
+export function prLabel(root: string, configured?: ForgeKind): string {
+  try {
+    return openForge(root, configured).pr;
+  } catch {
+    return "PR";
+  }
+}

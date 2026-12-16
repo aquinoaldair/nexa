@@ -100,7 +100,7 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
 
   // ¿Su PR sigue vivo?
   const pr = pickPr(forge.prs([task.branch]));
-  const blocker = editBlocker(number, pr);
+  const blocker = editBlocker(number, pr, forge.pr);
   if (blocker) throw new NexaError(blocker);
 
   // La mesa debe estar en orden: nexa va a hacer commit del plano y nada más.

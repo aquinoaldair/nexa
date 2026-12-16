@@ -15,7 +15,7 @@ import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
 import type { ResolvedConfig } from "../config/schema.js";
 import { NexaError } from "../errors.js";
-import { openForge } from "../forge/index.js";
+import { openForge, prLabel } from "../forge/index.js";
 import { run } from "../exec.js";
 import { renderPrompt } from "../prompts/render.js";
 import { evaluateReview, type Evaluation, type Finding } from "../review/review.js";
@@ -83,7 +83,8 @@ export async function runTaskSubmit(): Promise<void> {
   console.log("\n3. Publicar");
   const prUrl = await publishWork(ctx, check, evaluation);
   console.log(`\n✓ ENTREGADO · ${prUrl}`);
-  console.log(`  Revisa el PR y únelo tú cuando te convenza: al unirlo se cierra el issue #${ctx.number}.`);
+  const pr = prLabel(ctx.root, ctx.config.forge);
+  console.log(`  Revisa el ${pr} y únelo tú cuando te convenza: al unirlo se cierra el issue #${ctx.number}.`);
 }
 
 export function reviewerLabel(ctx: TaskContext): string {

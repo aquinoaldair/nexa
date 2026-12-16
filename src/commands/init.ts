@@ -33,24 +33,40 @@ function detectBaseBranch(root: string): string {
 interface ForgeGuess {
   kind: ForgeKind | null;
   host: string | null;
+  bySession?: boolean; // se supo porque tienes sesión de glab o gh en ese host, no por su nombre
 }
 
+// Un GitLab propio con otro nombre (vcs.empresa.com) no se delata solo: si glab (o gh, para un
+// GitHub Enterprise) tiene sesión en ese host, es de esa forja.
 function detectForge(root: string): ForgeGuess {
   const url = tryRun("git", ["remote", "get-url", "origin"], { cwd: root });
   const remote = url ? parseRemote(url) : null;
-  return { kind: remote ? forgeFromHost(remote.host) : null, host: remote?.host ?? null };
+  if (!remote) return { kind: null, host: null };
+  const byName = forgeFromHost(remote.host);
+  if (byName) return { kind: byName, host: remote.host };
+  if (tryRun("glab", ["auth", "status", "--hostname", remote.host]) !== null) return { kind: "gitlab", host: remote.host, bySession: true };
+  if (tryRun("gh", ["auth", "status", "--hostname", remote.host]) !== null) return { kind: "github", host: remote.host, bySession: true };
+  return { kind: null, host: remote.host };
 }
 
 function forgeLines(f: ForgeGuess): string {
   const head = "# Dónde viven los issues y los PRs (MRs en GitLab): github o gitlab (gitlab.com o uno propio).";
-  if (f.kind) return `${head}\n# Detectado por el remoto origin (${f.host}).\nforge: ${f.kind}`;
+  if (f.kind) {
+    const how = f.bySession ? `tienes sesión de ${f.kind === "gitlab" ? "glab" : "gh"} en ${f.host}` : `por el remoto origin (${f.host})`;
+    return `${head}\n# Detectado: ${how}.\nforge: ${f.kind}`;
+  }
   if (f.host) return `${head}\n# No pude saber por el nombre si ${f.host} es GitHub o GitLab: escríbelo aquí.\n# forge: gitlab`;
   return `${head}\n# Este repo todavía no tiene remoto origin: agrégalo y escribe aquí cuál es.\n# forge: github`;
 }
 
 // Lo que falta para hablar con la forja: su CLI instalada (la sesión la revisa task open).
 function forgeWarnings(f: ForgeGuess): string[] {
-  if (!f.kind && f.host) return [`No sé si ${f.host} es GitHub o GitLab: pon \`forge: github\` o \`forge: gitlab\` en .nexa.yml.`];
+  if (!f.kind && f.host) {
+    return [
+      `No sé si ${f.host} es GitHub o GitLab: pon \`forge: github\` o \`forge: gitlab\` en .nexa.yml ` +
+        `(o entra con \`glab auth login --hostname ${f.host}\` y vuelve a correr \`nexa init --force\`).`,
+    ];
+  }
   if (f.kind === "gitlab" && !toolOnPath("glab")) {
     return [`El proyecto está en GitLab y no encontré glab, la CLI de GitLab. Instálala y entra con: glab auth login --hostname ${f.host}`];
   }

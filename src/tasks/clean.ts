@@ -29,20 +29,21 @@ export interface CleanDecision {
   reason?: string; // por qué se queda
 }
 
-export function decideClean(t: TaskState, explicit: boolean): CleanDecision {
+// label: como le dice la forja ("PR" en GitHub, "MR" en GitLab).
+export function decideClean(t: TaskState, explicit: boolean, label = "PR"): CleanDecision {
   const status = !t.pr
-    ? "sin PR"
+    ? `sin ${label}`
     : t.pr.state === "MERGED"
-      ? `PR #${t.pr.number} unido`
+      ? `${label} #${t.pr.number} unido`
       : t.pr.state === "OPEN"
-        ? `PR #${t.pr.number} abierto`
-        : `PR #${t.pr.number} cerrado sin unir`;
+        ? `${label} #${t.pr.number} abierto`
+        : `${label} #${t.pr.number} cerrado sin unir`;
 
   // Lo que nunca se borra: algo que solo existe en tu máquina, o un PR que sigue vivo.
-  if (t.pr?.state === "OPEN") return { clean: false, status, reason: "el PR sigue abierto: únelo o ciérralo primero" };
+  if (t.pr?.state === "OPEN") return { clean: false, status, reason: `el ${label} sigue abierto: únelo o ciérralo primero` };
   if (t.dirty) return { clean: false, status, reason: "la mesa tiene cambios sin commit" };
   if (t.pr && t.localSha && t.localSha !== t.pr.headSha) {
-    return { clean: false, status, reason: "la rama local tiene commits que no están en el PR" };
+    return { clean: false, status, reason: `la rama local tiene commits que no están en el ${label}` };
   }
 
   if (t.pr?.state === "MERGED") return { clean: true, status };

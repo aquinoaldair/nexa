@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { appliedEffort, resolveRole, roleLabel, runAgent, type AgentResult } from "../agents/run.js";
 import { findRepoRoot } from "../config/paths.js";
 import { AgentError, NexaError } from "../errors.js";
+import { prLabel } from "../forge/index.js";
 import { renderPrompt } from "../prompts/render.js";
 import { run } from "../exec.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
@@ -172,7 +173,7 @@ export async function runTaskRun(numberArg: string): Promise<void> {
       const prUrl = await publishWork(ctx, check, evaluation);
       record(attempt, "entregado", seg(), { ...reviewFacts, pr: prUrl });
       console.log(`\n✓ ENTREGADO en ${attempt} intento${attempt === 1 ? "" : "s"} · ${prUrl}`);
-      console.log(`  Revisa el PR y únelo tú cuando te convenza: al unirlo se cierra el issue #${number}.`);
+      console.log(`  Revisa el ${prLabel(root, ctx.config.forge)} y únelo tú cuando te convenza: al unirlo se cierra el issue #${number}.`);
       return;
     } catch (e) {
       // Algo detuvo la corrida: queda en el historial con su motivo, y el error sigue su camino.
@@ -185,7 +186,7 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   const reportRel = join(NEXA_DIR, "run", "ultimo-reporte.md");
   writeFileSync(join(root, reportRel), feedback);
   process.exitCode = 1;
-  console.log(`\n✗ Se agotaron los ${MAX_ATTEMPTS} intentos sin pasar. No se abrió PR.`);
+  console.log(`\n✗ Se agotaron los ${MAX_ATTEMPTS} intentos sin pasar. No se abrió ${prLabel(root, ctx.config.forge)}.`);
   console.log(`  El trabajo quedó en: ${root}`);
   console.log(`  Lo último que falló: ${reportRel}`);
   console.log("  Puedes corregirlo a mano y entregar con nexa task submit, o ajustar el plano si pedía algo imposible.");

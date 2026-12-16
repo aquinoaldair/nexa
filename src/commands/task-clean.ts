@@ -37,7 +37,9 @@ export async function runTaskClean(numero: string | undefined, opts: Options): P
   const local = git("for-each-ref", "--format=%(refname:short)", "refs/heads/task/").split("\n").filter(Boolean);
   const remote = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/task/").split("\n").filter(Boolean);
   const branches = taskBranches([...local, ...remote]);
-  const prs = branches.length ? openForge(root, loadConfig(root).forge).prs(branches.map((t) => t.branch)) : [];
+  const forge = branches.length ? openForge(root, loadConfig(root).forge) : null;
+  const prs = forge ? forge.prs(branches.map((t) => t.branch)) : [];
+  const label = forge?.pr ?? "PR";
 
   let tasks: TaskState[] = branches.map((t) => {
     const worktree = byBranch.get(t.branch) ?? null;
@@ -63,7 +65,7 @@ export async function runTaskClean(numero: string | undefined, opts: Options): P
   const cwd = process.cwd();
   const inside = (t: TaskState) => t.worktree !== null && (cwd === t.worktree || cwd.startsWith(t.worktree + sep));
   const decisions = tasks.map((t): [TaskState, CleanDecision] => {
-    const d = decideClean(t, explicit !== null);
+    const d = decideClean(t, explicit !== null, label);
     return d.clean && inside(t) ? [t, { ...d, clean: false, reason: `estás dentro de su mesa: sal a ${root}` }] : [t, d];
   });
 

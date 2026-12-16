@@ -3,12 +3,13 @@
 import type { TaskPr } from "./clean.js";
 
 // Un task abierto se puede editar mientras su PR no esté cerrado. Si ya se unió, el cambio es otro task.
-export function editBlocker(number: number, pr: TaskPr | null): string | null {
+// label: como le dice la forja ("PR" en GitHub, "MR" en GitLab).
+export function editBlocker(number: number, pr: TaskPr | null, label = "PR"): string | null {
   if (pr?.state === "MERGED") {
-    return `El PR #${pr.number} del task #${number} ya se unió: lo que quieras cambiar ahora es un task nuevo (nexa task new).`;
+    return `El ${label} #${pr.number} del task #${number} ya se unió: lo que quieras cambiar ahora es un task nuevo (nexa task new).`;
   }
   if (pr?.state === "CLOSED") {
-    return `El PR #${pr.number} del task #${number} se cerró sin unir. Reábrelo para seguir con este task, o límpialo con: nexa task clean ${number}`;
+    return `El ${label} #${pr.number} del task #${number} se cerró sin unir. Reábrelo para seguir con este task, o límpialo con: nexa task clean ${number}`;
   }
   return null;
 }

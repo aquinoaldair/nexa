@@ -23,3 +23,9 @@ describe("changesOutside", () => {
     expect(changesOutside(["M specs/5-pruebas/entrevista.md", " M app.js"], "specs/5-pruebas")).toEqual([" M app.js"]);
   });
 });
+
+describe("editBlocker en GitLab", () => {
+  it("dice MR en vez de PR", () => {
+    expect(editBlocker(2, { number: 5, state: "MERGED", headSha: "x" }, "MR")).toMatch(/^El MR #5 del task #2 ya se unió/);
+  });
+});
