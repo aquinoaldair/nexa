@@ -79,6 +79,17 @@ export const ProjectConfigSchema = z
     base_branch: z.string().min(1).optional(),
     // Dónde viven los issues y los PRs. Si falta, nexa lo deduce del remoto origin.
     forge: z.enum(["github", "gitlab"]).optional(),
+    // La imagen donde corren los comandos con {docker} (ver project/docker-run.ts). Los valores van a
+    // un comando de terminal: solo caracteres de nombres de imagen, rutas y redes.
+    docker: z
+      .object({
+        image: z.string().regex(/^[\w][\w.\-/:@]*$/, "un nombre de imagen, como mi-app:1.0"),
+        workdir: z.string().regex(/^\/[\w.\-/]*$/, "una ruta absoluta dentro de la imagen, como /var/www"),
+        network: z.string().regex(/^[\w][\w.\-]*$/, "un nombre de red de Docker").optional(),
+        entrypoint: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
     commands: z
       .object({
         setup: z.string().min(1).optional(),
@@ -107,6 +118,7 @@ export interface ResolvedConfig {
   roles: Record<RoleName, Role>;
   base_branch: string;
   forge?: "github" | "gitlab";
+  docker?: { image: string; workdir: string; network?: string; entrypoint?: boolean };
   commands: { setup?: string; build?: string; lint?: string; test?: string; e2e?: string };
   limits: { coder_minutes: number };
   sources: { global: string | null; project: string | null };

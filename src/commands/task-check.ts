@@ -138,7 +138,7 @@ export function checkTask(root: string, report: (c: CheckLine) => void): CheckVe
     } else if (!reason) {
       add({ name: "setup", ok: true, skipped: true, detail: "dependencias sin cambios" });
     } else {
-      const r = runSetup(root, setupCmd);
+      const r = runSetup(root, setupCmd, config.docker);
       previousFailed = !r.ok;
       add({ name: "setup", ok: r.ok, detail: `${reason} → ${r.detail}` });
     }
@@ -153,7 +153,7 @@ export function checkTask(root: string, report: (c: CheckLine) => void): CheckVe
       add({ name, ok: false, skipped: true, detail: `no se corrió (${!cheapOk ? "falló una revisión anterior" : "falló un paso anterior"})` });
       continue;
     }
-    const r = runProjectCommand(root, name, cmd, join(root, NEXA_DIR, "check"));
+    const r = runProjectCommand(root, name, cmd, join(root, NEXA_DIR, "check"), config.docker);
     previousFailed = !r.ok;
     add({ name, ok: r.ok, detail: r.detail });
   }

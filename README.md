@@ -36,7 +36,8 @@ Los agentes de IA escriben código rápido, pero "ya quedó" no es lo mismo que 
 - 🧪 **Pruebas de verdad.** nexa corre tus pruebas; no se fía de lo que diga la IA.
 - 🔍 **Un inspector independiente.** Otra sesión de IA revisa criterio por criterio, sin ver el razonamiento de quien programó.
 - 🔁 **Corrige solo.** Si algo falla, el coder recibe la lista exacta de qué arreglar, hasta 5 intentos.
-- 🔌 **Conectar y listo.** `nexa init` reconoce Laravel, Python, React, Vue, Flutter… y hasta pruebas que corren en Docker.
+- 🔌 **Conectar y listo.** `nexa init` reconoce Laravel, Python, React, Vue, Flutter…
+- 🐳 **Igual que producción.** Si tu proyecto tiene Docker Compose, PHP, composer y las pruebas corren en la imagen del proyecto, no con lo que tengas instalado: se acabó el "en mi máquina sí funciona".
 - 🛡️ **Tú tienes la última palabra.** nexa nunca une un PR ni usa `--force`.
 - 🦊 **GitHub o GitLab.** El issue y el PR (MR en GitLab) van a donde vive el proyecto, también a un GitLab propio de tu empresa.
 - 📊 **Mejora con datos.** Un historial de cada intento: cuánto tarda, qué falla más, qué entregas no tocaron pruebas.
@@ -191,12 +192,16 @@ Después de unirlo, `nexa task clean` quita su mesa de trabajo y sus ramas.
 
 ```
 $ nexa init
-+ Creado .nexa.yml  (detectado: Laravel 12 + Vite (npm) + pruebas en Docker (app → db))
++ Creado .nexa.yml  (detectado: Laravel 12 + Vite (npm) + PHP en Docker (app → db))
 
-Comprobar el comando de pruebas:
-  docker run --rm --network tienda_default -v "$PWD":/var/www/html … tienda-app php artisan test
-  ¿Corro las pruebas una vez para comprobarlo? [S/n]
-  ✓ Las pruebas pasan (0.8s)
+Comprobar los comandos:
+  build: npm run build
+  lint: {docker} vendor/bin/pint --test
+  test: {docker} php artisan test -d memory_limit=-1
+  ¿Corro build, lint y las pruebas una vez para comprobarlo? [S/n]
+  ✓ build (0.7s)
+  ✓ lint (2.1s)
+  ✓ test (8.4s)
 ```
 
 | Stack | Cómo lo reconoce | Qué propone |
@@ -213,7 +218,8 @@ Comprobar el comando de pruebas:
 - **Solo propone lo que existe.** Si no hay con qué correr pruebas, `test` queda comentado en vez de un comando que fallaría siempre. El `test` de relleno de `npm init` no cuenta.
 - **Tu `.env` real no llega a la mesa** si hay un `.env.example`: la mesa arma el suyo desde el ejemplo.
 - **Nunca propone pruebas que borrarían tu base de desarrollo.** Si las pruebas usarían la misma base que desarrollo, deja `test` comentado y te dice cómo arreglarlo.
-- **Te avisa lo que falta:** pruebas, herramientas que no están en tu máquina, o extensiones de PHP que pide el proyecto (las de `composer.lock`) y tu PHP no tiene, con el `apt install` que las trae.
+- **Con Docker Compose, PHP corre en la imagen del proyecto** (ver abajo), no en tu máquina.
+- **Te avisa lo que falta:** pruebas, herramientas que no están en tu máquina, o extensiones de PHP que pide el proyecto (las de `composer.lock`) y tu PHP no tiene, con el `apt install` que las trae (solo si PHP corre en tu máquina).
 - **¿Proyecto sin pruebas?** Haz que el primer task las agregue y que ese mismo task ponga `test:` en `.nexa.yml`. La revisión lee el `.nexa.yml` del task, así que las pruebas nuevas se corren desde ese primer PR.
 
 Todo se puede cambiar a mano en `.nexa.yml`; `nexa init --force` lo vuelve a generar.
@@ -221,21 +227,36 @@ Todo se puede cambiar a mano en `.nexa.yml`; `nexa init --force` lo vuelve a gen
 **¿Tu stack no está?** Cada stack es una **receta**: un archivo en `src/recipes/` con todo lo que nexa sabe de él (cómo reconocerlo, qué comandos proponer, qué archivos obligan a reinstalar). Una receta es una función pura: mira el proyecto solo para leer y devuelve datos; no corre comandos ni usa la red, y una prueba lo garantiza. Las recetas viven solo en este repo: para agregar una (Django, Go, Rails…), abre un PR con el archivo, su lugar en `src/recipes/index.ts` y sus pruebas en `src/project/detect.test.ts`. Revisarla es revisar los comandos que propone, porque son los que nexa correrá en la máquina de quien la use.
 
 <details>
-<summary><b>🐳 Pruebas en Docker: cómo arma el comando</b></summary>
+<summary><b>🐳 PHP en Docker: <code>{docker}</code></b></summary>
 
 <br>
 
-Si las pruebas hablan con un servicio de Docker Compose (por ejemplo `DB_HOST=db` en `phpunit.xml`), solo pueden correr dentro de esa red. Entonces `nexa init` lee la configuración final de Docker (`docker compose config`) y arma el comando con el servicio que monta tu carpeta: su imagen, su red, su carpeta de trabajo, su usuario y su `HOME`. También lo hace si no tienes `php` en tu máquina.
+Tu máquina y producción casi nunca tienen el mismo PHP ni las mismas extensiones. Si el coder corre `composer require` con el PHP de tu máquina, composer puede escoger versiones que en producción no instalan; si las pruebas pasan con tu PHP, no sabes si pasan con el de producción. Por eso, si tu proyecto tiene en Docker Compose un servicio de PHP que monta la carpeta (como `app` con `volumes: - .:/var/www`), `nexa init` propone que **todo lo de PHP corra en un contenedor desechable con esa imagen**:
 
 ```yaml
-test: "docker run --rm --network tienda_default -v \"$PWD\":/var/www/html -w /var/www/html -u \"$(id -u):$(id -g)\" -e HOME=/tmp tienda-app php artisan test"
+docker:
+  image: "ficein-app:php8.3.14"   # la de tu servicio app
+  workdir: "/var/www"
+  # network: "tienda_default"     # solo si las pruebas hablan con servicios de compose (DB_HOST=db)
+
+commands:
+  setup: "{docker} composer install && npm ci && cp .env.example .env && {docker} php artisan key:generate"
+  build: "npm run build"          # node sigue en tu máquina: la imagen de PHP no lo trae
+  lint:  "{docker} vendor/bin/pint --test"
+  test:  "{docker} php artisan test -d memory_limit=-1"
 ```
 
-- **`-v "$PWD"` monta la carpeta desde donde se corre:** en la mesa de un task prueba el código de esa mesa, no el de tu carpeta principal. Las pruebas usan los servicios (la base) que ya tienes encendidos.
-- **Necesita** la imagen construida (`docker compose build app`) y los servicios encendidos (`docker compose up -d`). Si falta algo, `init` te dice qué.
-- **Corre `nexa init` en tu carpeta principal:** el nombre de la red y de la imagen sale del nombre de esa carpeta.
-- **De compose solo se copian nombres y `HOME`**, nunca otras variables: pueden traer contraseñas de tu `.env`, y `.nexa.yml` va en git.
-- **Limitación:** dos tasks probando al mismo tiempo comparten la base de pruebas y se pueden pisar.
+nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede legible:
+
+- **Monta la carpeta desde donde se corre** (`"$PWD"`): en la mesa de un task prueba el código de esa mesa, no el de tu carpeta principal.
+- **Con tu usuario** (`-u`): lo que se genera (`vendor/`, cachés) queda a tu nombre y `task clean` lo puede borrar.
+- **Sin el entrypoint de la imagen**: suele preparar el servidor (permisos de `storage/` para php-fpm) y, con tu usuario, puede fallar. Si tu imagen lo necesita para correr comandos, pon `entrypoint: true`.
+- **Con la caché de composer de tu máquina**: instalar en una mesa nueva tarda segundos, no minutos.
+- **`-d memory_limit=-1` en las pruebas**: las imágenes de PHP no traen `php.ini` y usan el límite de 128 MB, que una suite mediana rebasa.
+- **El coder lo sabe**: su prompt le da el prefijo para cualquier otro comando de PHP (`composer require`, `php artisan make:…`) y le pide no usar el PHP de la máquina.
+- **La red, solo si hace falta**: si las pruebas hablan con un servicio (`DB_HOST=db`), van en la red de compose y usan la base que ya tienes encendida. Dos tasks probando al mismo tiempo comparten esa base.
+- **Necesita** la imagen construida (`docker compose build app`); si falta, `init` te lo dice. Corre `nexa init` en tu carpeta principal: el nombre de la imagen y de la red sale de ahí.
+- **De compose solo se copian nombres**, nunca variables: pueden traer contraseñas, y `.nexa.yml` va en git. Tampoco se usa el entorno del servicio (que suele apuntar a tu base de desarrollo).
 
 </details>
 
@@ -410,6 +431,7 @@ La mesa de trabajo de cada task es un `git worktree`: **solo trae lo que está e
 |---|---|
 | React / Vue | `npm ci` (o `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`) |
 | Laravel | `composer install && npm ci && cp .env.example .env && php artisan key:generate` |
+| Laravel con Docker Compose | `{docker} composer install && npm ci && cp .env.example .env && {docker} php artisan key:generate` |
 | Flutter | `flutter pub get` |
 | Python | `uv sync --locked`, `poetry install` o `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt` |
 
@@ -574,7 +596,7 @@ src/
 ├── review/             ← formulario del inspector y cálculo del veredicto
 ├── recipes/            ← lo que nexa sabe de cada stack: una receta pura por archivo
 ├── forge/              ← dónde viven los issues y los PRs: GitHub (gh) o GitLab (glab api)
-├── project/            ← nexa init: junta las recetas y revisa las pruebas en Docker
+├── project/            ← nexa init: junta las recetas; PHP en Docker ({docker})
 ├── tasks/              ← piezas puras: nombres, borradores, revisiones, PR, correcciones, historial
 ├── release/            ← npm run release: versión y CHANGELOG a partir de los commits
 └── commands/           ← un archivo por comando
@@ -638,20 +660,21 @@ Laravel es el stack donde nexa está más probado. Esto es lo que un proyecto ne
 
 | | Qué necesita | Para qué | Si falta |
 |:---:|---|---|---|
-| 9 | Un servicio que monte la carpeta del proyecto (`volumes: - .:/var/www/html`) | De ahí salen la imagen, la red y la carpeta de trabajo del comando de pruebas | `init` avisa; escribes `test` a mano |
-| 10 | `DB_HOST` (u otro `*_HOST`) = el nombre de un servicio (`db`) | Así sabe que las pruebas solo pueden correr dentro de Docker | Las pruebas se corren en tu máquina |
-| 11 | La imagen construida y los servicios encendidos | Las pruebas usan la base que ya tienes encendida | `init` dice qué correr (`docker compose build`, `up -d`) |
+| 9 | Un servicio de PHP que monte la carpeta del proyecto (`volumes: - .:/var/www/html`) | De ahí sale la imagen donde corre todo lo de PHP (`{docker}`) | PHP corre en tu máquina |
+| 10 | `DB_HOST` (u otro `*_HOST`) = el nombre de un servicio (`db`) | Así sabe que las pruebas van en la red de compose | Las pruebas corren sin red (bien con SQLite) |
+| 11 | La imagen construida (y, si las pruebas usan la base, los servicios encendidos) | `{docker}` corre en esa imagen | `init` dice qué correr (`docker compose build`, `up -d`) |
 | 12 | Correr `nexa init` en tu carpeta principal | El nombre de la red y de la imagen sale del nombre de esa carpeta | El comando apunta a otra red |
 
 ### Qué tan probado está
 
 | Tipo de proyecto | Estado |
 |---|---|
-| Docker Compose propio, PostgreSQL, PHP en tu máquina | ✅ Probado de punta a punta |
+| Docker Compose propio, PostgreSQL (pruebas en la red de compose) | ✅ Probado de punta a punta |
+| Docker Compose propio, MySQL para desarrollo y SQLite en memoria para pruebas | ✅ Probado de punta a punta |
 | Sin Docker (SQLite o una base local) | 🟡 Debería funcionar; sin probar |
 | MySQL / MariaDB | 🟡 Debería funcionar; probado solo con un compose de prueba |
 | Laravel Sail | ⚪ Sin probar |
-| Solo Docker, sin PHP en tu máquina | ❌ Todavía no: `setup` corre en tu máquina |
+| Solo Docker, sin PHP en tu máquina | ✅ Todo lo de PHP corre en la imagen (`{docker}`) |
 | `Dockerfile` sin Compose, o una imagen que copia el código adentro | ❌ Escribes `test` a mano |
 
 > 🎯 **La meta:** que cualquier proyecto Laravel funcione con `nexa init` sin tocar nada, o que nexa te diga exactamente qué le falta. ¿Tu proyecto no encaja? Abre un issue con tu `compose.yaml` y tu `phpunit.xml` (sin secretos).

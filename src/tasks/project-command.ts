@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { run } from "../exec.js";
+import { expandDocker, prepareDockerHost, type DockerRuntime } from "../project/docker-run.js";
 import { failureSummary, stripAnsi } from "./checks.js";
 
 export const COMMAND_TIMEOUT_MS = 15 * 60 * 1000;
@@ -25,9 +26,18 @@ export function mainRepoRoot(cwd: string): string {
 // Variables para el comando: NEXA_REPO_ROOT (tu carpeta principal), útil para copiar un .env:
 //   cp "$NEXA_REPO_ROOT/.env" .env
 // y PWD, la carpeta donde corre (la mesa del task).
-export function runProjectCommand(cwd: string, name: string, cmd: string, logDir: string): CommandResult {
+// docker: la sección `docker:` de .nexa.yml, para cambiar {docker} por el docker run completo. Lo que
+// se te muestra es el comando tal como lo escribiste; el log guarda el que de verdad corrió.
+export function runProjectCommand(cwd: string, name: string, cmd: string, logDir: string, docker?: DockerRuntime): CommandResult {
   const started = Date.now();
-  const r = spawnSync(cmd, {
+  let real: string;
+  try {
+    real = expandDocker(cmd, docker);
+  } catch (e) {
+    return { ok: false, detail: `${cmd} · ${(e as Error).message}` };
+  }
+  prepareDockerHost(cmd);
+  const r = spawnSync(real, {
     cwd,
     shell: true,
     encoding: "utf8",
@@ -42,7 +52,7 @@ export function runProjectCommand(cwd: string, name: string, cmd: string, logDir
 
   mkdirSync(logDir, { recursive: true });
   const logFile = join(logDir, `${name}.log`);
-  writeFileSync(logFile, `$ ${cmd}\n\n${output}`);
+  writeFileSync(logFile, `$ ${real}\n\n${output}`);
   const logRel = relative(cwd, logFile);
 
   if (r.error && (r.error as NodeJS.ErrnoException).code === "ETIMEDOUT") {

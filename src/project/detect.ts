@@ -15,15 +15,8 @@ import { delimiter, isAbsolute, join, normalize } from "node:path";
 import { RECIPES } from "../recipes/index.js";
 import type { Contribution, Json, PhpExtension, Project } from "../recipes/types.js";
 import { tryRun } from "../exec.js";
-import {
-  composeHostsUsed,
-  dockerTestPlan,
-  readComposeConfig,
-  sharedDevDatabase,
-  testEnvironment,
-  type ComposeConfig,
-  type DockerTestPlan,
-} from "./docker-tests.js";
+import { DOCKER_MARK, type DockerRuntime } from "./docker-run.js";
+import { composeHostsUsed, phpService, readComposeConfig, sharedDevDatabase, testEnvironment, type ComposeConfig } from "./docker-tests.js";
 
 export interface Detection {
   stacks: string[]; // lo que se reconoció, para decírtelo: ["Laravel 12", "Vite (npm)"]
@@ -35,8 +28,12 @@ export interface Detection {
   // De dónde sale el .env de la mesa: "example" = se arma desde .env.example (tu .env real no
   // llega), "copy" = se copia tu .env (no hay ejemplo del que partir).
   env?: "example" | "copy";
-  // Si las pruebas corren dentro de Docker: con qué imagen y en qué red (para comprobarlas).
-  testDocker?: DockerTestPlan;
+  // Si los comandos de PHP corren en Docker (con {docker}): la imagen y su carpeta, para `docker:` de
+  // .nexa.yml. La red, solo si las pruebas hablan con servicios de Docker Compose.
+  docker?: DockerRuntime;
+  // De qué servicio de compose sale la imagen y con cuáles hablan las pruebas (para comprobar que
+  // la imagen exista y esos servicios estén encendidos).
+  dockerService?: { name: string; hosts: string[] };
   warnings: string[]; // lo que falta o conviene revisar, en palabras simples
 }
 
@@ -150,29 +147,50 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
 
   const phpExtensions: PhpExtension[] = [];
   const contributions = RECIPES.map((r) => r.detect?.(project)).filter((c): c is Contribution => !!c);
+
+  // ¿Tiene el proyecto un contenedor para su lenguaje? Si sí, lo que lo necesita corre ahí: el mismo
+  // PHP y las mismas extensiones que producción, no los de tu máquina.
+  let compose: ComposeConfig | null | undefined;
+  const getCompose = () => (compose === undefined ? (compose = opts.composeConfig ? opts.composeConfig(root) : readComposeConfig(root)) : compose);
+  const wantsContainer = contributions.some((c) => c.containerBins?.length);
+  const service = wantsContainer && getCompose() ? phpService(root, getCompose()!) : null;
+  if (service) d.docker = { image: service.image, workdir: service.workdir };
+
   for (const c of contributions) {
+    const bins = d.docker ? (c.containerBins ?? []) : [];
+    const inContainer = (cmd: string) =>
+      bins.some((b) => (b.endsWith("/") ? cmd.startsWith(b) : cmd === b || cmd.startsWith(`${b} `)));
+    const wrap = (cmd: string | undefined) => (cmd && inContainer(cmd) ? `${DOCKER_MARK} ${cmd}` : cmd);
+
     (c.kind === "tool" ? toolLabels : d.stacks).push(c.label);
-    setup.push(...(c.setup ?? []));
+    setup.push(...(c.setup ?? []).map((s) => wrap(s)!));
     if (c.envSetup?.length) {
-      envSteps.push(...c.envSetup);
+      envSteps.push(...c.envSetup.map((s) => wrap(s)!));
       d.env = "example";
     }
-    for (const t of c.tools ?? []) needTools.add(t);
-    d.build ??= c.build;
-    d.lint ??= c.lint;
+    // Lo que corre en el contenedor no necesita estar en tu máquina: Docker sí.
+    for (const t of bins.length ? ["docker"] : (c.tools ?? [])) needTools.add(t);
+    d.build ??= wrap(c.build);
+    d.lint ??= wrap(c.lint);
     d.e2e ??= c.e2e;
     testsLookedFor ||= c.testsLookedFor ?? "";
     d.warnings.push(...(c.warnings ?? []));
-    phpExtensions.push(...(c.phpExtensions ?? []));
+    // Las extensiones solo importan si PHP corre en tu máquina: la imagen trae las suyas.
+    if (!bins.length) phpExtensions.push(...(c.phpExtensions ?? []));
 
     let test = c.test;
     if (test && c.testCheck === "phpunit") {
-      const checked = checkPhpunitTests(root, test, hasTool, opts, d);
+      const checked = checkPhpunitTests(root, test, hasTool, getCompose, service, d);
       test = checked.test;
       testsUnsafe ||= checked.unsafe;
-      if (checked.label) toolLabels.unshift(checked.label);
+    } else {
+      test = wrap(test);
     }
     if (test) tests.push(test);
+  }
+  if (service && d.docker) {
+    const hosts = d.dockerService?.hosts ?? [];
+    toolLabels.unshift(`PHP en Docker (${service.service}${hosts.length ? ` → ${hosts.join(", ")}` : ""})`);
   }
   if (tests.length) d.test = tests.join(" && ");
 
@@ -232,9 +250,10 @@ function checkPhpunitTests(
   root: string,
   test: string,
   hasTool: (name: string) => boolean,
-  opts: DetectOptions,
+  getCompose: () => ComposeConfig | null,
+  service: ReturnType<typeof phpService>,
   d: Detection,
-): { test?: string; unsafe: boolean; label?: string } {
+): { test?: string; unsafe: boolean } {
   const envs = testEnvironment(root);
   const shared = sharedDevDatabase(envs);
   if (shared) {
@@ -246,19 +265,27 @@ function checkPhpunitTests(
     );
     return { unsafe: true };
   }
-  const compose = opts.composeConfig ? opts.composeConfig(root) : readComposeConfig(root);
+  const compose = getCompose();
   const hosts = compose ? composeHostsUsed(envs.testEnv, compose) : [];
-  if (!hosts.length && hasTool("php")) return { test, unsafe: false };
 
-  const why = hosts.length ? `hablan con ${hosts.join(", ")} de Docker Compose` : "no hay php en tu máquina";
-  const plan = compose ? dockerTestPlan(root, compose, test, hosts) : null;
-  if (plan) {
-    d.testDocker = plan;
-    return { test: plan.command, unsafe: false, label: `pruebas en Docker (${plan.service} → ${hosts.join(", ") || "sin servicios"})` };
+  if (service && d.docker) {
+    // Si hablan con servicios (una base de pruebas en compose), van en su red.
+    if (hosts.length) d.docker.network = service.network;
+    d.dockerService = { name: service.service, hosts };
+    return { test: `${DOCKER_MARK} ${withMemory(test)}`, unsafe: false };
   }
-  d.warnings.push(
-    `Las pruebas tienen que correr en Docker (${why}), pero no encontré el servicio que monta ` +
-      `esta carpeta. Escribe tú el comando en \`test:\` de .nexa.yml.`,
-  );
+  if (hosts.length || !hasTool("php")) {
+    const why = hosts.length ? `hablan con ${hosts.join(", ")} de Docker Compose` : "no hay php en tu máquina";
+    d.warnings.push(
+      `Las pruebas tienen que correr en Docker (${why}), pero no encontré el servicio de PHP que monta ` +
+        `esta carpeta. Escribe tú el comando en \`test:\` de .nexa.yml.`,
+    );
+  }
   return { test, unsafe: false };
+}
+
+// Las imágenes de PHP oficiales no traen php.ini: PHP usa el límite de 128 MB, que una suite de pruebas
+// mediana rebasa (el PHP de tu terminal no tiene límite). PHPUnit y Pest aceptan -d para subirlo.
+function withMemory(test: string): string {
+  return /^(php artisan test|vendor\/bin\/(phpunit|pest))(\s|$)/.test(test) ? `${test} -d memory_limit=-1` : test;
 }

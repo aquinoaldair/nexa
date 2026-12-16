@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { run } from "../exec.js";
 import { DEPENDENCY_FILES } from "../recipes/index.js";
 import { NEXA_DIR } from "./drafts.js";
+import type { DockerRuntime } from "../project/docker-run.js";
 import { indent, runProjectCommand, type CommandResult } from "./project-command.js";
 
 // Archivos que, si cambian, piden volver a instalar dependencias (solo en la raíz del repo): los
@@ -72,8 +73,8 @@ export function setupReason(root: string, cmd: string): string | null {
 
 // Corre setup y, si sale bien, guarda la huella. También revisa que setup no deje archivos que
 // git no ignora: ensuciarían la mesa y "Mesa ordenada" fallaría en el siguiente task check.
-export function runSetup(root: string, cmd: string): CommandResult {
-  const r = runProjectCommand(root, "setup", cmd, join(root, NEXA_DIR, "setup"));
+export function runSetup(root: string, cmd: string, docker?: DockerRuntime): CommandResult {
+  const r = runProjectCommand(root, "setup", cmd, join(root, NEXA_DIR, "setup"), docker);
   if (!r.ok) return r;
 
   mkdirSync(join(root, NEXA_DIR), { recursive: true });

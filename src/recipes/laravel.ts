@@ -1,6 +1,6 @@
 // Laravel: composer + artisan.
 
-import { composerExtensions, composerLint, composerMajor, composerTest, COMPOSER_INSTALLER, readComposer } from "./php-shared.js";
+import { PHP_BINS, composerExtensions, composerLint, composerMajor, composerTest, COMPOSER_INSTALLER, readComposer } from "./php-shared.js";
 import type { Recipe } from "./types.js";
 
 export const laravel: Recipe = {
@@ -27,6 +27,7 @@ export const laravel: Recipe = {
       lint: composerLint(c),
       testsLookedFor: "PHPUnit ni Pest",
       phpExtensions: composerExtensions(project, c),
+      containerBins: PHP_BINS,
     };
   },
   installer: COMPOSER_INSTALLER,

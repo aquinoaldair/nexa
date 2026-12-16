@@ -62,3 +62,6 @@ export function composerExtensions(project: Project, c: Composer): PhpExtension[
   }
   return [...found].map(([name, neededBy]) => ({ name, neededBy }));
 }
+
+// Los programas de PHP: lo que corre en el contenedor del proyecto cuando hay uno.
+export const PHP_BINS = ["php", "composer", "vendor/bin/"];

@@ -11,6 +11,7 @@ import { findRepoRoot, globalConfigPath, PROJECT_CONFIG_FILE } from "../config/p
 import { forgeFromHost, parseRemote } from "../forge/remote.js";
 import type { ForgeKind } from "../forge/types.js";
 import { detectProject, toolOnPath, type Detection } from "../project/detect.js";
+import { usesDockerMark } from "../project/docker-run.js";
 import { ensureGitignored, NEXA_DIR } from "../tasks/drafts.js";
 import { runProjectCommand } from "../tasks/project-command.js";
 
@@ -74,6 +75,24 @@ function forgeWarnings(f: ForgeGuess): string[] {
   return [];
 }
 
+// La sección docker: si los comandos de PHP corren en la imagen del proyecto. Vacía si no.
+function dockerLines(d: Detection): string {
+  if (!d.docker) return "";
+  const lines = [
+    "",
+    `# Los comandos con {docker} corren en un contenedor desechable con la imagen de tu servicio`,
+    `# "${d.dockerService?.name}" de Docker Compose: el mismo PHP y las mismas extensiones que producción, no los`,
+    "# de tu máquina. nexa cambia {docker} por el `docker run` completo: con tu usuario, la mesa del task",
+    "# montada y la caché de composer. Sin el entrypoint de la imagen (suele preparar el servidor):",
+    "# pon `entrypoint: true` si tu imagen lo necesita para correr comandos.",
+    "docker:",
+    `  image: ${JSON.stringify(d.docker.image)}`,
+    `  workdir: ${JSON.stringify(d.docker.workdir)}`,
+  ];
+  if (d.docker.network) lines.push(`  network: ${JSON.stringify(d.docker.network)}   # las pruebas hablan con ${d.dockerService?.hosts.join(", ")}`);
+  return `${lines.join("\n")}\n`;
+}
+
 // Una línea de comando en YAML: si no se detectó, queda comentada como pista.
 function commandLine(name: string, value: string | undefined): string {
   return value ? `  ${name}: ${JSON.stringify(value)}` : `  # ${name}: ""   # no detectado`;
@@ -100,7 +119,7 @@ function projectTemplate(baseBranch: string, d: Detection, forge: ForgeGuess): s
 base_branch: ${baseBranch}
 
 ${forgeLines(forge)}
-
+${dockerLines(d)}
 # Comandos del proyecto. Detectado: ${d.stacks.length ? d.stacks.join(" + ") : "ningún stack conocido"}
 #   setup: prepara la mesa de trabajo de cada task (la mesa solo trae lo que está en git:
 #          dependencias, .env y demás hay que instalarlos o copiarlos). Corre al abrir el task
@@ -188,21 +207,23 @@ async function confirmYes(question: string): Promise<boolean> {
   return !/^n(o)?$/i.test(answer.trim());
 }
 
-// Lo que falta para que las pruebas en Docker puedan correr: la imagen, la red y los servicios
-// con los que hablan, encendidos.
-export function dockerTestsMissing(root: string, d: Detection): string[] {
-  const plan = d.testDocker;
-  if (!plan) return [];
-  const missing: string[] = [];
-  if (tryRun("docker", ["image", "inspect", plan.image]) === null) {
-    missing.push(`la imagen ${plan.image}: créala con \`docker compose build ${plan.service}\``);
+// Lo que falta para correr los comandos con {docker}: la imagen (para todos) y, si las pruebas hablan
+// con servicios de compose, esos servicios encendidos y su red (solo para las pruebas).
+export function dockerMissing(root: string, d: Detection): { image: string | null; services: string | null } {
+  if (!d.docker || !d.dockerService) return { image: null, services: null };
+  const image =
+    tryRun("docker", ["image", "inspect", d.docker.image]) === null
+      ? `la imagen ${d.docker.image}: créala con \`docker compose build ${d.dockerService.name}\``
+      : null;
+  let services: string | null = null;
+  if (d.docker.network) {
+    const running = (tryRun("docker", ["compose", "ps", "--status", "running", "--services"], { cwd: root }) ?? "").split("\n");
+    const off = d.dockerService.hosts.filter((h) => !running.includes(h));
+    if (off.length || tryRun("docker", ["network", "inspect", d.docker.network]) === null) {
+      services = `${off.length ? `encender ${off.join(", ")}` : `la red ${d.docker.network}`}: corre \`docker compose up -d\``;
+    }
   }
-  const running = (tryRun("docker", ["compose", "ps", "--status", "running", "--services"], { cwd: root }) ?? "").split("\n");
-  const off = plan.hosts.filter((h) => !running.includes(h));
-  if (off.length || tryRun("docker", ["network", "inspect", plan.network]) === null) {
-    missing.push(`${off.length ? `encender ${off.join(", ")}` : `la red ${plan.network}`}: corre \`docker compose up -d\``);
-  }
-  return missing;
+  return { image, services };
 }
 
 // Lo que se le dice a quien corre init cuando un comando ya falla en su carpeta.
@@ -233,12 +254,14 @@ async function verifyCommands(root: string, d: Detection): Promise<void> {
   console.log("\nComprobar los comandos:");
   for (const name of checks) console.log(`  ${name}: ${d[name]}`);
 
-  // Las pruebas en Docker necesitan la imagen y los servicios encendidos.
-  const missing = d.test ? dockerTestsMissing(root, d) : [];
-  const runnable = missing.length ? checks.filter((name) => name !== "test") : checks;
-  if (missing.length) {
-    console.log("  Antes de poder correr las pruebas falta:");
-    for (const m of missing) console.log(`    - ${m}`);
+  // Lo que corre en Docker necesita la imagen; las pruebas, además, los servicios con los que hablan.
+  const missing = dockerMissing(root, d);
+  const blocked = (name: "build" | "lint" | "test") =>
+    (missing.image !== null && usesDockerMark(d[name]!)) || (name === "test" && missing.services !== null);
+  const runnable = checks.filter((name) => !blocked(name));
+  if (missing.image || missing.services) {
+    console.log(`  Antes de poder correr ${checks.filter(blocked).join(", ")} falta:`);
+    for (const m of [missing.image, missing.services]) if (m) console.log(`    - ${m}`);
   }
   if (!runnable.length) return;
   if (!process.stdin.isTTY) {
@@ -248,7 +271,7 @@ async function verifyCommands(root: string, d: Detection): Promise<void> {
   const what = runnable.length === 1 ? (runnable[0] === "test" ? "las pruebas" : runnable[0]) : `${runnable.slice(0, -1).join(", ")} y ${runnable.at(-1) === "test" ? "las pruebas" : runnable.at(-1)}`;
   if (!(await confirmYes(`  ¿Corro ${what} una vez para comprobarlo?`))) return;
   for (const name of runnable) {
-    const r = runProjectCommand(root, name, d[name]!, join(root, NEXA_DIR, "init"));
+    const r = runProjectCommand(root, name, d[name]!, join(root, NEXA_DIR, "init"), d.docker);
     const secs = r.detail.split(" · ").pop();
     if (r.ok) console.log(`  ✓ ${name} (${secs})`);
     else console.log(`  ✗ ${name}: ${clip(r.detail)}\n  ${FAILS_ALREADY[name]}`);

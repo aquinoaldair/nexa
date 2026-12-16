@@ -17,6 +17,7 @@ import { appliedEffort, resolveRole, roleLabel, runAgent, type AgentResult } fro
 import { findRepoRoot } from "../config/paths.js";
 import { AgentError, NexaError } from "../errors.js";
 import { prLabel } from "../forge/index.js";
+import { coderDockerRule, expandDocker } from "../project/docker-run.js";
 import { renderPrompt } from "../prompts/render.js";
 import { run } from "../exec.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
@@ -51,7 +52,7 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   const reason = setupCmd ? setupReason(root, setupCmd) : null;
   if (setupCmd && reason) {
     console.log(`\n  · Preparando la mesa (${reason}): ${setupCmd}`);
-    const r = runSetup(root, setupCmd);
+    const r = runSetup(root, setupCmd, config.docker);
     if (!r.ok) {
       throw new NexaError(`setup falló; el coder no puede trabajar en una mesa sin dependencias:\n  ${r.detail}\n  Arréglalo y corre nexa task setup dentro de la mesa.`);
     }
@@ -103,6 +104,7 @@ export async function runTaskRun(numberArg: string): Promise<void> {
         titulo: ctx.spec.title!,
         archivo_plano: ctx.specRel,
         comandos: commandsList(ctx),
+        regla_docker: coderDockerRule(ctx.config.docker),
         regla_navegador: coderBrowserRule(ctx.config.commands.e2e),
         correcciones: feedback,
       });
@@ -204,8 +206,16 @@ function findWorktree(number: number): string {
   return join(dir, entry);
 }
 
+// Los comandos tal como corren (con {docker} ya cambiado por el docker run), para que el coder los copie.
 function commandsList(ctx: TaskContext): string {
-  const cmds = PROJECT_CHECKS.filter((k) => ctx.config.commands[k]).map((k) => `   - ${k}: \`${ctx.config.commands[k]}\``);
+  const real = (cmd: string) => {
+    try {
+      return expandDocker(cmd, ctx.config.docker);
+    } catch {
+      return cmd;
+    }
+  };
+  const cmds = PROJECT_CHECKS.filter((k) => ctx.config.commands[k]).map((k) => `   - ${k}: \`${real(ctx.config.commands[k]!)}\``);
   return cmds.length ? cmds.join("\n") : "   (este proyecto no tiene comandos configurados en .nexa.yml)";
 }
 

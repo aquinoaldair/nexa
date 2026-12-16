@@ -114,7 +114,7 @@ export function runTaskOpen(slug: string): void {
   let setupFailed = false;
   if (setupCmd) {
     console.log(`  · Preparando la mesa: ${setupCmd}`);
-    const r = runSetup(names.worktree, setupCmd);
+    const r = runSetup(names.worktree, setupCmd, config.docker);
     setupFailed = !r.ok;
     console.log(r.ok ? `  ✓ Mesa lista (${r.detail})` : `  ✗ ${r.detail}`);
   }

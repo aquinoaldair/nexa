@@ -52,4 +52,12 @@ describe("usesDocker", () => {
     expect(usesDocker({ test: 'docker run --rm -v "$PWD":/app img php artisan test', build: "npm run build" })).toBe(true);
     expect(usesDocker({ test: "php artisan test", build: undefined })).toBe(false);
   });
+
+  it("con la sección docker:, composer va con su docker run listo para copiar; npm sigue en tu máquina", () => {
+    const docker = { image: "ficein-app:php8.3.14", workdir: "/var/www" };
+    const n = dependencyNotice(["composer.lock", "package-lock.json"], only("composer.lock", "package-lock.json"), true, docker)!;
+    expect(n).toContain("ficein-app:php8.3.14 composer install`");
+    expect(n).toContain("`npm ci`");
+    expect(n).not.toContain("docker compose exec");
+  });
 });

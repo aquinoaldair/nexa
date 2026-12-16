@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RoleSchema } from "./schema.js";
+import { ProjectConfigSchema, RoleSchema } from "./schema.js";
 
 describe("RoleSchema: esfuerzo", () => {
   it("acepta los niveles conocidos", () => {
@@ -9,5 +9,14 @@ describe("RoleSchema: esfuerzo", () => {
   });
   it("rechaza un nivel mal escrito, en vez de ignorarlo", () => {
     expect(RoleSchema.safeParse({ agent: "claude", effort: "altisimo" }).success).toBe(false);
+  });
+});
+
+describe("docker en .nexa.yml", () => {
+  it("acepta imagen, carpeta y red; rechaza lo que rompería el comando de terminal", () => {
+    expect(ProjectConfigSchema.safeParse({ docker: { image: "ficein-app:php8.3.14", workdir: "/var/www", network: "ficein_default" } }).success).toBe(true);
+    expect(ProjectConfigSchema.safeParse({ docker: { image: "app; rm -rf /", workdir: "/var/www" } }).success).toBe(false);
+    expect(ProjectConfigSchema.safeParse({ docker: { image: "app", workdir: "var/www" } }).success).toBe(false);
+    expect(ProjectConfigSchema.safeParse({ docker: { image: "app" } }).success).toBe(false);
   });
 });

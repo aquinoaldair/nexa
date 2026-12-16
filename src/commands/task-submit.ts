@@ -181,7 +181,7 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
   const title = prTitle(subjects, spec.title!);
   const manual = manualChecks(parseSpec(readFileSync(join(root, specRel), "utf8")));
   const changedFiles = git("diff", "--name-only", `origin/${config.base_branch}...${sha}`).split("\n").filter(Boolean);
-  const deps = dependencyNotice(changedFiles, (f) => existsSync(join(root, f)), usesDocker(config.commands));
+  const deps = dependencyNotice(changedFiles, (f) => existsSync(join(root, f)), usesDocker(config.commands), config.docker);
   const body = prBody({
     issue: number,
     specUrl: forge.fileUrl(repoUrl, branch, specRel),

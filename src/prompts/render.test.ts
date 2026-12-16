@@ -74,6 +74,7 @@ describe("prompts reales", () => {
       archivo_plano: "specs/7-x/spec.md",
       comandos: "   - test: `npm test`",
       regla_navegador: coderBrowserRule(e2e),
+      regla_docker: "",
       correcciones: "",
     });
     expect(renderPrompt("coder", vars())).not.toContain("pruebas de navegador");

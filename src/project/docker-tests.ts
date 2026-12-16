@@ -113,12 +113,13 @@ export function composeHostsUsed(testEnv: Record<string, string>, compose: Compo
   return [...new Set(used)];
 }
 
-export interface DockerTestPlan {
-  service: string; // el servicio cuya imagen corre las pruebas (por ejemplo "app")
-  image: string;
-  network: string;
-  hosts: string[]; // los servicios con los que hablan las pruebas (por ejemplo ["db"])
-  command: string;
+// El servicio de Docker Compose que corre el código de PHP: el que monta la carpeta del proyecto con
+// una imagen de PHP (o una que el proyecto construye). En él corren los comandos con {docker}.
+export interface PhpService {
+  service: string; // "app"
+  image: string; // la de `image:`, o la que compose le pone a una construida: <proyecto>-<servicio>
+  workdir: string; // su working_dir, o donde monta la carpeta
+  network: string; // la red donde están los demás servicios (para hablar con la base, si hace falta)
 }
 
 function samePath(a: string | undefined, b: string): boolean {
@@ -130,36 +131,24 @@ function samePath(a: string | undefined, b: string): boolean {
   }
 }
 
-// El servicio que corre el código: el que monta la carpeta del proyecto. Si hay varios (como app y
-// vite en Laravel), el que construye su propia imagen o usa una de PHP, no una de node.
-function pickCodeService(root: string, compose: ComposeConfig, exclude: string[]) {
-  const candidates = Object.entries(compose.services)
+// Si hay varios que montan la carpeta (app, vite y nginx en Laravel), gana el que construye su propia
+// imagen o usa una de PHP; uno de node o de nginx no corre PHP. exclude: servicios que no pueden ser
+// (los que usan las pruebas, como la base).
+export function phpService(root: string, compose: ComposeConfig, exclude: string[] = []): PhpService | null {
+  const score = (s: ComposeService) =>
+    (s.build ? 2 : 0) + (/php|laravel|sail/i.test(s.image ?? "") ? 3 : 0) - (/^(node|nginx|httpd|caddy)/i.test(s.image ?? "") ? 5 : 0);
+  const picked = Object.entries(compose.services)
     .filter(([name]) => !exclude.includes(name))
     .map(([name, s]) => ({ name, s, mount: (s.volumes ?? []).find((v) => v.type === "bind" && samePath(v.source, root)) }))
-    .filter((c) => c.mount?.target);
-  const score = ({ s }: (typeof candidates)[number]) =>
-    (s.build ? 2 : 0) + (/php|laravel|sail/i.test(s.image ?? "") ? 3 : 0) - (/^node/i.test(s.image ?? "") ? 5 : 0);
-  return candidates.sort((a, b) => score(b) - score(a))[0];
-}
-
-// Arma `docker run … <imagen> <comando de pruebas>` con los datos del servicio que corre el código.
-export function dockerTestPlan(root: string, compose: ComposeConfig, testCommand: string, hostsUsed: string[]): DockerTestPlan | null {
-  const picked = pickCodeService(root, compose, hostsUsed);
+    .filter((c) => c.mount?.target && score(c.s) > 0)
+    .sort((a, b) => score(b.s) - score(a.s))[0];
   if (!picked) return null;
   const { name, s, mount } = picked;
-
-  const image = s.image ?? `${compose.name}-${name}`;
   const netKey = Object.keys(s.networks ?? {})[0] ?? "default";
-  const network = compose.networks?.[netKey]?.name ?? `${compose.name}_${netKey}`;
-  const target = mount!.target!;
-
-  const parts = ["docker run --rm", `--network ${network}`, `-v "$PWD":${target}`, `-w ${s.working_dir ?? target}`];
-  // Un usuario numérico es "el de tu máquina" (como "${DOCKER_UID:-1000}:…"): así los archivos que
-  // generen las pruebas quedan a tu nombre. Uno con nombre (www-data) se respeta tal cual.
-  if (s.user) parts.push(/^\d+(:\d+)?$/.test(s.user) ? `-u "$(id -u):$(id -g)"` : `-u ${s.user}`);
-  const home = s.environment?.HOME;
-  if (home && /^[\w/.-]+$/.test(home)) parts.push(`-e HOME=${home}`);
-  parts.push(image, testCommand);
-
-  return { service: name, image, network, hosts: hostsUsed, command: parts.join(" ") };
+  return {
+    service: name,
+    image: s.image ?? `${compose.name}-${name}`,
+    workdir: s.working_dir ?? mount!.target!,
+    network: compose.networks?.[netKey]?.name ?? `${compose.name}_${netKey}`,
+  };
 }

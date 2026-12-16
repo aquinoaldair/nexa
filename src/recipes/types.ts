@@ -36,6 +36,10 @@ export interface Contribution {
   e2e?: string; // pruebas de navegador: gana el de la primera receta
   testsLookedFor?: string; // qué buscó, para el aviso de "no encontré pruebas": "PHPUnit ni Pest"
   warnings?: string[];
+  // Los programas de esta receta que necesitan el lenguaje del proyecto ("php", "composer",
+  // "vendor/bin/"). Si el proyecto tiene un contenedor para él en Docker Compose, los pasos y comandos
+  // que empiezan con ellos corren ahí, con {docker}: el mismo PHP que producción, no el de tu máquina.
+  containerBins?: string[];
   // Extensiones de PHP que pide el proyecto (y qué paquete pide cada una). nexa revisa si tu PHP las
   // tiene: sin ellas, `composer install` falla en la mesa.
   phpExtensions?: PhpExtension[];

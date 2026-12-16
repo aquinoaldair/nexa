@@ -19,7 +19,7 @@ El plano completo, lo que se acordó y cómo se va a revisar, está en:
    - No escribas pruebas que lean los archivos del propio proyecto para buscar texto (por ejemplo `file_get_contents` de tu código, de `composer.json` o de `package.json`): no prueban que algo funcione y se rompen con cualquier cambio inocente. Si un criterio solo se comprueba leyendo el código o un archivo de configuración, no le escribas prueba: el inspector lo revisa leyendo el archivo. Si aun así el plano pide esa prueba de forma explícita, escríbela: el plano manda sobre esta regla.
 {{regla_navegador}}5. Corre los comandos del proyecto y asegúrate de que pasen:
 {{comandos}}
-6. Guarda todo en commits con formato Conventional Commits: `tipo(tema): descripción`, en minúsculas y en una línea corta. Por ejemplo: `feat(score): agregar removeGoal`. Al terminar no debe quedar nada sin commit (`git status` limpio).
+{{regla_docker}}6. Guarda todo en commits con formato Conventional Commits: `tipo(tema): descripción`, en minúsculas y en una línea corta. Por ejemplo: `feat(score): agregar removeGoal`. Al terminar no debe quedar nada sin commit (`git status` limpio).
 7. Al terminar, responde solo con una línea: `TRABAJO TERMINADO`.
 
 ## Reglas

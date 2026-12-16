@@ -16,7 +16,8 @@ export function runTaskSetup(): void {
   const task = parseTaskBranch(branch);
   if (!task) throw new NexaError(`La rama "${branch}" no es task/<n>-<nombre>. Entra a la mesa de trabajo del task.`);
 
-  const cmd = loadConfig(root).commands.setup;
+  const config = loadConfig(root);
+  const cmd = config.commands.setup;
   if (!cmd) {
     throw new NexaError(
       'No hay commands.setup en .nexa.yml. Agrégalo, por ejemplo:\n  commands:\n    setup: "npm ci"',
@@ -24,7 +25,7 @@ export function runTaskSetup(): void {
   }
 
   console.log(`Preparando la mesa del task #${task.number}: ${cmd}`);
-  const r = runSetup(root, cmd);
+  const r = runSetup(root, cmd, config.docker);
   if (r.ok) {
     console.log(`✓ Mesa lista (${r.detail})`);
   } else {
