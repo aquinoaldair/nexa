@@ -72,6 +72,22 @@ describe("detectProject: Laravel", () => {
     expect(d.test).toBe("vendor/bin/phpunit");
   });
 
+  it("Laravel 6 (collision 3): vendor/bin/phpunit, porque `php artisan test` llegó en Laravel 7", () => {
+    const d = detect({
+      ...laravelSkeleton,
+      "composer.json": composer(
+        { php: "^7.2", "laravel/framework": "^6.18" },
+        { "nunomaduro/collision": "^3.0", "phpunit/phpunit": "^8.0" },
+      ),
+      "composer.lock": JSON.stringify({
+        packages: [{ name: "laravel/framework", version: "v6.20.44" }],
+        "packages-dev": [{ name: "nunomaduro/collision", version: "v3.0.1" }],
+      }),
+    });
+    expect(d.stacks[0]).toBe("Laravel 6");
+    expect(d.test).toBe("vendor/bin/phpunit");
+  });
+
   it("Laravel con pruebas del front: corre las del servidor y las del front, en ese orden", () => {
     const d = detect({ ...laravelSkeleton, "package.json": pkg({ build: "vite build", test: "vitest run" }, { vitest: "4.0.0" }) });
     expect(d.test).toBe("php artisan test && npm test");

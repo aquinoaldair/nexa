@@ -10,9 +10,11 @@ export const laravel: Recipe = {
     if (!c || !project.has("artisan") || !("laravel/framework" in c.required)) return null;
     const major = composerMajor(project, "laravel/framework", c.required["laravel/framework"]);
 
-    // `php artisan test` necesita nunomaduro/collision además de PHPUnit o Pest.
+    // `php artisan test` existe desde Laravel 7, y lo trae nunomaduro/collision 4 o más nueva.
+    // Antes (Laravel 6, collision 3) el comando no existe: se usa PHPUnit o Pest directo.
+    const collision = "nunomaduro/collision" in c.all ? composerMajor(project, "nunomaduro/collision", c.all["nunomaduro/collision"]) : undefined;
     const runner = "pestphp/pest" in c.all || "phpunit/phpunit" in c.all;
-    const artisanTest = runner && "nunomaduro/collision" in c.all;
+    const artisanTest = runner && collision !== undefined && collision >= 4;
 
     return {
       label: `Laravel${major !== undefined ? ` ${major}` : ""}`,

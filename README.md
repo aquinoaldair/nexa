@@ -198,7 +198,7 @@ Comprobar el comando de pruebas:
 
 | Stack | Cómo lo reconoce | Qué propone |
 |---|---|---|
-| **Laravel** | `artisan` + `laravel/framework` | `composer install`; `.env` desde `.env.example` + `php artisan key:generate`; `php artisan test` si hay Pest o PHPUnit y collision; Pint como lint si está instalado |
+| **Laravel** | `artisan` + `laravel/framework` | `composer install`; `.env` desde `.env.example` + `php artisan key:generate`; `php artisan test` si hay Pest o PHPUnit y collision 4 o más nueva (Laravel 7+; antes, `vendor/bin/phpunit`); Pint como lint si está instalado |
 | **PHP** | `composer.json` | `composer install`; `composer test` / `composer lint` si existen, si no `vendor/bin/pest` o `vendor/bin/phpunit` |
 | **JavaScript / TypeScript** | `package.json` (React, Vue, Next.js, Nuxt, Svelte, Vite) | Instalar con el gestor de su lockfile (npm, pnpm, yarn); los scripts `build`, `lint` y `test`; `e2e` si hay Playwright o Cypress |
 | **Flutter / Dart** | `pubspec.yaml` | `pub get` y `analyze`; `test` solo si hay carpeta `test/` |
