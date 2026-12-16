@@ -156,25 +156,54 @@ export function dockerTestsMissing(root: string, d: Detection): string[] {
   return missing;
 }
 
-// Lo último de init: correr las pruebas una vez con el comando propuesto. Lo que da confianza no
-// es haber detectado el comando, sino verlo funcionar.
-async function verifyTests(root: string, d: Detection): Promise<void> {
-  if (!d.test) return;
-  console.log(`\nComprobar el comando de pruebas:\n  ${d.test}`);
-  const missing = dockerTestsMissing(root, d);
+// Lo que se le dice a quien corre init cuando un comando ya falla en su carpeta.
+const FAILS_ALREADY: Record<string, string> = {
+  build:
+    "El build ya falla en tu carpeta, antes de que el coder toque nada: cada intento fallaría por eso. " +
+    "Arréglalo, o corrige `build:` en .nexa.yml, antes de tu primer task.",
+  lint:
+    "El lint ya falla en tu carpeta, antes de que el coder toque nada: cada intento fallaría por archivos " +
+    "que no tocó. Arréglalo primero (por ejemplo, corre el formateador una vez y haz commit) o comenta " +
+    "`lint:` en .nexa.yml.",
+  test: "Arregla el comando en `test:` de .nexa.yml, o las pruebas, antes de tu primer task.",
+};
+
+// Una salida de una sola línea enorme (como el JSON de Pint) no cabe en la terminal.
+const clip = (text: string, max = 200) =>
+  text
+    .split("\n")
+    .map((l) => (l.length > max ? `${l.slice(0, max)}…` : l))
+    .join("\n");
+
+// Lo último de init: correr build, lint y pruebas una vez con los comandos propuestos. Lo que da
+// confianza no es haberlos detectado, sino verlos funcionar; y si alguno ya falla en tu carpeta,
+// mejor saberlo ahora que en cada intento del coder. (e2e no: es lento y levanta la app.)
+async function verifyCommands(root: string, d: Detection): Promise<void> {
+  const checks = (["build", "lint", "test"] as const).filter((name) => d[name]);
+  if (!checks.length) return;
+  console.log("\nComprobar los comandos:");
+  for (const name of checks) console.log(`  ${name}: ${d[name]}`);
+
+  // Las pruebas en Docker necesitan la imagen y los servicios encendidos.
+  const missing = d.test ? dockerTestsMissing(root, d) : [];
+  const runnable = missing.length ? checks.filter((name) => name !== "test") : checks;
   if (missing.length) {
-    console.log("  Antes de poder correrlas falta:");
+    console.log("  Antes de poder correr las pruebas falta:");
     for (const m of missing) console.log(`    - ${m}`);
-    console.log("  Luego compruébalas corriendo ese comando en esta carpeta.");
-    return;
   }
+  if (!runnable.length) return;
   if (!process.stdin.isTTY) {
-    console.log("  Compruébalas corriendo ese comando en esta carpeta.");
+    console.log("  Compruébalos corriéndolos en esta carpeta.");
     return;
   }
-  if (!(await confirmYes("  ¿Corro las pruebas una vez para comprobarlo?"))) return;
-  const r = runProjectCommand(root, "test", d.test, join(root, NEXA_DIR, "init"));
-  console.log(r.ok ? `  ✓ Las pruebas pasan (${r.detail.split(" · ").pop()})` : `  ✗ ${r.detail}\n  Arregla el comando en \`test:\` de .nexa.yml, o las pruebas, antes de tu primer task.`);
+  const what = runnable.length === 1 ? (runnable[0] === "test" ? "las pruebas" : runnable[0]) : `${runnable.slice(0, -1).join(", ")} y ${runnable.at(-1) === "test" ? "las pruebas" : runnable.at(-1)}`;
+  if (!(await confirmYes(`  ¿Corro ${what} una vez para comprobarlo?`))) return;
+  for (const name of runnable) {
+    const r = runProjectCommand(root, name, d[name]!, join(root, NEXA_DIR, "init"));
+    const secs = r.detail.split(" · ").pop();
+    if (r.ok) console.log(`  ✓ ${name} (${secs})`);
+    else console.log(`  ✗ ${name}: ${clip(r.detail)}\n  ${FAILS_ALREADY[name]}`);
+  }
 }
 
 export async function runInit(opts: { force?: boolean }): Promise<void> {
@@ -214,6 +243,6 @@ export async function runInit(opts: { force?: boolean }): Promise<void> {
     console.log("\nAntes de tu primer task:");
     for (const w of warnings) console.log(`  ⚠ ${w}`);
   }
-  if (detection) await verifyTests(root, detection);
+  if (detection) await verifyCommands(root, detection);
   console.log("\nRevisa los archivos y luego corre `nexa config` para ver la configuración final.");
 }

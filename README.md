@@ -149,7 +149,7 @@ Las versiones y sus cambios están en [CHANGELOG.md](CHANGELOG.md).
 
 ```bash
 cd ~/mi-proyecto
-nexa init        # reconoce el stack, crea .nexa.yml, agrega .nexa/ al .gitignore y comprueba las pruebas
+nexa init        # reconoce el stack, crea .nexa.yml, agrega .nexa/ al .gitignore y comprueba build, lint y pruebas
 git add .nexa.yml .gitignore && git commit -m "chore: configuración de nexa" && git push
 ```
 
@@ -184,7 +184,7 @@ Después de unirlo, `nexa task clean` quita su mesa de trabajo y sus ramas.
 
 ## 🔌 Conectar y listo: `nexa init`
 
-`nexa init` funciona como una computadora que reconoce una impresora: mira el proyecto, sabe qué stack es y escribe los comandos que ese stack necesita. No eliges nada de una lista. Al final, **corre las pruebas una vez para comprobar que el comando funciona.**
+`nexa init` funciona como una computadora que reconoce una impresora: mira el proyecto, sabe qué stack es y escribe los comandos que ese stack necesita. No eliges nada de una lista. Al final, **corre build, lint y las pruebas una vez para comprobar que funcionan.** Si alguno ya falla en tu carpeta (por ejemplo, un lint que marca archivos viejos), te lo dice ahora, en vez de que falle cada intento del coder por algo que no tocó.
 
 ```
 $ nexa init
