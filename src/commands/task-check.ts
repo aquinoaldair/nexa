@@ -146,7 +146,8 @@ export function checkTask(root: string, report: (c: CheckLine) => void): CheckVe
   for (const name of PROJECT_CHECKS) {
     const cmd = config.commands[name];
     if (!cmd) {
-      add({ name, ok: true, skipped: true, detail: "no configurado en .nexa.yml" });
+      const why = name === "test" ? ": nadie corre el código, solo lo revisa la IA" : "";
+      add({ name, ok: true, skipped: true, detail: `no configurado en .nexa.yml${why}` });
       continue;
     }
     if (!cheapOk || previousFailed) {

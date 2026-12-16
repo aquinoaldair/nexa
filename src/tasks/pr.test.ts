@@ -84,4 +84,22 @@ describe("prBody", () => {
     const both = prBody({ issue: 1, specUrl: "u", sha: "s", review: ev, checks: [], manualChecks: ["Ver la página"], dependencyNotice: "Deps" });
     expect(both).toContain("- [ ] Deps\n- [ ] Ver la página");
   });
+
+  it("sin pruebas configuradas, lo dice arriba, antes de que alguien una el PR", () => {
+    expect(body).not.toContain("Sin pruebas automáticas");
+    const sinPruebas = prBody({
+      issue: 1, specUrl: "u", sha: "s", review: ev,
+      checks: [{ name: "test", ok: true, skipped: true, detail: "no configurado en .nexa.yml" }],
+    });
+    expect(sinPruebas).toContain("> ⚠️ **Sin pruebas automáticas:** nadie corrió este código, solo lo revisó la IA");
+    expect(sinPruebas.indexOf("Sin pruebas")).toBeLessThan(sinPruebas.indexOf("## Inspector"));
+  });
+
+  it("con revisiones manuales y sin navegador, dice que e2e las haría nexa", () => {
+    const e2eOff = [{ name: "e2e", ok: true, skipped: true, detail: "no configurado en .nexa.yml" }];
+    const con = prBody({ issue: 1, specUrl: "u", sha: "s", review: ev, checks: e2eOff, manualChecks: ["Ver la página"] });
+    expect(con).toContain("Con pruebas de navegador (`e2e:` en .nexa.yml), nexa comprobaría");
+    const sinManual = prBody({ issue: 1, specUrl: "u", sha: "s", review: ev, checks: e2eOff, dependencyNotice: "Deps" });
+    expect(sinManual).not.toContain("Con pruebas de navegador");
+  });
 });

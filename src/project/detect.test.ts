@@ -57,14 +57,22 @@ describe("detectProject: Laravel", () => {
     expect(d.warnings).toEqual([]);
   });
 
-  it("sin PHPUnit no propone pruebas y avisa que faltan", () => {
+  it("sin PHPUnit ni Pint no los propone: recomienda el task que agrega cada uno", () => {
     const d = detect({
       ...laravelSkeleton,
       "composer.json": composer({ "laravel/framework": "12.55.1" }),
     });
     expect(d.test).toBeUndefined();
     expect(d.lint).toBeUndefined();
-    expect(d.warnings.join("\n")).toContain("No encontré pruebas (busqué PHPUnit ni Pest)");
+    expect(d.testsLookedFor).toBe("PHPUnit y Pest");
+    expect(d.suggestions.map((s) => [s.check, s.what])).toEqual([
+      ["test", "Pruebas del servidor"],
+      ["e2e", "Pruebas de navegador"], // trae Vite: es una app web
+      ["lint", "Formateador"],
+    ]);
+    expect(d.suggestions[0].task).toContain("SQLite en memoria");
+    expect(d.suggestions[0].task).toMatch(/Pon "php artisan test" en test: de \.nexa\.yml/);
+    expect(d.suggestions[2].task).toMatch(/Pon "vendor\/bin\/pint --test" en lint: de \.nexa\.yml\.$/);
   });
 
   it("PHPUnit sin collision: usa vendor/bin/phpunit, porque `php artisan test` no existiría", () => {
@@ -131,7 +139,8 @@ describe("detectProject: Laravel", () => {
     const d = detect({ ...laravelSkeleton, ".env.example": "DB_CONNECTION=pgsql\nDB_DATABASE=tienda\n", "phpunit.xml": "<phpunit/>" });
     expect(d.test).toBeUndefined();
     expect(d.warnings.join("\n")).toContain("usarían tu base de desarrollo (tienda)");
-    expect(d.warnings.join("\n")).not.toContain("No encontré pruebas");
+    expect(d.testsUnsafe).toBe(true);
+    expect(d.suggestions.filter((s) => s.check === "test")).toEqual([]); // hay pruebas: falta arreglarlas, no agregarlas
   });
 
   it("SQLite en memoria en phpunit.xml: seguro, sin avisos aunque desarrollo use pgsql", () => {
@@ -275,7 +284,7 @@ describe("detectProject: JavaScript", () => {
   it("el test de relleno de `npm init` no cuenta como prueba", () => {
     const d = detect({ "package.json": pkg({ test: 'echo "Error: no test specified" && exit 1' }) });
     expect(d.test).toBeUndefined();
-    expect(d.warnings.join("\n")).toContain("No encontré pruebas");
+    expect(d.testsLookedFor).toBe("un script test en package.json");
   });
 
   it("arma el .env desde .env.example", () => {
@@ -305,7 +314,8 @@ describe("detectProject: Flutter y Dart", () => {
   it("Flutter sin carpeta test/: no propone `flutter test` (fallaría)", () => {
     const d = detect({ "pubspec.yaml": "name: app\nflutter:\n" });
     expect(d.test).toBeUndefined();
-    expect(d.warnings.join("\n")).toContain("una carpeta test/");
+    expect(d.testsLookedFor).toBe("una carpeta test/");
+    expect(d.suggestions).toMatchObject([{ check: "test", task: expect.stringContaining('Pon "flutter test" en test:') }]);
   });
 
   it("Dart sin Flutter", () => {
@@ -378,7 +388,8 @@ describe("detectProject: Python", () => {
   it("un test_algo.py suelto sin pytest no es una prueba: avisa que faltan", () => {
     const d = detect({ "requirements.txt": "openai==1.83.0\npytest-cov\n", "test_openai.py": "print('hola')\n" });
     expect(d.test).toBeUndefined();
-    expect(d.warnings.join(" ")).toMatch(/No encontré pruebas \(busqué pytest en las dependencias\)/);
+    expect(d.testsLookedFor).toBe("pytest en las dependencias");
+    expect(d.suggestions.map((s) => s.task.match(/Pon "([^"]+)"/)?.[1])).toEqual([".venv/bin/python -m pytest", ".venv/bin/python -m ruff check ."]);
   });
 
   it("pyproject con extras dev y pip: los instala", () => {
@@ -429,12 +440,62 @@ describe("detectProject: avisos generales", () => {
   it("proyecto no reconocido", () => {
     const d = detect({ "README.md": "hola" });
     expect(d.setup).toBeUndefined();
-    expect(d.warnings).toEqual(["No reconocí el tipo de proyecto: llena los comandos a mano en .nexa.yml."]);
+    expect(d.warnings.join("\n")).toContain("No reconocí el tipo de proyecto: llena los comandos a mano en .nexa.yml.");
+    expect(d.suggestions).toMatchObject([{ check: "test", task: expect.stringMatching(/el comando que las corre\.$/) }]);
   });
 
   it("avisa de las herramientas que faltan en tu máquina, y de Docker", () => {
     const d = detect({ ...laravelSkeleton, "compose.yaml": "" }, (t) => t !== "php" && t !== "composer");
     expect(d.warnings.join("\n")).toContain("No encontré php, composer en tu máquina");
     expect(d.warnings.join("\n")).toContain("aunque el proyecto tenga Docker");
+  });
+});
+
+describe("detectProject: lo que falta para comprobarlo todo", () => {
+  it("React sin pruebas, lint ni navegador: recomienda los tres, en orden (pruebas, navegador, lint)", () => {
+    const d = detect({ "package.json": pkg({ build: "vite build" }, { react: "^19.0.0", vite: "^6.0.0" }), "package-lock.json": "{}" });
+    expect(d.suggestions.map((s) => s.what)).toEqual(["Pruebas del front", "Pruebas de navegador", "Lint"]);
+    expect(d.suggestions[0].task).toContain('Pon "npm test" en test:');
+    expect(d.suggestions[1].task).toContain('Pon "npm run e2e" en e2e:');
+    expect(d.suggestions[2].task).toContain("recomendada para React");
+  });
+
+  it("con Playwright y lint, no los recomienda; un Node sin interfaz no necesita navegador", () => {
+    const web = detect({
+      "package.json": pkg({ lint: "eslint .", test: "vitest run" }, { vue: "^3.5.0", "@playwright/test": "^1.50.0" }),
+    });
+    expect(web.suggestions).toEqual([]);
+    const cli = detect({ "package.json": pkg({ lint: "eslint ." }, { commander: "^14.0.0" }) });
+    expect(cli.suggestions).toEqual([]); // sin framework de interfaz: ni pruebas del front ni navegador
+  });
+
+  it("Laravel + Vue: pruebas del servidor y del front son dos tasks; el lint lo recomienda Laravel (Pint), no ESLint", () => {
+    const d = detect({
+      ...laravelSkeleton,
+      "composer.json": composer({ "laravel/framework": "12.55.1" }),
+      "package.json": pkg({ build: "vite build" }, { vue: "^3.5.0", vite: "^6.0.0" }),
+    });
+    expect(d.suggestions.map((s) => s.what)).toEqual(["Pruebas del servidor", "Pruebas del front", "Pruebas de navegador", "Formateador"]);
+  });
+
+  it("con PHP en Docker, el comando recomendado ya va con {docker}", () => {
+    const d = withCompose(binniCompose, {
+      ...binniFiles,
+      "composer.json": composer({ "laravel/framework": "12.55.1" }),
+    });
+    expect(d.suggestions.find((s) => s.check === "test")!.task).toContain('Pon "{docker} php artisan test -d memory_limit=-1" en test:');
+    expect(d.suggestions.find((s) => s.check === "lint")!.task).toContain('Pon "{docker} vendor/bin/pint --test" en lint:');
+  });
+
+  it("las ideas no llevan comillas simples (van entre comillas simples en la terminal)", () => {
+    const all = [
+      detect({ ...laravelSkeleton, "composer.json": composer({ "laravel/framework": "12.55.1" }), "package.json": pkg({}, { react: "1" }) }),
+      detect({ "composer.json": composer({ "slim/slim": "4.0.0" }) }),
+      detect({ "requirements.txt": "flask\n" }),
+      detect({ "pubspec.yaml": "name: app\n" }),
+      detect({ "README.md": "hola" }),
+    ].flatMap((d) => d.suggestions);
+    expect(all.length).toBeGreaterThan(8);
+    for (const s of all) expect(s.task).not.toContain("'");
   });
 });

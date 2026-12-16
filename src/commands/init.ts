@@ -11,6 +11,7 @@ import { findRepoRoot, globalConfigPath, PROJECT_CONFIG_FILE } from "../config/p
 import { forgeFromHost, parseRemote } from "../forge/remote.js";
 import type { ForgeKind } from "../forge/types.js";
 import { detectProject, toolOnPath, type Detection } from "../project/detect.js";
+import { coverageSummary } from "../project/coverage.js";
 import { usesDockerMark } from "../project/docker-run.js";
 import { ensureGitignored, NEXA_DIR } from "../tasks/drafts.js";
 import { runProjectCommand } from "../tasks/project-command.js";
@@ -316,6 +317,9 @@ export async function runInit(opts: { force?: boolean }): Promise<void> {
     console.log("\nAntes de tu primer task:");
     for (const w of warnings) console.log(`  ⚠ ${w}`);
   }
-  if (detection) await verifyCommands(root, detection);
+  if (detection) {
+    await verifyCommands(root, detection);
+    console.log(`\n${coverageSummary(detection).join("\n")}`);
+  }
   console.log("\nRevisa los archivos y luego corre `nexa config` para ver la configuración final.");
 }

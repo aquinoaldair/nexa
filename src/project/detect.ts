@@ -15,6 +15,7 @@ import { delimiter, isAbsolute, join, normalize } from "node:path";
 import { RECIPES } from "../recipes/index.js";
 import type { Contribution, Json, PhpExtension, Project } from "../recipes/types.js";
 import { tryRun } from "../exec.js";
+import type { Suggestion } from "../recipes/types.js";
 import { DOCKER_MARK, type DockerRuntime } from "./docker-run.js";
 import { composeHostsUsed, phpService, readComposeConfig, sharedDevDatabase, testEnvironment, type ComposeConfig } from "./docker-tests.js";
 
@@ -35,6 +36,30 @@ export interface Detection {
   // la imagen exista y esos servicios estén encendidos).
   dockerService?: { name: string; hosts: string[] };
   warnings: string[]; // lo que falta o conviene revisar, en palabras simples
+  // Lo que le falta al proyecto para que nexa compruebe cada task de punta a punta, con la idea del
+  // task que lo agrega (lista para `nexa task new`). En orden: pruebas, navegador, lint.
+  suggestions: Recommended[];
+  testsLookedFor?: string; // qué buscó cuando no encontró pruebas: "PHPUnit y Pest"
+  testsUnsafe?: boolean; // encontró pruebas, pero borrarían la base de desarrollo
+}
+
+export interface Recommended {
+  check: "test" | "lint" | "e2e";
+  what: string; // "Pruebas del servidor"
+  task: string; // la idea completa, con el comando que debe quedar en .nexa.yml
+}
+
+const CHECK_ORDER = ["test", "e2e", "lint"] as const;
+
+// La idea del task, terminada con lo que debe quedar en .nexa.yml: así la revisión del mismo task ya
+// corre lo nuevo (lee el .nexa.yml de la rama).
+function recommended(s: Suggestion, command: string | undefined): Recommended {
+  const tail = !command
+    ? `Pon en ${s.check}: de .nexa.yml el comando que las corre.`
+    : s.check === "test"
+      ? `Pon "${command}" en test: de .nexa.yml (si ya hay un comando, agrégalo con &&).`
+      : `Pon "${command}" en ${s.check}: de .nexa.yml.`;
+  return { check: s.check, what: s.what, task: `${s.task} ${tail}` };
 }
 
 export interface DetectOptions {
@@ -136,7 +161,8 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
   const has = (f: string) => existsSync(join(root, f));
   const hasTool = opts.hasTool ?? toolOnPath;
   const project = projectView(root);
-  const d: Detection = { stacks: [], warnings: [] };
+  const d: Detection = { stacks: [], warnings: [], suggestions: [] };
+  const suggested: Recommended[] = [];
   const toolLabels: string[] = []; // Docker y pruebas de navegador: se listan después de los stacks
   const setup: string[] = [];
   const envSteps: string[] = [];
@@ -175,6 +201,10 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
     d.e2e ??= c.e2e;
     testsLookedFor ||= c.testsLookedFor ?? "";
     d.warnings.push(...(c.warnings ?? []));
+    for (const s of c.suggest ?? []) {
+      const cmd = s.command && inContainer(s.command) ? `${DOCKER_MARK} ${s.check === "test" ? withMemory(s.command) : s.command}` : s.command;
+      suggested.push(recommended(s, cmd));
+    }
     // Las extensiones solo importan si PHP corre en tu máquina: la imagen trae las suyas.
     if (!bins.length) phpExtensions.push(...(c.phpExtensions ?? []));
 
@@ -210,15 +240,34 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
   const steps = [...setup, ...envSteps]; // el .env al final: key:generate necesita vendor/
   if (steps.length) d.setup = steps.join(" && ");
 
+  // --- Lo que falta para comprobarlo todo ---
+  // lint y e2e son un solo comando: cuenta la primera receta que lo recomienda, y solo si nadie lo tiene.
+  if (!d.stacks.length) {
+    suggested.push(
+      recommended(
+        {
+          check: "test",
+          what: "Pruebas",
+          task:
+            "Agrega pruebas automáticas con la herramienta estándar del lenguaje del proyecto: lo principal, con " +
+            "sus casos normales y de error.",
+        },
+        undefined,
+      ),
+    );
+  }
+  const seen = new Set<string>();
+  d.suggestions = suggested
+    .filter((s) => s.check === "test" || (!d[s.check] && !seen.has(s.check) && seen.add(s.check)))
+    .sort((a, b) => CHECK_ORDER.indexOf(a.check) - CHECK_ORDER.indexOf(b.check));
+  if (!d.test && testsLookedFor) d.testsLookedFor = testsLookedFor;
+  if (testsUnsafe) d.testsUnsafe = true;
+
   // --- Avisos ---
   if (!d.stacks.length) {
-    d.warnings.push("No reconocí el tipo de proyecto: llena los comandos a mano en .nexa.yml.");
-  } else if (!d.test && !testsUnsafe) {
     d.warnings.push(
-      `No encontré pruebas (busqué ${testsLookedFor}). Sin \`test\`, nexa no puede comprobar que el ` +
-        `código funciona, solo que el revisor está de acuerdo. Te recomiendo que tu primer task sea ` +
-        `agregarlas, y que en ese mismo task se ponga \`test:\` en .nexa.yml: la revisión lee el .nexa.yml ` +
-        `del task, así que las pruebas nuevas se corren desde ese primer PR.`,
+      "No reconocí el tipo de proyecto: llena los comandos a mano en .nexa.yml. nexa funciona igual, pero sin " +
+        "comandos solo opina el revisor.",
     );
   }
   if (d.env === "copy") {
@@ -234,12 +283,19 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
     if (warning) d.warnings.push(warning);
   }
   const missing = [...needTools].filter((t) => !hasTool(t));
+  if (d.docker && missing.includes("docker")) {
+    missing.splice(missing.indexOf("docker"), 1);
+    d.warnings.push(
+      "No encontré docker en tu máquina: los comandos de PHP corren en la imagen del proyecto ({docker}). " +
+        "Instálalo para que setup y las pruebas funcionen.",
+    );
+  }
   if (missing.length) {
     const docker = has("compose.yaml") || has("docker-compose.yml") || has("Dockerfile");
-    d.warnings.push(
-      `No encontré ${missing.join(", ")} en tu máquina. nexa corre los comandos aquí, no dentro de Docker` +
-        `${docker ? " (aunque el proyecto tenga Docker)" : ""}: instálalos para que setup y las pruebas funcionen.`,
-    );
+    const where = d.docker
+      ? "Esos comandos corren aquí (en Docker solo corren los de PHP)"
+      : `nexa corre los comandos aquí, no dentro de Docker${docker ? " (aunque el proyecto tenga Docker)" : ""}`;
+    d.warnings.push(`No encontré ${missing.join(", ")} en tu máquina. ${where}: instálalos para que setup y las pruebas funcionen.`);
   }
 
   return d;

@@ -4,7 +4,7 @@
 // dentro de él. Solo propone pruebas con pytest declarado en las dependencias: un `test_algo.py`
 // suelto puede ser un script que llama a un servicio de verdad, no una prueba.
 
-import type { Project, Recipe } from "./types.js";
+import type { Project, Recipe, Suggestion } from "./types.js";
 
 // Archivos de requirements que se instalan en la mesa, si existen (los de desarrollo traen pytest).
 const REQUIREMENTS = [
@@ -59,12 +59,36 @@ export const python: Recipe = {
       run = (cmd) => `.venv/bin/python -m ${cmd}`;
     }
 
+    const test = declares(project, "pytest") ? run("pytest") : undefined;
+    const lint = declares(project, "ruff") ? run("ruff check .") : undefined;
+    const suggest: Suggestion[] = [];
+    if (!test) {
+      suggest.push({
+        check: "test",
+        what: "Pruebas",
+        task:
+          "Agrega pruebas automáticas con pytest (en las dependencias de desarrollo): las funciones y flujos " +
+          "principales, con sus casos normales y de error.",
+        command: run("pytest"),
+      });
+    }
+    if (!lint) {
+      suggest.push({
+        check: "lint",
+        what: "Lint",
+        task:
+          "Agrega Ruff a las dependencias de desarrollo, con su configuración en pyproject.toml, y corrige lo que " +
+          "marque en todo el proyecto, sin cambiar comportamiento.",
+        command: run("ruff check ."),
+      });
+    }
     return {
       label: `Python (${pm})`,
       setup,
       tools: [pm === "pip" ? "python3" : pm],
-      test: declares(project, "pytest") ? run("pytest") : undefined,
-      lint: declares(project, "ruff") ? run("ruff check .") : undefined,
+      test,
+      lint,
+      suggest,
       testsLookedFor: "pytest en las dependencias",
       // Python escribe __pycache__/ al correr las pruebas: si git no lo ignora, el coder podría subirlo.
       warnings: project.ignored("__pycache__/")

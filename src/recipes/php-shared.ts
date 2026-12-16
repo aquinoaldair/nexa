@@ -1,6 +1,6 @@
 // Lo que comparten las recetas de PHP (Laravel y PHP a secas).
 
-import type { Json, PhpExtension, Project } from "./types.js";
+import type { Json, PhpExtension, Project, Suggestion } from "./types.js";
 
 export const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {});
 
@@ -65,3 +65,42 @@ export function composerExtensions(project: Project, c: Composer): PhpExtension[
 
 // Los programas de PHP: lo que corre en el contenedor del proyecto cuando hay uno.
 export const PHP_BINS = ["php", "composer", "vendor/bin/"];
+
+// Lo que se le recomienda a un proyecto de PHP sin pruebas o sin formateador.
+export function phpSuggestions(opts: { laravel: boolean; test?: string; lint?: string }): Suggestion[] {
+  const out: Suggestion[] = [];
+  if (!opts.test) {
+    out.push(
+      opts.laravel
+        ? {
+            check: "test",
+            what: "Pruebas del servidor",
+            task:
+              "Agrega pruebas automáticas con Pest (o PHPUnit, si la versión de Laravel no soporta Pest) y " +
+              "nunomaduro/collision. Usa una base solo para pruebas, nunca la de desarrollo: SQLite en memoria en " +
+              "phpunit.xml, con force=\"true\". Cubre lo principal de la app: que cada página responda, que los " +
+              "formularios guarden y validen, y que las rutas protegidas pidan sesión.",
+            command: "php artisan test",
+          }
+        : {
+            check: "test",
+            what: "Pruebas",
+            task:
+              "Agrega pruebas automáticas con PHPUnit (o Pest): las clases y funciones principales, con sus casos " +
+              "normales y de error.",
+            command: "vendor/bin/phpunit",
+          },
+    );
+  }
+  if (!opts.lint) {
+    out.push({
+      check: "lint",
+      what: "Formateador",
+      task:
+        "Agrega Laravel Pint (laravel/pint en require-dev; sirve para cualquier proyecto de PHP) y formatea todo " +
+        "el proyecto una sola vez, sin cambiar comportamiento.",
+      command: "vendor/bin/pint --test",
+    });
+  }
+  return out;
+}

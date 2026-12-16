@@ -1,6 +1,6 @@
 // Laravel: composer + artisan.
 
-import { PHP_BINS, composerExtensions, composerLint, composerMajor, composerTest, COMPOSER_INSTALLER, readComposer } from "./php-shared.js";
+import { PHP_BINS, composerExtensions, phpSuggestions, composerLint, composerMajor, composerTest, COMPOSER_INSTALLER, readComposer } from "./php-shared.js";
 import type { Recipe } from "./types.js";
 
 export const laravel: Recipe = {
@@ -16,16 +16,19 @@ export const laravel: Recipe = {
     const runner = "pestphp/pest" in c.all || "phpunit/phpunit" in c.all;
     const artisanTest = runner && collision !== undefined && collision >= 4;
 
+    const test = composerTest(c, artisanTest);
+    const lint = composerLint(c);
     return {
       label: `Laravel${major !== undefined ? ` ${major}` : ""}`,
       setup: ["composer install"],
       // La mesa arma su .env desde .env.example, con su propia llave (necesita vendor/).
       envSetup: project.has(".env.example") ? ["cp .env.example .env", "php artisan key:generate"] : undefined,
       tools: ["php", "composer"],
-      test: composerTest(c, artisanTest),
+      test,
       testCheck: "phpunit",
-      lint: composerLint(c),
-      testsLookedFor: "PHPUnit ni Pest",
+      lint,
+      testsLookedFor: "PHPUnit y Pest",
+      suggest: phpSuggestions({ laravel: true, test, lint }),
       phpExtensions: composerExtensions(project, c),
       containerBins: PHP_BINS,
     };

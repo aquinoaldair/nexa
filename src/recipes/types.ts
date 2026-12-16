@@ -34,8 +34,11 @@ export interface Contribution {
   // Docker (leyendo phpunit.xml y Docker Compose). Eso no es puro, así que lo hace nexa, no la receta.
   testCheck?: "phpunit";
   e2e?: string; // pruebas de navegador: gana el de la primera receta
-  testsLookedFor?: string; // qué buscó, para el aviso de "no encontré pruebas": "PHPUnit ni Pest"
+  testsLookedFor?: string; // qué buscó, para el resumen de init cuando no hay pruebas: "PHPUnit y Pest"
   warnings?: string[];
+  // Lo que le falta al stack para que nexa compruebe más (pruebas, lint, navegador), con el task que
+  // lo agrega. Solo lo que falta: init se lo recomienda al dev, listo para copiar en `nexa task new`.
+  suggest?: Suggestion[];
   // Los programas de esta receta que necesitan el lenguaje del proyecto ("php", "composer",
   // "vendor/bin/"). Si el proyecto tiene un contenedor para él en Docker Compose, los pasos y comandos
   // que empiezan con ellos corren ahí, con {docker}: el mismo PHP que producción, no el de tu máquina.
@@ -43,6 +46,15 @@ export interface Contribution {
   // Extensiones de PHP que pide el proyecto (y qué paquete pide cada una). nexa revisa si tu PHP las
   // tiene: sin ellas, `composer install` falla en la mesa.
   phpExtensions?: PhpExtension[];
+}
+
+export interface Suggestion {
+  check: "test" | "lint" | "e2e";
+  what: string; // cómo se le dice al dev: "Pruebas del servidor", "Pruebas de navegador"
+  // La idea del task: qué agregar y qué cubrir. nexa le agrega al final el comando que debe quedar en
+  // .nexa.yml. Sin comillas simples: va entre comillas simples en la terminal.
+  task: string;
+  command?: string; // lo que quedará en .nexa.yml, por ejemplo "php artisan test"
 }
 
 export interface PhpExtension {

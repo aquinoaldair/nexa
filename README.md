@@ -219,8 +219,33 @@ Comprobar los comandos:
 - **Tu `.env` real no llega a la mesa** si hay un `.env.example`: la mesa arma el suyo desde el ejemplo.
 - **Nunca propone pruebas que borrarían tu base de desarrollo.** Si las pruebas usarían la misma base que desarrollo, deja `test` comentado y te dice cómo arreglarlo.
 - **Con Docker Compose, PHP corre en la imagen del proyecto** (ver abajo), no en tu máquina.
-- **Te avisa lo que falta:** pruebas, herramientas que no están en tu máquina, o extensiones de PHP que pide el proyecto (las de `composer.lock`) y tu PHP no tiene, con el `apt install` que las trae (solo si PHP corre en tu máquina).
-- **¿Proyecto sin pruebas?** Haz que el primer task las agregue y que ese mismo task ponga `test:` en `.nexa.yml`. La revisión lee el `.nexa.yml` del task, así que las pruebas nuevas se corren desde ese primer PR.
+- **Te avisa lo que falta en tu máquina:** herramientas que no están instaladas, o extensiones de PHP que pide el proyecto (las de `composer.lock`) y tu PHP no tiene, con el `apt install` que las trae (solo si PHP corre en tu máquina).
+
+**Al final, qué comprueba nexa y qué le falta.**
+
+Lo que nexa no comprueba te toca revisarlo a ti en cada PR. Por eso `init` cierra diciendo qué comprueba nexa en este proyecto, qué ganas con cada pieza y, para lo que falta, **el task que lo agrega, listo para copiar**:
+
+```
+Lo que nexa comprueba antes de entregar cada task (lo demás te toca revisarlo a ti en cada PR):
+  ✓ setup  cada task arranca en su propia mesa, con las dependencias instaladas
+  ✓ build  si el código no compila, el task no se entrega
+  ✗ test   no hay (busqué PHPUnit y Pest): nadie corre el código, solo lo revisa la IA
+  ✗ e2e    no hay: lo que se ve en la página te queda como revisión manual
+  ✗ lint   no hay: cada intento escribe con su propio estilo
+
+Para que nexa sea la fuente de la verdad, agrega lo que falta. Un task para cada uno, en este orden:
+
+  1. Pruebas del servidor
+     nexa task new 'Agrega pruebas automáticas con Pest (…). Usa una base solo para pruebas (…). Pon "php artisan test" en test: de .nexa.yml (…).'
+
+  2. Pruebas del front
+     nexa task new 'Agrega pruebas del front con Vitest y Testing Library (…). Pon "npm test" en test: de .nexa.yml (…).'
+  …
+```
+
+- **Cada receta sabe qué recomendar para su stack:** Pest en Laravel, Vitest y Playwright en un front, pytest y Ruff en Python, flutter_test en Flutter. Las pruebas de navegador solo se recomiendan si hay páginas; un CLI no las necesita.
+- **El task termina poniendo su comando en `.nexa.yml`.** La revisión lee el `.nexa.yml` del task, así que las pruebas nuevas se corren desde ese mismo PR. Con PHP en Docker, el comando ya va con `{docker}`.
+- **Nunca bloquea:** un proyecto sin pruebas funciona desde el primer día, pero el PR lo dice arriba de todo: "⚠️ Sin pruebas automáticas: nadie corrió este código, solo lo revisó la IA". Si el PR trae revisiones manuales y no hay pruebas de navegador, también dice que con `e2e:` nexa las haría.
 
 Todo se puede cambiar a mano en `.nexa.yml`; `nexa init --force` lo vuelve a generar.
 

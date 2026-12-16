@@ -37,6 +37,15 @@ export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [],
   const lines: string[] = [];
   lines.push(`Closes #${issue}`, "");
   lines.push(`📐 [Plano del task](${specUrl})`, "");
+  // Sin pruebas, el ✅ del inspector es una opinión: quien une el PR tiene que saberlo antes de unir.
+  const notRun = (name: string) => checks.some((c) => c.name === name && c.skipped && c.ok);
+  if (notRun("test")) {
+    lines.push(
+      "> ⚠️ **Sin pruebas automáticas:** nadie corrió este código, solo lo revisó la IA. Pruébalo antes de " +
+        "unir. Para que nexa lo compruebe, haz un task que agregue pruebas y ponga `test:` en .nexa.yml.",
+      "",
+    );
+  }
   lines.push("## Inspector: criterio por criterio", "");
   lines.push("| | Criterio | Evidencia |", "|---|---|---|");
   for (const c of review.review.criterios) lines.push(`| ${c.cumple ? "✅" : "❌"} | ${c.id} | ${cell(c.evidencia)} |`);
@@ -54,6 +63,9 @@ export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [],
     lines.push("## Revisión manual (para ti)", "");
     lines.push("Las pruebas y el inspector no pueden comprobar esto:", "");
     for (const m of pending) lines.push(`- [ ] ${m}`);
+    if (manualChecks.length && notRun("e2e")) {
+      lines.push("", "_Con pruebas de navegador (`e2e:` en .nexa.yml), nexa comprobaría lo que se ve y se hace en la página._");
+    }
     lines.push("");
   }
   lines.push("## Control de calidad", "");
