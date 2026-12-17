@@ -2,6 +2,52 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.18.0 — 2026-12-16
+
+### Nuevo
+
+- **docker:** una base de datos propia para cada task (0cd62be)
+
+  Antes: todos los tasks usaban la misma base de pruebas, la de tu Docker
+  Compose. Al arrancar, las pruebas vacían su base (RefreshDatabase,
+  migrate:fresh), así que si dos tasks probaban al mismo tiempo, uno le
+  borraba las tablas al otro. nexa marcaba fallas que el coder no causó y
+  gastaba intentos en corregirlas. Además había que tener la base de
+  desarrollo encendida y la base de pruebas creada a mano, y las pruebas
+  podían alcanzar tu base de desarrollo.
+
+  Ahora, si las pruebas hablan con un servicio de Docker Compose
+  (DB_HOST=db), cada task usa su propia copia de ese servicio:
+  - nexa la levanta con el mismo compose.yaml del proyecto, bajo otro
+    nombre de proyecto (<proyecto>-nexa-<task>): la misma imagen y las
+    mismas credenciales.
+  - Arranca vacía, en una red que solo ve ese task, y se llama igual (db).
+    El proyecto no cambia nada y tu base de desarrollo es inalcanzable.
+  - Le quita lo que chocaría con tu entorno encendido: puertos publicados,
+    container_name y los volúmenes de datos (un bind mount de datos haría
+    que la copia abriera los archivos de tu base).
+  - Crea las bases que piden las pruebas con las credenciales de la propia
+    imagen (PostgreSQL y MySQL/MariaDB); nexa nunca ve contraseñas.
+  - task run la levanta antes del coder, que también corre las pruebas, y
+    los intentos la comparten. task check e init la piden al llegar a las
+    pruebas. Se borra al terminar, también con Ctrl+C, y task clean borra
+    la que haya quedado.
+  - Los scripts que lanzan sus propios contenedores, como unas pruebas de
+    navegador, reciben la red de la copia en $NEXA_DOCKER_NETWORK.
+  - El coder sabe que sus pruebas usan su copia y no la base de desarrollo.
+
+  nexa init lo escribe en .nexa.yml como docker.services y
+  docker.databases, en lugar de la red compartida. Con la base en compose,
+  init ya no rechaza pruebas que usarían el nombre de la base de
+  desarrollo, porque solo tocan la copia.
+
+  Probado con dos tasks de BinniTaxi corriendo task check al mismo tiempo,
+  cada uno con su copia de PostgreSQL: pruebas de PHP, de Vitest y de
+  navegador en verde en los dos. Al terminar no quedaron contenedores,
+  redes ni volúmenes, y la base de desarrollo no se tocó. Con MySQL (el de
+  ficein) la copia arrancó en 16 s junto al MySQL de desarrollo encendido,
+  sin chocar por nombre ni puerto.
+
 ## v0.17.0 — 2026-12-16
 
 ### Nuevo
