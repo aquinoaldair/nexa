@@ -13,6 +13,8 @@ import type { ForgeKind } from "../forge/types.js";
 import { detectProject, toolOnPath, type Detection } from "../project/detect.js";
 import { coverageSummary } from "../project/coverage.js";
 import { usesDockerMark } from "../project/docker-run.js";
+import { readComposeConfig } from "../project/docker-tests.js";
+import { copiedNetworks, findNetworkFixes, NETWORK_VAR } from "../project/fixed-networks.js";
 import { acquireTaskServices, releaseTaskServices } from "../project/task-services.js";
 import { ensureGitignored, NEXA_DIR } from "../tasks/drafts.js";
 import { runProjectCommand } from "../tasks/project-command.js";
@@ -306,6 +308,47 @@ async function verifyCommands(root: string, d: Detection): Promise<void> {
   }
 }
 
+// Los scripts del proyecto que lanzan contenedores en la red de tus contenedores de desarrollo (como
+// unas pruebas de navegador): en un task usarían tu base de desarrollo y no su copia. nexa los cambia
+// para que usen la red de la copia, y corridos a mano sigan igual. Pregunta una vez: es código tuyo.
+async function fixScriptNetworks(root: string, d: Detection): Promise<void> {
+  if (!d.docker?.services?.length) return;
+  const compose = readComposeConfig(root);
+  if (!compose) return;
+  const names = copiedNetworks(compose, d.docker.services);
+  const commands = [d.setup, d.build, d.lint, d.test, d.e2e].filter((c): c is string => !!c);
+  const fixes = findNetworkFixes(root, commands, names);
+  if (!fixes.length) return;
+
+  const nets = names.join(", ");
+  const toChange = fixes.filter((f) => f.changes.length);
+  console.log(`\nScripts que usarían tu base de desarrollo (red ${nets}) y no la copia de cada task:`);
+  for (const f of toChange) {
+    console.log(`  ${f.file}`);
+    for (const c of f.changes) console.log(`    antes:  ${c.before}\n    ahora:  ${c.after}`);
+  }
+  for (const f of fixes.filter((f) => f.manual.length)) {
+    const make = f.file === "Makefile";
+    console.log(`  ${f.file}: cámbialo a mano, nexa no lo puede cambiar con seguridad:`);
+    for (const l of f.manual) console.log(`    ${l}`);
+    console.log(`    → la red como "${make ? "$$" : "$"}{${NETWORK_VAR}:-${names[0]}}"${make ? " (en un Makefile, $ se escribe $$)" : ""}`);
+  }
+  if (!toChange.length) return;
+  console.log("  Con el cambio, en cada task usan la red de su copia; si los corres a mano, siguen igual.");
+  if (!process.stdin.isTTY) {
+    console.log("  Haz ese cambio antes de correr dos tasks al mismo tiempo.");
+    return;
+  }
+  if (!(await confirmYes("  ¿Lo cambio?"))) {
+    console.log("  Sin el cambio, en un task esos scripts usan tu base de desarrollo, y dos tasks se la pisan.");
+    return;
+  }
+  for (const f of toChange) {
+    writeFileSync(join(root, f.file), f.text!);
+    console.log(`  ✓ Cambiado ${f.file} (revísalo con git diff)`);
+  }
+}
+
 export async function runInit(opts: { force?: boolean }): Promise<void> {
   const root = findRepoRoot();
   if (!root) {
@@ -345,6 +388,7 @@ export async function runInit(opts: { force?: boolean }): Promise<void> {
     for (const w of warnings) console.log(`  ⚠ ${w}`);
   }
   if (detection) {
+    await fixScriptNetworks(root, detection);
     await verifyCommands(root, detection);
     console.log(`\n${coverageSummary(detection).join("\n")}`);
   }

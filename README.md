@@ -289,7 +289,7 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
   - Le quita lo que chocaría con tu entorno encendido: puertos publicados, `container_name` y los volúmenes de datos.
   - Crea las bases de `databases:` con las credenciales que la propia imagen tiene; nexa nunca ve contraseñas. Hoy sabe hacerlo en PostgreSQL y MySQL/MariaDB.
   - Vive mientras dura el comando (los intentos de `task run` la comparten) y se borra al terminar, también con Ctrl+C. Si algo la dejó encendida, `task clean` la borra.
-  - Los scripts que lanzan sus propios contenedores (como unas pruebas de navegador) reciben la red de la copia en `$NEXA_DOCKER_NETWORK`.
+  - Los scripts que lanzan sus propios contenedores (como unas pruebas de navegador) reciben la red de la copia en `$NEXA_DOCKER_NETWORK`. Si un script tiene escrita a mano la red de tus contenedores (`--network tienda_default`), en un task usaría tu base de desarrollo: `init` lo encuentra, te muestra el cambio (`"${NEXA_DOCKER_NETWORK:-tienda_default}"`: en un task, la red de su copia; a mano, la de siempre) y lo hace si le dices que sí. Cambia scripts `.sh` y de `package.json`; en otros archivos, como un Makefile, te dice qué línea cambiar.
   - Arrancar cuesta unos segundos por comando: unos 6 s PostgreSQL y unos 16 s MySQL.
 - **Necesita** la imagen construida (`docker compose build app`); si falta, `init` te lo dice. No hace falta encender nada más. Corre `nexa init` en tu carpeta principal: el nombre de la imagen sale de ahí.
 - **De compose solo se copian nombres**, nunca variables: pueden traer contraseñas, y `.nexa.yml` va en git. Tampoco se usa el entorno del servicio (que suele apuntar a tu base de desarrollo).
