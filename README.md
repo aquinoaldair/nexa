@@ -21,7 +21,7 @@ usando solo **git** y **GitHub** o **GitLab**. Tú solo decides si lo unes.
 [Cómo funciona](#como-funciona) ·
 [Comandos](#comandos) ·
 [Configuración](#configuracion) ·
-[Proyectos Laravel](#laravel)
+[Requisitos](#requisitos)
 
 </div>
 
@@ -36,8 +36,8 @@ Los agentes de IA escriben código rápido, pero "ya quedó" no es lo mismo que 
 - 🧪 **Pruebas de verdad.** nexa corre tus pruebas; no se fía de lo que diga la IA.
 - 🔍 **Un inspector independiente.** Otra sesión de IA revisa criterio por criterio, sin ver el razonamiento de quien programó.
 - 🔁 **Corrige solo.** Si algo falla, el coder recibe la lista exacta de qué arreglar, hasta 5 intentos.
-- 🔌 **Conectar y listo.** `nexa init` reconoce Laravel, Python, React, Vue, Flutter…
-- 🐳 **Igual que producción.** Si tu proyecto tiene Docker Compose, PHP, composer y las pruebas corren en la imagen del proyecto, no con lo que tengas instalado: se acabó el "en mi máquina sí funciona".
+- 🔌 **Conectar y listo.** `nexa init` reconoce tu stack (JavaScript y TypeScript, Python, PHP, Flutter…), escribe sus comandos y te dice qué le falta para comprobarlo todo.
+- 🐳 **Igual que producción.** Si tu proyecto corre en Docker Compose, nexa puede correr sus comandos en la imagen del proyecto y no con lo que tengas instalado: se acabó el "en mi máquina sí funciona".
 - 🛡️ **Tú tienes la última palabra.** nexa nunca une un PR ni usa `--force`.
 - 🦊 **GitHub o GitLab.** El issue y el PR (MR en GitLab) van a donde vive el proyecto, también a un GitLab propio de tu empresa.
 - 📊 **Mejora con datos.** Un historial de cada intento: cuánto tarda, qué falla más, qué entregas no tocaron pruebas.
@@ -194,34 +194,32 @@ Después de unirlo, `nexa task clean` quita su mesa de trabajo y sus ramas.
 
 ```
 $ nexa init
-+ Creado .nexa.yml  (detectado: Laravel 12 + Vite (npm) + PHP en Docker (app → db))
++ Creado .nexa.yml  (detectado: React + Vite (npm))
 
 Comprobar los comandos:
   build: npm run build
-  lint: {docker} vendor/bin/pint --test
-  test: {docker} php artisan test -d memory_limit=-1
-  ¿Corro build, lint y las pruebas una vez para comprobarlo? [S/n]
-  ✓ build (0.7s)
-  ✓ lint (2.1s)
-  ✓ test (8.4s)
+  test: npm test
+  ¿Corro build y las pruebas una vez para comprobarlo? [S/n]
+  ✓ build (1.2s)
+  ✓ test (0.9s)
 ```
 
 | Stack | Cómo lo reconoce | Qué propone |
 |---|---|---|
-| **Laravel** | `artisan` + `laravel/framework` | `composer install`; `.env` desde `.env.example` + `php artisan key:generate`; `php artisan test` si hay Pest o PHPUnit y collision 4 o más nueva (Laravel 7+; antes, `vendor/bin/phpunit`); Pint como lint si está instalado |
-| **PHP** | `composer.json` | `composer install`; `composer test` / `composer lint` si existen, si no `vendor/bin/pest` o `vendor/bin/phpunit` |
-| **JavaScript / TypeScript** | `package.json` (React, Vue, Next.js, Nuxt, Svelte, Vite) | Instalar con el gestor de su lockfile (npm, pnpm, yarn); los scripts `build`, `lint` y `test`; `e2e` si hay Playwright o Cypress |
+| **JavaScript / TypeScript** | `package.json` (React, Vue, Next.js, Nuxt, Svelte, Vite…) | Instalar con el gestor de su lockfile (npm, pnpm, yarn); los scripts `build`, `lint` y `test`; `e2e` si hay Playwright o Cypress |
+| **Python** | `pyproject.toml` o `requirements*.txt` (pip, uv o poetry según el lockfile) | Crear el entorno virtual e instalar (`uv sync --locked`, `poetry install` o `python3 -m venv .venv` + `pip install`); `pytest` y `ruff` dentro del entorno, si están en las dependencias |
+| **PHP** (y **Laravel**) | `composer.json` (Laravel: además `artisan`) | `composer install`; Pest o PHPUnit (`php artisan test` en Laravel 7+) y Pint o el lint de `composer.json`; en Laravel, el `.env` desde `.env.example` + `php artisan key:generate` |
 | **Flutter / Dart** | `pubspec.yaml` | `pub get` y `analyze`; `test` solo si hay carpeta `test/` |
-| **Python** | `pyproject.toml` o `requirements*.txt` (pip, uv o poetry según el lockfile) | Crear el entorno virtual e instalar (`uv sync --locked`, `poetry install` o `python3 -m venv .venv` + `pip install`); `pytest` y `ruff` dentro del entorno, solo si están en las dependencias |
+| **Go, Rust, Ruby** | `go.mod`, `Cargo.toml`, `Gemfile` | Por ahora solo reinstala sus dependencias cuando cambian; los comandos los escribes tú |
 
 **Las reglas de las recetas:**
 
-- **Las pruebas del servidor y las del front se suman.** En un Laravel + Vue con su propio `npm test` (Vitest, Jest…), `test` corre las dos: `php artisan test && npm test`.
+- **Las pruebas de cada parte se suman.** Si el proyecto tiene servidor y front, cada uno con sus pruebas, `test` corre las dos: por ejemplo `pytest && npm test`.
 - **Solo propone lo que existe.** Si no hay con qué correr pruebas, `test` queda comentado en vez de un comando que fallaría siempre. El `test` de relleno de `npm init` no cuenta.
 - **Tu `.env` real no llega a la mesa** si hay un `.env.example`: la mesa arma el suyo desde el ejemplo.
-- **Nunca propone pruebas que borrarían tu base de desarrollo.** Si las pruebas usarían la misma base que desarrollo, deja `test` comentado y te dice cómo arreglarlo.
-- **Con Docker Compose, PHP corre en la imagen del proyecto** (ver abajo), no en tu máquina.
-- **Te avisa lo que falta en tu máquina:** herramientas que no están instaladas, o extensiones de PHP que pide el proyecto (las de `composer.lock`) y tu PHP no tiene, con el `apt install` que las trae (solo si PHP corre en tu máquina).
+- **Nunca propone pruebas que borrarían tu base de desarrollo.** Hoy lo revisa en las pruebas de PHP (lee `phpunit.xml`): si usarían la misma base que desarrollo, deja `test` comentado y te dice cómo arreglarlo.
+- **Si el proyecto corre en Docker Compose**, sus comandos pueden correr en la imagen del proyecto (ver abajo).
+- **Te avisa lo que falta en tu máquina:** las herramientas del stack que no están instaladas. En PHP, también las extensiones que pide `composer.lock`, con el `apt install` que las trae.
 
 **Al final, qué comprueba nexa y qué le falta.**
 
@@ -231,22 +229,24 @@ Lo que nexa no comprueba te toca revisarlo a ti en cada PR. Por eso `init` cierr
 Lo que nexa comprueba antes de entregar cada task (lo demás te toca revisarlo a ti en cada PR):
   ✓ setup  cada task arranca en su propia mesa, con las dependencias instaladas
   ✓ build  si el código no compila, el task no se entrega
-  ✗ test   no hay (busqué PHPUnit y Pest): nadie corre el código, solo lo revisa la IA
+  ✗ test   no hay (busqué un script test en package.json): nadie corre el código, solo lo revisa la IA
   ✗ e2e    no hay: lo que se ve en la página te queda como revisión manual
   ✗ lint   no hay: cada intento escribe con su propio estilo
 
 Para que nexa sea la fuente de la verdad, agrega lo que falta. Un task para cada uno, en este orden:
 
-  1. Pruebas del servidor
-     nexa task new 'Agrega pruebas automáticas con Pest (…). Usa una base solo para pruebas (…). Pon "php artisan test" en test: de .nexa.yml (…).'
-
-  2. Pruebas del front
+  1. Pruebas del front
      nexa task new 'Agrega pruebas del front con Vitest y Testing Library (…). Pon "npm test" en test: de .nexa.yml (…).'
-  …
+
+  2. Pruebas de navegador
+     nexa task new 'Agrega pruebas de navegador con Playwright (…). Pon "npm run e2e" en e2e: de .nexa.yml.'
+
+  3. Lint
+     nexa task new 'Agrega ESLint con la configuración recomendada para React (…). Pon "npm run lint" en lint: de .nexa.yml.'
 ```
 
-- **Cada receta sabe qué recomendar para su stack:** Pest en Laravel, Vitest y Playwright en un front, pytest y Ruff en Python, flutter_test en Flutter. Las pruebas de navegador solo se recomiendan si hay páginas; un CLI no las necesita.
-- **El task termina poniendo su comando en `.nexa.yml`.** La revisión lee el `.nexa.yml` del task, así que las pruebas nuevas se corren desde ese mismo PR. Con PHP en Docker, el comando ya va con `{docker}`.
+- **Cada receta sabe qué recomendar para su stack:** Vitest, Playwright y ESLint en JavaScript; pytest y Ruff en Python; Pest y Pint en PHP; flutter_test en Flutter. Las pruebas de navegador solo se recomiendan si hay páginas: un CLI o una API no las necesitan.
+- **El task termina poniendo su comando en `.nexa.yml`.** La revisión lee el `.nexa.yml` del task, así que las pruebas nuevas se corren desde ese mismo PR. Si el comando corre en Docker, ya va con `{docker}`.
 - **Nunca bloquea:** un proyecto sin pruebas funciona desde el primer día, pero el PR lo dice arriba de todo: "⚠️ Sin pruebas automáticas: nadie corrió este código, solo lo revisó la IA". Si el PR trae revisiones manuales y no hay pruebas de navegador, también dice que con `e2e:` nexa las haría.
 
 Todo se puede cambiar a mano en `.nexa.yml`; `nexa init --force` lo vuelve a generar.
@@ -254,15 +254,17 @@ Todo se puede cambiar a mano en `.nexa.yml`; `nexa init --force` lo vuelve a gen
 **¿Tu stack no está?** Cada stack es una **receta**: un archivo en `src/recipes/` con todo lo que nexa sabe de él (cómo reconocerlo, qué comandos proponer, qué archivos obligan a reinstalar). Una receta es una función pura: mira el proyecto solo para leer y devuelve datos; no corre comandos ni usa la red, y una prueba lo garantiza. Las recetas viven solo en este repo: para agregar una (Django, Go, Rails…), abre un PR con el archivo, su lugar en `src/recipes/index.ts` y sus pruebas en `src/project/detect.test.ts`. Revisarla es revisar los comandos que propone, porque son los que nexa correrá en la máquina de quien la use.
 
 <details>
-<summary><b>🐳 PHP en Docker: <code>{docker}</code></b></summary>
+<summary><b>🐳 Igual que producción: comandos en Docker (<code>{docker}</code>)</b></summary>
 
 <br>
 
-Tu máquina y producción casi nunca tienen el mismo PHP ni las mismas extensiones. Si el coder corre `composer require` con el PHP de tu máquina, composer puede escoger versiones que en producción no instalan; si las pruebas pasan con tu PHP, no sabes si pasan con el de producción. Por eso, si tu proyecto tiene en Docker Compose un servicio de PHP que monta la carpeta (como `app` con `volumes: - .:/var/www`), `nexa init` propone que **todo lo de PHP corra en un contenedor desechable con esa imagen**:
+Tu máquina y producción casi nunca tienen la misma versión del lenguaje ni las mismas librerías del sistema. Si el coder instala dependencias con lo de tu máquina, puede dejar un lockfile que en producción no instala; si las pruebas pasan aquí, no sabes si pasan allá. Por eso, si tu proyecto tiene en Docker Compose el servicio que corre su código (el que monta la carpeta del proyecto), `nexa init` propone que **los comandos de ese lenguaje corran en un contenedor desechable con esa imagen**. Los marca con `{docker}`.
+
+Cada receta dice qué comandos son de su lenguaje. **Hoy lo hace la de PHP** (`composer`, `php`, `vendor/bin/`); otros lenguajes pueden sumarse igual. Por ejemplo, en un proyecto PHP:
 
 ```yaml
 docker:
-  image: "ficein-app:php8.3.14"   # la de tu servicio app
+  image: "tienda-app:php8.3"      # la de tu servicio app
   workdir: "/var/www"
   # network: "tienda_default"     # solo si las pruebas hablan con servicios de compose (DB_HOST=db)
 
@@ -277,10 +279,10 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 
 - **Monta la carpeta desde donde se corre** (`"$PWD"`): en la mesa de un task prueba el código de esa mesa, no el de tu carpeta principal.
 - **Con tu usuario** (`-u`): lo que se genera (`vendor/`, cachés) queda a tu nombre y `task clean` lo puede borrar.
-- **Sin el entrypoint de la imagen**: suele preparar el servidor (permisos de `storage/` para php-fpm) y, con tu usuario, puede fallar. Si tu imagen lo necesita para correr comandos, pon `entrypoint: true`.
-- **Con la caché de composer de tu máquina**: instalar en una mesa nueva tarda segundos, no minutos.
-- **`-d memory_limit=-1` en las pruebas**: las imágenes de PHP no traen `php.ini` y usan el límite de 128 MB, que una suite mediana rebasa.
-- **El coder lo sabe**: su prompt le da el prefijo para cualquier otro comando de PHP (`composer require`, `php artisan make:…`) y le pide no usar el PHP de la máquina.
+- **Sin el entrypoint de la imagen**: suele arrancar o preparar el servidor de la app y, con tu usuario, puede fallar. Si tu imagen lo necesita para correr comandos, pon `entrypoint: true`.
+- **Con la caché de dependencias de tu máquina** (hoy, la de composer): instalar en una mesa nueva tarda segundos, no minutos.
+- **En PHP, las pruebas llevan `-d memory_limit=-1`**: las imágenes de PHP no traen `php.ini` y usan el límite de 128 MB, que una suite mediana rebasa.
+- **El coder lo sabe**: su prompt le da el prefijo para cualquier otro comando del lenguaje (instalar una dependencia, generar un archivo) y le pide no usar el de la máquina.
 - **La red, solo si hace falta**: si las pruebas hablan con un servicio (`DB_HOST=db`), van en la red de compose y usan la base que ya tienes encendida. Dos tasks probando al mismo tiempo comparten esa base.
 - **Necesita** la imagen construida (`docker compose build app`); si falta, `init` te lo dice. Corre `nexa init` en tu carpeta principal: el nombre de la imagen y de la red sale de ahí.
 - **De compose solo se copian nombres**, nunca variables: pueden traer contraseñas, y `.nexa.yml` va en git. Tampoco se usa el entorno del servicio (que suele apuntar a tu base de desarrollo).
@@ -456,11 +458,11 @@ La mesa de trabajo de cada task es un `git worktree`: **solo trae lo que está e
 
 | Stack | `setup` típico |
 |---|---|
-| React / Vue | `npm ci` (o `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`) |
-| Laravel | `composer install && npm ci && cp .env.example .env && php artisan key:generate` |
-| Laravel con Docker Compose | `{docker} composer install && npm ci && cp .env.example .env && {docker} php artisan key:generate` |
-| Flutter | `flutter pub get` |
+| JavaScript / TypeScript | `npm ci` (o `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`) |
 | Python | `uv sync --locked`, `poetry install` o `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt` |
+| PHP / Laravel | `composer install && npm ci && cp .env.example .env && php artisan key:generate` |
+| Flutter | `flutter pub get` |
+| Con Docker Compose | Lo mismo, con `{docker}` delante de lo que corre en la imagen: `{docker} composer install && npm ci && …` |
 
 - **Cuándo corre:** al final de `task open`, antes del primer intento de `task run` si la mesa no está lista, y en `task check` cuando cambian los archivos de dependencias (`package.json`, `composer.lock`, `pubspec.yaml`…). A mano: `nexa task setup`.
 - **`$NEXA_REPO_ROOT`** es tu carpeta principal, para copiar desde ahí lo que git no trae. **`$PWD`** es la mesa del task.
@@ -583,7 +585,6 @@ mi-proyecto-tasks/                  ← mesas de trabajo, AL LADO del repo
 ## 🚧 Limitaciones conocidas
 
 - **opencode** no distingue niveles de permiso desde la línea de comandos: `write` y `full` usan `--auto`.
-- Aún no hay un comando para **limpiar tasks terminados**. Por ahora, después de unir un PR: `git worktree remove ../<repo>-tasks/<n>-<nombre>` y `git branch -d task/<n>-<nombre>`.
 - `gh pr edit` falla en algunas versiones de `gh` (por "Projects classic"), así que nexa actualiza los PRs con `gh api` directamente.
 - **GitLab:** nexa usa la API REST a través de `glab api`, con el host y la ruta del proyecto sacados del remoto `origin` (no de lo que glab adivine), para que un GitLab propio funcione igual que gitlab.com. El número del task es el **iid** del issue (el que se ve en la página). Cada forja es un archivo en `src/forge/`.
 
@@ -623,7 +624,7 @@ src/
 ├── review/             ← formulario del inspector y cálculo del veredicto
 ├── recipes/            ← lo que nexa sabe de cada stack: una receta pura por archivo
 ├── forge/              ← dónde viven los issues y los PRs: GitHub (gh) o GitLab (glab api)
-├── project/            ← nexa init: junta las recetas; PHP en Docker ({docker})
+├── project/            ← nexa init: junta las recetas; comandos en Docker ({docker})
 ├── tasks/              ← piezas puras: nombres, borradores, revisiones, PR, correcciones, historial
 ├── release/            ← npm run release: versión y CHANGELOG a partir de los commits
 └── commands/           ← un archivo por comando
@@ -664,47 +665,94 @@ Antes de hacer nada revisa que estés en `main`, sin cambios pendientes, igual q
 
 ---
 
-<a id="laravel"></a>
+<a id="requisitos"></a>
 
-## 🐘 Requisitos para proyectos Laravel
+## ✅ Lo que un proyecto necesita para sacarle todo a nexa
 
-Laravel es el stack donde nexa está más probado. Esto es lo que un proyecto necesita para funcionar con nexa **sin tocar nada a mano**:
-
-### Cualquier proyecto Laravel
+nexa funciona desde el primer día en cualquier proyecto con git. Pero solo puede comprobar lo que el proyecto le deja comprobar. Con esto, nexa es la fuente de la verdad **sin tocar nada a mano**:
 
 | | Qué necesita | Para qué | Si falta |
 |:---:|---|---|---|
 | 1 | Repo git con su remoto en GitHub o GitLab, y `main` al día | Los tasks salen de `origin/main`; son issues y PRs (MRs en GitLab) | nexa no arranca |
-| 2 | Node en tu máquina; PHP y Composer también, salvo que el proyecto tenga Docker Compose (ver 9) | `setup` prepara la mesa de cada task (`composer install`, `npm ci`) | `init` avisa; el setup falla |
-| 3 | Pruebas con **Pest** o **PHPUnit**, más `nunomaduro/collision` | Sin pruebas, nexa solo tiene la opinión del revisor; collision hace que exista `php artisan test` | `init` deja `test` comentado y te da el task que las agrega |
-| 4 | `mockery/mockery` en `require-dev` | Laravel lo necesita en las pruebas | Todas fallan con "Class Mockery not found" |
-| 5 | Una **base solo para pruebas**: otra `DB_DATABASE` en `phpunit.xml` (con `force="true"`), o SQLite en memoria | `RefreshDatabase` vacía la base que usan las pruebas | `init` no propone `test` y dice cómo arreglarlo |
-| 6 | Esa base de pruebas **creada** (por ejemplo `createdb … app_test`) | nexa no la crea | La comprobación de `init` falla y muestra el error |
-| 7 | `.env.example` completo | El `.env` de cada mesa se arma desde ahí (más `php artisan key:generate`) | Las pruebas fallan por variables que faltan |
-| 8 | Las pruebas **pasan hoy** en `main` | Si ya fallan, nexa cree que el coder rompió algo | Cada intento termina en "falla check: test" |
+| 2 | Las herramientas del stack en tu máquina, o el proyecto en Docker Compose | `setup` prepara la mesa de cada task (instala dependencias) | `init` avisa; el setup falla |
+| 3 | Pruebas automáticas que **pasan hoy** en `main` | Son lo único que comprueba que el código funciona; si ya fallan, nexa cree que el coder rompió algo | Sin pruebas solo opina la IA (`init` te da el task que las agrega); si fallan, cada intento termina en "falla check: test" |
+| 4 | Una **base solo para pruebas**, si las pruebas usan base de datos | Las pruebas suelen vaciar la base que usan | Se llevarían tu base de desarrollo |
+| 5 | Un `.env.example` completo, si el proyecto usa `.env` | El `.env` de cada mesa se arma desde ahí; tu `.env` real no llega a donde trabaja la IA | Las pruebas fallan por variables que faltan |
+| 6 | Lint que **pasa hoy** en `main`, si hay lint | Si ya falla, cada intento falla por archivos que no tocó | `init` lo detecta al comprobar los comandos |
+| 7 | Pruebas de navegador que levanten la app solas, si el proyecto tiene páginas | Lo que se ve y se hace en la página se comprueba sin ti | Te queda como revisión manual en cada PR |
 
-### Además, si usa Docker Compose
+### Detalles por stack
 
-| | Qué necesita | Para qué | Si falta |
-|:---:|---|---|---|
-| 9 | Un servicio de PHP que monte la carpeta del proyecto (`volumes: - .:/var/www/html`) | De ahí sale la imagen donde corre todo lo de PHP (`{docker}`) | PHP corre en tu máquina |
-| 10 | `DB_HOST` (u otro `*_HOST`) = el nombre de un servicio (`db`) | Así sabe que las pruebas van en la red de compose | Las pruebas corren sin red (bien con SQLite) |
-| 11 | La imagen construida (y, si las pruebas usan la base, los servicios encendidos) | `{docker}` corre en esa imagen | `init` dice qué correr (`docker compose build`, `up -d`) |
-| 12 | Correr `nexa init` en tu carpeta principal | El nombre de la red y de la imagen sale del nombre de esa carpeta | El comando apunta a otra red |
+<details>
+<summary><b>JavaScript / TypeScript</b></summary>
+
+<br>
+
+- Un script `test` de verdad en `package.json` (el de relleno de `npm init` no cuenta), que corra una vez y termine: por ejemplo `vitest run`.
+- Un script `lint` (ESLint u otro).
+- Para pruebas de navegador: Playwright o Cypress con un script `e2e`, que levante la app solo (en Playwright, `webServer` en `playwright.config`) con el código de la carpeta donde se corre.
+- El lockfile en git (`package-lock.json`, `pnpm-lock.yaml` o `yarn.lock`): así la mesa instala exactamente las mismas versiones.
+
+</details>
+
+<details>
+<summary><b>Python</b></summary>
+
+<br>
+
+- pytest (y Ruff, si quieres lint) declarados en `pyproject.toml` o en un `requirements*.txt`. Si no están declarados, nexa no los propone.
+- Con pip, nexa crea el entorno en `.venv/` dentro de la mesa; si git no lo ignora, setup le pone su propio `.gitignore`.
+- `__pycache__/` en tu `.gitignore`: si no, lo que Python genera al correr las pruebas termina en un commit (`init` avisa).
+- Con uv, `uv.lock` al día con `pyproject.toml`: `uv sync --locked` falla si no lo está.
+
+</details>
+
+<details>
+<summary><b>PHP y Laravel</b></summary>
+
+<br>
+
+| Qué necesita | Para qué | Si falta |
+|---|---|---|
+| Pest o PHPUnit, más `nunomaduro/collision` en Laravel | collision hace que exista `php artisan test` | `init` deja `test` comentado y te da el task que las agrega |
+| `mockery/mockery` en `require-dev` | Laravel lo necesita en las pruebas | Todas fallan con "Class Mockery not found" |
+| La base de pruebas en `phpunit.xml`: otra `DB_DATABASE` (con `force="true"`) o SQLite en memoria | `RefreshDatabase` vacía la base que usan las pruebas | `init` no propone `test` y dice cómo arreglarlo |
+| Esa base de pruebas **creada** (por ejemplo `createdb … app_test`) | nexa no la crea | La comprobación de `init` falla y muestra el error |
+
+**Con Docker Compose:**
+
+| Qué necesita | Para qué | Si falta |
+|---|---|---|
+| Un servicio de PHP que monte la carpeta del proyecto (`volumes: - .:/var/www/html`) | De ahí sale la imagen donde corre todo lo de PHP (`{docker}`) | PHP corre en tu máquina |
+| `DB_HOST` (u otro `*_HOST`) = el nombre de un servicio (`db`) | Así sabe que las pruebas van en la red de compose | Las pruebas corren sin red (bien con SQLite) |
+| La imagen construida (y, si las pruebas usan la base, los servicios encendidos) | `{docker}` corre en esa imagen | `init` dice qué correr (`docker compose build`, `up -d`) |
+| Correr `nexa init` en tu carpeta principal | El nombre de la red y de la imagen sale del nombre de esa carpeta | El comando apunta a otra red |
+
+</details>
+
+<details>
+<summary><b>Flutter y Dart</b></summary>
+
+<br>
+
+- Una carpeta `test/`: sin ella, nexa no propone `flutter test` (fallaría).
+- `analyze` funciona como lint, sin configurar nada.
+
+</details>
 
 ### Qué tan probado está
 
-| Tipo de proyecto | Estado |
+| Stack | Estado |
 |---|---|
-| Docker Compose propio, PostgreSQL (pruebas en la red de compose) | ✅ Probado de punta a punta |
-| Docker Compose propio, MySQL para desarrollo y SQLite en memoria para pruebas | ✅ Probado de punta a punta |
-| Sin Docker (SQLite o una base local) | 🟡 Debería funcionar; sin probar |
-| MySQL / MariaDB | 🟡 Debería funcionar; probado solo con un compose de prueba |
-| Laravel Sail | ⚪ Sin probar |
-| Solo Docker, sin PHP en tu máquina | ✅ Todo lo de PHP corre en la imagen (`{docker}`) |
-| `Dockerfile` sin Compose, o una imagen que copia el código adentro | ❌ Escribes `test` a mano |
+| PHP / Laravel con Docker Compose (PostgreSQL en la red de compose, o MySQL con SQLite en memoria para pruebas) | ✅ Probado de punta a punta en proyectos reales |
+| JavaScript / TypeScript (Node; Vue con Vitest y Playwright) | ✅ Probado de punta a punta |
+| Python (pip y uv) | 🟡 Setup, pruebas y lint probados en proyectos reales; falta un task completo |
+| Laravel sin Docker, Laravel Sail, MySQL o MariaDB como base de pruebas | 🟡 Debería funcionar; sin probar a fondo |
+| Flutter / Dart | 🟡 Cubierto por las pruebas de nexa; sin probar en un proyecto real |
+| Go, Rust, Ruby | ⚪ Solo reinstala dependencias; los comandos los escribes tú |
+| Un `Dockerfile` sin Compose, o una imagen que copia el código adentro | ❌ Los comandos los escribes tú |
 
-> 🎯 **La meta:** que cualquier proyecto Laravel funcione con `nexa init` sin tocar nada, o que nexa te diga exactamente qué le falta. ¿Tu proyecto no encaja? Abre un issue con tu `compose.yaml` y tu `phpunit.xml` (sin secretos).
+> 🎯 **La meta:** que cualquier proyecto funcione con `nexa init` sin tocar nada, o que nexa te diga exactamente qué le falta. ¿Tu stack no está, o tu proyecto no encaja? Abre un issue con los archivos que lo describen, sin secretos: `package.json`, `pyproject.toml`, `composer.json`, `compose.yaml`…
 
 ---
 
