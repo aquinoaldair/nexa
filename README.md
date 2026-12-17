@@ -8,7 +8,7 @@
 ### De una idea a un Pull Request revisado, con el agente de IA que tú elijas.
 
 Planea, programa, prueba y revisa tasks de programación con agentes de IA,<br>
-usando solo **git** y **GitHub**. Tú solo decides si lo unes.
+usando solo **git** y **GitHub** o **GitLab**. Tú solo decides si lo unes.
 
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-5FA04E?logo=nodedotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
@@ -55,12 +55,12 @@ Piensa en una obra de construcción:
 | El cliente explica lo que quiere | Tú le cuentas tu idea a un **entrevistador** (IA) | `nexa task new` |
 | El arquitecto dibuja el **plano** | Un **dibujante** (IA) escribe el plano con criterios de aceptación | `nexa task new` |
 | Una ventanilla revisa que el plano esté completo | `check-spec` revisa el plano con reglas fijas, sin IA | automático |
-| Se abre el encargo y se prepara una mesa de trabajo | Issue en GitHub, rama y carpeta aparte (*worktree*) | `nexa task open` |
+| Se abre el encargo y se prepara una mesa de trabajo | Issue en GitHub o GitLab, rama y carpeta aparte (*worktree*) | `nexa task open` |
 | El trabajador construye | El **coder** (IA) programa y hace commits | `nexa task run` |
 | Control de calidad interno | `task check`: orden, commits, choques y pruebas, sin IA | automático |
 | Inspector externo | El **reviewer** (IA, en una sesión nueva) compara contra el plano | automático |
 | Se entrega al cliente | Pull Request con el reporte de las revisiones | automático |
-| El cliente firma de recibido | **Tú** unes el PR y el issue se cierra solo | GitHub |
+| El cliente firma de recibido | **Tú** unes el PR y el issue se cierra solo | GitHub o GitLab |
 
 ```mermaid
 flowchart TD
@@ -149,7 +149,7 @@ Las versiones y sus cambios están en [CHANGELOG.md](CHANGELOG.md).
 
 ## 🚀 Guía rápida
 
-**1. Conecta tu proyecto** (una sola vez). Debe ser un repo git con su remoto en GitHub:
+**1. Conecta tu proyecto** (una sola vez). Debe ser un repo git con su remoto en GitHub o GitLab:
 
 ```bash
 cd ~/mi-proyecto
@@ -178,11 +178,13 @@ nexa task run 3
 #  → la IA programa, nexa revisa, corrige si hace falta y abre el PR
 ```
 
-**5. Revisa el PR en GitHub y decide si lo unes.** 🎉
+**5. Revisa el PR (el MR en GitLab) y decide si lo unes.** 🎉
 
 Después de unirlo, `nexa task clean` quita su mesa de trabajo y sus ramas.
 
 > 💡 **Recomendado:** en GitHub, en *Settings → General → Pull Requests*, deja solo **"Squash and merge"**, con *Default commit message* = *Pull request title*. Así cada task entra a `main` como **un solo commit**, con el título convencional que escribe nexa.
+>
+> En GitLab: en *Settings → Merge requests*, pon *Squash commits when merging* en **Require** y el *Squash commit message template* en `%{title}`.
 
 ---
 
@@ -300,13 +302,13 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 | `nexa task new … --force` | Reemplaza un borrador que ya existe con ese nombre. | ✅ |
 | `nexa task new … --open` / `--no-open` | Al final, `task new` muestra los criterios y pregunta "¿Lo abro ya?": Enter corre `task open` en el momento. `--open` lo abre sin preguntar; `--no-open` solo deja el borrador. Si check-spec dejó advertencias, Enter es "no". | ✅ |
 | `nexa task edit <nombre \| n>` | Cambia un plano sin empezar de cero. El entrevistador retoma la plática (solo sobre lo que cambia), el dibujante rehace el plano y check-spec lo revisa. Si es un borrador, pregunta si lo abres; si el task ya está abierto, hace commit del plano nuevo en su rama, lo sube y actualiza el issue, y el siguiente `task run` ajusta el código. Con el PR unido o cerrado no se edita. `--sin-entrevista` solo rehace el plano. | ✅ |
-| `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub. Después crea el issue, la rama `task/<n>-<nombre>` y la mesa de trabajo, archiva el plano en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara la mesa con `commands.setup`. | — |
+| `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub o GitLab. Después crea el issue, la rama `task/<n>-<nombre>` y la mesa de trabajo, archiva el plano en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara la mesa con `commands.setup`. | — |
 | `nexa task setup` | Corre `commands.setup` a mano dentro de la mesa, para una mesa creada antes de configurarlo o para repararla. | — |
 | `nexa task check [--json]` | Control de calidad dentro de la mesa de trabajo. Rápido; córrelo las veces que quieras. | — |
 | `nexa task submit` | `task check`, luego el inspector y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). | ✅ |
 | `nexa task run <n>` | Todo el ciclo: coder → check → inspector → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier mesa de trabajo. | ✅ |
 | `nexa task history [--json]` | Resumen del historial de `task run` en este repo. | — |
-| `nexa task clean [<n>] [--yes]` | Quita los tasks terminados: mesa de trabajo, rama local y rama en GitHub. Sin número, solo los que tienen su PR unido; con número, también uno cerrado sin unir o sin PR. Nunca toca un PR abierto, cambios sin commit ni commits que no estén en el PR, y siempre pregunta antes. | — |
+| `nexa task clean [<n>] [--yes]` | Quita los tasks terminados: mesa de trabajo, rama local y rama en el remoto. Sin número, solo los que tienen su PR unido; con número, también uno cerrado sin unir o sin PR. Nunca toca un PR abierto, cambios sin commit ni commits que no estén en el PR, y siempre pregunta antes. | — |
 
 ### Utilidades
 
@@ -566,7 +568,7 @@ mi-proyecto-tasks/                  ← mesas de trabajo, AL LADO del repo
 ## 🛡️ Seguridad: lo que nexa nunca hace
 
 - **Nunca une un PR.** Esa decisión es tuya.
-- **Nunca usa `--force`.** Si GitHub tiene commits que tú no, se detiene.
+- **Nunca usa `--force`.** Si el remoto tiene commits que tú no, se detiene.
 - **Solo publica el commit que se revisó.** Si hubo commits durante la revisión, se detiene.
 - **No deja que el coder cambie el plano.** Si lo modifica, `task run` se detiene en el acto.
 - **El inspector solo mira.** Si modifica un archivo o hace un commit, su revisión se anula, y nexa no deshace nada por su cuenta.
@@ -672,9 +674,9 @@ Laravel es el stack donde nexa está más probado. Esto es lo que un proyecto ne
 
 | | Qué necesita | Para qué | Si falta |
 |:---:|---|---|---|
-| 1 | Repo git con su remoto en GitHub, y `main` al día | Los tasks salen de `origin/main`; son Issues y PRs | nexa no arranca |
-| 2 | PHP, Composer y Node en tu máquina (mismas versiones que el proyecto) | `setup` prepara la mesa de cada task en tu máquina (`composer install`, `npm ci`) | `init` avisa; el setup falla |
-| 3 | Pruebas con **Pest** o **PHPUnit**, más `nunomaduro/collision` | Sin pruebas, nexa solo tiene la opinión del revisor; collision hace que exista `php artisan test` | `init` avisa y deja `test` comentado |
+| 1 | Repo git con su remoto en GitHub o GitLab, y `main` al día | Los tasks salen de `origin/main`; son issues y PRs (MRs en GitLab) | nexa no arranca |
+| 2 | Node en tu máquina; PHP y Composer también, salvo que el proyecto tenga Docker Compose (ver 9) | `setup` prepara la mesa de cada task (`composer install`, `npm ci`) | `init` avisa; el setup falla |
+| 3 | Pruebas con **Pest** o **PHPUnit**, más `nunomaduro/collision` | Sin pruebas, nexa solo tiene la opinión del revisor; collision hace que exista `php artisan test` | `init` deja `test` comentado y te da el task que las agrega |
 | 4 | `mockery/mockery` en `require-dev` | Laravel lo necesita en las pruebas | Todas fallan con "Class Mockery not found" |
 | 5 | Una **base solo para pruebas**: otra `DB_DATABASE` en `phpunit.xml` (con `force="true"`), o SQLite en memoria | `RefreshDatabase` vacía la base que usan las pruebas | `init` no propone `test` y dice cómo arreglarlo |
 | 6 | Esa base de pruebas **creada** (por ejemplo `createdb … app_test`) | nexa no la crea | La comprobación de `init` falla y muestra el error |
