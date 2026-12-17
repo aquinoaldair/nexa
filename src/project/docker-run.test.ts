@@ -33,4 +33,11 @@ describe("{docker}", () => {
     expect(coderDockerRule(ficein)).toContain(dockerPrefix(ficein));
     expect(coderDockerRule(undefined)).toBe("");
   });
+
+  it("con copia de la base, el coder sabe que sus pruebas usan la suya y no la de desarrollo", () => {
+    const rule = coderDockerRule({ ...ficein, services: ["db"], network: "ficein-v2-nexa-3_nexa" });
+    expect(rule).toContain("su propia copia de `db`");
+    expect(rule).toContain("--network ficein-v2-nexa-3_nexa");
+    expect(coderDockerRule(ficein)).not.toContain("copia");
+  });
 });

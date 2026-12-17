@@ -21,6 +21,7 @@ import { NEXA_DIR } from "../tasks/drafts.js";
 import { isConventional, parseMergeTreeConflicts, parseTaskBranch } from "../tasks/checks.js";
 import { indent, runProjectCommand } from "../tasks/project-command.js";
 import { runSetup, setupReason } from "../tasks/setup.js";
+import { acquireTaskServices, releaseTaskServices } from "../project/task-services.js";
 
 // Los comandos del proyecto que verifican el trabajo, en este orden. e2e va al final: es el más lento.
 export const PROJECT_CHECKS = ["build", "lint", "test", "e2e"] as const;
@@ -143,20 +144,40 @@ export function checkTask(root: string, report: (c: CheckLine) => void): CheckVe
       add({ name: "setup", ok: r.ok, detail: `${reason} → ${r.detail}` });
     }
   }
-  for (const name of PROJECT_CHECKS) {
-    const cmd = config.commands[name];
-    if (!cmd) {
-      const why = name === "test" ? ": nadie corre el código, solo lo revisa la IA" : "";
-      add({ name, ok: true, skipped: true, detail: `no configurado en .nexa.yml${why}` });
-      continue;
+  // Las pruebas hablan con la copia de los servicios del task (si .nexa.yml tiene docker.services):
+  // se pide al llegar a test o e2e, y se suelta al terminar. Dentro de task run ya está encendida.
+  const id = String(task.number);
+  let docker = config.docker;
+  let acquired = false;
+  try {
+    for (const name of PROJECT_CHECKS) {
+      const cmd = config.commands[name];
+      if (!cmd) {
+        const why = name === "test" ? ": nadie corre el código, solo lo revisa la IA" : "";
+        add({ name, ok: true, skipped: true, detail: `no configurado en .nexa.yml${why}` });
+        continue;
+      }
+      if (!cheapOk || previousFailed) {
+        add({ name, ok: false, skipped: true, detail: `no se corrió (${!cheapOk ? "falló una revisión anterior" : "falló un paso anterior"})` });
+        continue;
+      }
+      if ((name === "test" || name === "e2e") && !acquired) {
+        acquired = true;
+        try {
+          docker = acquireTaskServices(root, config.docker, id);
+        } catch (e) {
+          acquired = false;
+          add({ name, ok: false, detail: `${cmd} · ${(e as Error).message}` });
+          previousFailed = true;
+          continue;
+        }
+      }
+      const r = runProjectCommand(root, name, cmd, join(root, NEXA_DIR, "check"), docker);
+      previousFailed = !r.ok;
+      add({ name, ok: r.ok, detail: r.detail });
     }
-    if (!cheapOk || previousFailed) {
-      add({ name, ok: false, skipped: true, detail: `no se corrió (${!cheapOk ? "falló una revisión anterior" : "falló un paso anterior"})` });
-      continue;
-    }
-    const r = runProjectCommand(root, name, cmd, join(root, NEXA_DIR, "check"), config.docker);
-    previousFailed = !r.ok;
-    add({ name, ok: r.ok, detail: r.detail });
+  } finally {
+    if (acquired) releaseTaskServices(root, config.docker, id);
   }
 
   return finish(root, checks, task.number, sha);

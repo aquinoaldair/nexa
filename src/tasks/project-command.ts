@@ -45,7 +45,14 @@ export function runProjectCommand(cwd: string, name: string, cmd: string, logDir
     maxBuffer: 64 * 1024 * 1024,
     // PWD explícito: comandos como `docker run -v "$PWD":/app` deben montar ESTA carpeta (la mesa),
     // no la carpeta desde donde se lanzó nexa.
-    env: { ...process.env, PWD: cwd, NEXA_REPO_ROOT: mainRepoRoot(cwd) },
+    // NEXA_DOCKER_NETWORK: la red de Docker de los comandos (con services:, la de la copia del task),
+    // para scripts que lanzan sus propios contenedores, como unas pruebas de navegador.
+    env: {
+      ...process.env,
+      PWD: cwd,
+      NEXA_REPO_ROOT: mainRepoRoot(cwd),
+      ...(docker?.network ? { NEXA_DOCKER_NETWORK: docker.network } : {}),
+    },
   });
   const secs = ((Date.now() - started) / 1000).toFixed(1);
   const output = stripAnsi(`${r.stdout ?? ""}${r.stderr ?? ""}`);

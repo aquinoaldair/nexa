@@ -17,7 +17,8 @@ import { appliedEffort, resolveRole, roleLabel, runAgent, type AgentResult } fro
 import { findRepoRoot } from "../config/paths.js";
 import { AgentError, NexaError } from "../errors.js";
 import { prLabel } from "../forge/index.js";
-import { coderDockerRule, expandDocker } from "../project/docker-run.js";
+import { coderDockerRule, expandDocker, type DockerRuntime } from "../project/docker-run.js";
+import { acquireTaskServices, releaseTaskServices } from "../project/task-services.js";
 import { renderPrompt } from "../prompts/render.js";
 import { run } from "../exec.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
@@ -89,109 +90,116 @@ export async function runTaskRun(numberArg: string): Promise<void> {
       ...extra,
     });
 
-  let feedback = "";
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    console.log(`\nIntento ${attempt}/${MAX_ATTEMPTS}`);
-    const attemptStarted = Date.now();
-    let coderSec = 0;
-    let reviewSec: number | undefined;
-    const seg = () => ({ coder: coderSec, ...(reviewSec !== undefined ? { revisor: reviewSec } : {}), total: secondsSince(attemptStarted) });
-    try {
-      // ---------- 1. El coder programa ----------
-      const prompt = renderPrompt("coder", {
-        numero: String(number),
-        rama: ctx.branch,
-        titulo: ctx.spec.title!,
-        archivo_plano: ctx.specRel,
-        comandos: commandsList(ctx),
-        regla_docker: coderDockerRule(ctx.config.docker),
-        regla_navegador: coderBrowserRule(ctx.config.commands.e2e),
-        correcciones: feedback,
-      });
-      console.log(`  ▶ Coder ${attempt === 1 ? "programando" : "corrigiendo"}...`);
-      const started = Date.now();
-      let r: AgentResult;
+  // Si las pruebas hablan con servicios de Docker Compose (la base), el task usa su propia copia:
+  // se levanta antes del coder (él también corre las pruebas) y se borra al terminar.
+  const docker = acquireTaskServices(root, config.docker, String(number));
+  try {
+    let feedback = "";
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      console.log(`\nIntento ${attempt}/${MAX_ATTEMPTS}`);
+      const attemptStarted = Date.now();
+      let coderSec = 0;
+      let reviewSec: number | undefined;
+      const seg = () => ({ coder: coderSec, ...(reviewSec !== undefined ? { revisor: reviewSec } : {}), total: secondsSince(attemptStarted) });
       try {
-        r = await runAgent(config, "coder", prompt, { mode: "headless", cwd: root, timeoutMs: minutes * 60_000 });
-      } catch (e) {
-        if (e instanceof AgentError && /timeout/.test(e.message)) {
-          console.log(`  ✗ Se acabó el tiempo (${minutes} min). Lo que tenga commit se conserva.`);
-          coderSec = secondsSince(started);
-          record(attempt, "tiempo", seg());
-          feedback = feedbackFromTimeout(minutes);
+        // ---------- 1. El coder programa ----------
+        const prompt = renderPrompt("coder", {
+          numero: String(number),
+          rama: ctx.branch,
+          titulo: ctx.spec.title!,
+          archivo_plano: ctx.specRel,
+          comandos: commandsList(ctx, docker),
+          regla_docker: coderDockerRule(docker),
+          regla_navegador: coderBrowserRule(ctx.config.commands.e2e),
+          correcciones: feedback,
+        });
+        console.log(`  ▶ Coder ${attempt === 1 ? "programando" : "corrigiendo"}...`);
+        const started = Date.now();
+        let r: AgentResult;
+        try {
+          r = await runAgent(config, "coder", prompt, { mode: "headless", cwd: root, timeoutMs: minutes * 60_000 });
+        } catch (e) {
+          if (e instanceof AgentError && /timeout/.test(e.message)) {
+            console.log(`  ✗ Se acabó el tiempo (${minutes} min). Lo que tenga commit se conserva.`);
+            coderSec = secondsSince(started);
+            record(attempt, "tiempo", seg());
+            feedback = feedbackFromTimeout(minutes);
+            continue;
+          }
+          throw e;
+        }
+        coderSec = secondsSince(started);
+        writeFileSync(join(logDir, `intento-${attempt}.log`), `# exit ${r.exitCode}\n\n${r.stdout}\n\n# stderr\n${r.stderr}`);
+        console.log(`    (${formatDuration(Date.now() - started)})`);
+        if (r.exitCode !== 0) {
+          // Un error del propio agente (sin sesión, sin cuota...) no lo arregla otro intento.
+          throw new NexaError(
+            `El coder terminó con error (código ${r.exitCode}):\n  ${r.stderr.trim().split("\n").slice(-5).join("\n  ")}\n` +
+              `  Salida completa: ${join(NEXA_DIR, "run", `intento-${attempt}.log`)}`,
+          );
+        }
+
+        // ---------- 2. ¿Tocó el plano? ----------
+        if (!existsSync(specPath) || readFileSync(specPath, "utf8") !== specOriginal) {
+          throw new NexaError(
+            `El coder modificó el plano (${ctx.specRel}). El contrato solo lo cambias tú, así que nexa se detiene.\n` +
+              `  Revisa qué hizo con git diff y git log en ${root}, descarta ese cambio y vuelve a correr: nexa task run ${number}`,
+          );
+        }
+
+        // ---------- 3. Control de calidad ----------
+        console.log("  Control de calidad");
+        const check = checkTask(root, (c) => printLine(c, "    "));
+        if (!check.ok) {
+          record(attempt, "falla_check", seg(), { checks_fallidos: check.checks.filter((c) => !c.ok && !c.skipped).map((c) => c.name) });
+          feedback = feedbackFromCheck(check.checks);
           continue;
         }
+
+        // ---------- 4. El inspector ----------
+        console.log(`  ${reviewerLabel(ctx)}`);
+        const reviewStarted = Date.now();
+        const evaluation = await reviewWork(ctx, check.sha);
+        reviewSec = secondsSince(reviewStarted);
+        const reviewFacts = {
+          criterios_fallidos: evaluation.failedCriteria.map((c) => c.id),
+          hallazgos_bloquean: evaluation.blocking.length,
+          sugerencias: evaluation.suggestions.length,
+        };
+        printReview(evaluation, "    ");
+        if (evaluation.verdict === "NO_PASA") {
+          console.log("    ✗ NO PASA");
+          record(attempt, "no_pasa", seg(), reviewFacts);
+          feedback = feedbackFromReview(evaluation);
+          continue;
+        }
+        console.log(`    ✓ PASA · commit ${check.sha.slice(0, 7)}`);
+
+        // ---------- 5. Publicar ----------
+        console.log("  Publicar");
+        const prUrl = await publishWork(ctx, check, evaluation);
+        record(attempt, "entregado", seg(), { ...reviewFacts, pr: prUrl });
+        console.log(`\n✓ ENTREGADO en ${attempt} intento${attempt === 1 ? "" : "s"} · ${prUrl}`);
+        console.log(`  Revisa el ${prLabel(root, ctx.config.forge)} y únelo tú cuando te convenza: al unirlo se cierra el issue #${number}.`);
+        return;
+      } catch (e) {
+        // Algo detuvo la corrida: queda en el historial con su motivo, y el error sigue su camino.
+        record(attempt, "error", seg(), { detalle: firstLine(e) });
         throw e;
       }
-      coderSec = secondsSince(started);
-      writeFileSync(join(logDir, `intento-${attempt}.log`), `# exit ${r.exitCode}\n\n${r.stdout}\n\n# stderr\n${r.stderr}`);
-      console.log(`    (${formatDuration(Date.now() - started)})`);
-      if (r.exitCode !== 0) {
-        // Un error del propio agente (sin sesión, sin cuota...) no lo arregla otro intento.
-        throw new NexaError(
-          `El coder terminó con error (código ${r.exitCode}):\n  ${r.stderr.trim().split("\n").slice(-5).join("\n  ")}\n` +
-            `  Salida completa: ${join(NEXA_DIR, "run", `intento-${attempt}.log`)}`,
-        );
-      }
-
-      // ---------- 2. ¿Tocó el plano? ----------
-      if (!existsSync(specPath) || readFileSync(specPath, "utf8") !== specOriginal) {
-        throw new NexaError(
-          `El coder modificó el plano (${ctx.specRel}). El contrato solo lo cambias tú, así que nexa se detiene.\n` +
-            `  Revisa qué hizo con git diff y git log en ${root}, descarta ese cambio y vuelve a correr: nexa task run ${number}`,
-        );
-      }
-
-      // ---------- 3. Control de calidad ----------
-      console.log("  Control de calidad");
-      const check = checkTask(root, (c) => printLine(c, "    "));
-      if (!check.ok) {
-        record(attempt, "falla_check", seg(), { checks_fallidos: check.checks.filter((c) => !c.ok && !c.skipped).map((c) => c.name) });
-        feedback = feedbackFromCheck(check.checks);
-        continue;
-      }
-
-      // ---------- 4. El inspector ----------
-      console.log(`  ${reviewerLabel(ctx)}`);
-      const reviewStarted = Date.now();
-      const evaluation = await reviewWork(ctx, check.sha);
-      reviewSec = secondsSince(reviewStarted);
-      const reviewFacts = {
-        criterios_fallidos: evaluation.failedCriteria.map((c) => c.id),
-        hallazgos_bloquean: evaluation.blocking.length,
-        sugerencias: evaluation.suggestions.length,
-      };
-      printReview(evaluation, "    ");
-      if (evaluation.verdict === "NO_PASA") {
-        console.log("    ✗ NO PASA");
-        record(attempt, "no_pasa", seg(), reviewFacts);
-        feedback = feedbackFromReview(evaluation);
-        continue;
-      }
-      console.log(`    ✓ PASA · commit ${check.sha.slice(0, 7)}`);
-
-      // ---------- 5. Publicar ----------
-      console.log("  Publicar");
-      const prUrl = await publishWork(ctx, check, evaluation);
-      record(attempt, "entregado", seg(), { ...reviewFacts, pr: prUrl });
-      console.log(`\n✓ ENTREGADO en ${attempt} intento${attempt === 1 ? "" : "s"} · ${prUrl}`);
-      console.log(`  Revisa el ${prLabel(root, ctx.config.forge)} y únelo tú cuando te convenza: al unirlo se cierra el issue #${number}.`);
-      return;
-    } catch (e) {
-      // Algo detuvo la corrida: queda en el historial con su motivo, y el error sigue su camino.
-      record(attempt, "error", seg(), { detalle: firstLine(e) });
-      throw e;
     }
-  }
 
-  // ---------- Se agotaron los intentos ----------
-  const reportRel = join(NEXA_DIR, "run", "ultimo-reporte.md");
-  writeFileSync(join(root, reportRel), feedback);
-  process.exitCode = 1;
-  console.log(`\n✗ Se agotaron los ${MAX_ATTEMPTS} intentos sin pasar. No se abrió ${prLabel(root, ctx.config.forge)}.`);
-  console.log(`  El trabajo quedó en: ${root}`);
-  console.log(`  Lo último que falló: ${reportRel}`);
-  console.log("  Puedes corregirlo a mano y entregar con nexa task submit, o ajustar el plano si pedía algo imposible.");
+    // ---------- Se agotaron los intentos ----------
+    const reportRel = join(NEXA_DIR, "run", "ultimo-reporte.md");
+    writeFileSync(join(root, reportRel), feedback);
+    process.exitCode = 1;
+    console.log(`\n✗ Se agotaron los ${MAX_ATTEMPTS} intentos sin pasar. No se abrió ${prLabel(root, ctx.config.forge)}.`);
+    console.log(`  El trabajo quedó en: ${root}`);
+    console.log(`  Lo último que falló: ${reportRel}`);
+    console.log("  Puedes corregirlo a mano y entregar con nexa task submit, o ajustar el plano si pedía algo imposible.");
+  } finally {
+    releaseTaskServices(root, config.docker, String(number));
+  }
 }
 
 // La mesa del task: <repo>-tasks/<n>-<nombre>/. Funciona desde el repo o desde cualquier mesa.
@@ -207,10 +215,10 @@ function findWorktree(number: number): string {
 }
 
 // Los comandos tal como corren (con {docker} ya cambiado por el docker run), para que el coder los copie.
-function commandsList(ctx: TaskContext): string {
+function commandsList(ctx: TaskContext, docker: DockerRuntime | undefined): string {
   const real = (cmd: string) => {
     try {
-      return expandDocker(cmd, ctx.config.docker);
+      return expandDocker(cmd, docker);
     } catch {
       return cmd;
     }

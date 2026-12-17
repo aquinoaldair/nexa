@@ -185,9 +185,9 @@ const binniFiles = {
 };
 
 describe("detectProject: PHP en Docker", () => {
-  it("con un servicio de PHP en compose, los comandos de PHP corren en su imagen; la red, porque las pruebas hablan con db", () => {
+  it("con un servicio de PHP en compose, los comandos de PHP corren en su imagen; cada task con su copia de db", () => {
     const d = withCompose(binniCompose, binniFiles);
-    expect(d.docker).toEqual({ image: "binnitaxi-app", workdir: "/var/www/html", network: "binnitaxi_default" });
+    expect(d.docker).toEqual({ image: "binnitaxi-app", workdir: "/var/www/html", services: ["db"], databases: ["binnitaxi_test"] });
     expect(d.dockerService).toEqual({ name: "app", hosts: ["db"] });
     expect(d).toMatchObject({
       setup: "{docker} composer install && npm ci && cp .env.example .env && {docker} php artisan key:generate",
@@ -203,8 +203,19 @@ describe("detectProject: PHP en Docker", () => {
     expect(JSON.stringify(withCompose(binniCompose, binniFiles))).not.toContain("secreto");
   });
 
-  it("con la base de desarrollo compartida, el freno gana aunque haya Docker", () => {
+  it("con la base en compose, la de desarrollo ya no corre peligro: las pruebas usan la copia del task", () => {
     const d = withCompose(binniCompose, { ...binniFiles, "phpunit.xml": '<env name="DB_HOST" value="db"/>' });
+    expect(d.test).toBe("{docker} php artisan test -d memory_limit=-1");
+    expect(d.docker).toMatchObject({ services: ["db"], databases: ["binnitaxi"] });
+    expect(d.warnings.join("\n")).not.toContain("base de desarrollo");
+  });
+
+  it("con la base fuera de compose (en tu máquina), el freno sigue: esa sí es la de desarrollo", () => {
+    const d = withCompose(binniCompose, {
+      ...binniFiles,
+      ".env.example": "DB_CONNECTION=pgsql\nDB_HOST=127.0.0.1\nDB_DATABASE=binnitaxi\n",
+      "phpunit.xml": "<phpunit/>",
+    });
     expect(d.test).toBeUndefined();
     expect(d.warnings.join("\n")).toContain("usarían tu base de desarrollo (binnitaxi)");
   });
@@ -239,7 +250,7 @@ describe("detectProject: PHP en Docker", () => {
     expect(all).not.toMatch(/No encontré[^.]*\bphp\b/);
   });
 
-  it("respeta la imagen y la red con nombre", () => {
+  it("respeta la imagen; con una red con nombre, la copia igual va en la red del task", () => {
     const d = withCompose(
       (root) => ({
         name: "tienda",
@@ -251,7 +262,7 @@ describe("detectProject: PHP en Docker", () => {
       }),
       { ...binniFiles, "phpunit.xml": '<env name="DB_HOST" value="db"/><env name="DB_DATABASE" value="t_test"/>' },
     );
-    expect(d.docker).toEqual({ image: "mi/php:8.4", workdir: "/app", network: "tienda_red" });
+    expect(d.docker).toEqual({ image: "mi/php:8.4", workdir: "/app", services: ["db"], databases: ["t_test"] });
   });
 
   it("si ningún servicio de PHP monta la carpeta, todo en tu máquina; y si las pruebas hablan con Docker, avisa", () => {

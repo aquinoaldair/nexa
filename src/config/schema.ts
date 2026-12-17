@@ -87,6 +87,10 @@ export const ProjectConfigSchema = z
         workdir: z.string().regex(/^\/[\w.\-/]*$/, "una ruta absoluta dentro de la imagen, como /var/www"),
         network: z.string().regex(/^[\w][\w.\-]*$/, "un nombre de red de Docker").optional(),
         entrypoint: z.boolean().optional(),
+        // Los servicios de Docker Compose con los que hablan las pruebas: cada task usa su copia.
+        services: z.array(z.string().regex(/^[\w][\w.\-]*$/, "un nombre de servicio de Docker Compose")).min(1).optional(),
+        // Las bases que nexa crea en cada copia. Solo letras, números y _: van a un comando de la base.
+        databases: z.array(z.string().regex(/^\w+$/, "un nombre de base de datos: letras, números y _")).optional(),
       })
       .strict()
       .optional(),
@@ -118,7 +122,7 @@ export interface ResolvedConfig {
   roles: Record<RoleName, Role>;
   base_branch: string;
   forge?: "github" | "gitlab";
-  docker?: { image: string; workdir: string; network?: string; entrypoint?: boolean };
+  docker?: { image: string; workdir: string; network?: string; entrypoint?: boolean; services?: string[]; databases?: string[] };
   commands: { setup?: string; build?: string; lint?: string; test?: string; e2e?: string };
   limits: { coder_minutes: number };
   sources: { global: string | null; project: string | null };

@@ -13,6 +13,7 @@ import type { ForgeKind } from "../forge/types.js";
 import { detectProject, toolOnPath, type Detection } from "../project/detect.js";
 import { coverageSummary } from "../project/coverage.js";
 import { usesDockerMark } from "../project/docker-run.js";
+import { acquireTaskServices, releaseTaskServices } from "../project/task-services.js";
 import { ensureGitignored, NEXA_DIR } from "../tasks/drafts.js";
 import { runProjectCommand } from "../tasks/project-command.js";
 
@@ -90,7 +91,17 @@ function dockerLines(d: Detection): string {
     `  image: ${JSON.stringify(d.docker.image)}`,
     `  workdir: ${JSON.stringify(d.docker.workdir)}`,
   ];
-  if (d.docker.network) lines.push(`  network: ${JSON.stringify(d.docker.network)}   # las pruebas hablan con ${d.dockerService?.hosts.join(", ")}`);
+  if (d.docker.network) lines.push(`  network: ${JSON.stringify(d.docker.network)}`);
+  if (d.docker.services?.length) {
+    lines.push(
+      "  # Las pruebas hablan con estos servicios. Cada task usa su propia copia: vacía, en una red solo",
+      "  # suya, sin tocar tu base de desarrollo. Así dos tasks pueden probar al mismo tiempo.",
+      `  services: [${d.docker.services.map((s) => JSON.stringify(s)).join(", ")}]`,
+    );
+  }
+  if (d.docker.databases?.length) {
+    lines.push(`  databases: [${d.docker.databases.map((s) => JSON.stringify(s)).join(", ")}]   # nexa las crea en cada copia`);
+  }
   return `${lines.join("\n")}\n`;
 }
 
@@ -271,11 +282,27 @@ async function verifyCommands(root: string, d: Detection): Promise<void> {
   }
   const what = runnable.length === 1 ? (runnable[0] === "test" ? "las pruebas" : runnable[0]) : `${runnable.slice(0, -1).join(", ")} y ${runnable.at(-1) === "test" ? "las pruebas" : runnable.at(-1)}`;
   if (!(await confirmYes(`  ¿Corro ${what} una vez para comprobarlo?`))) return;
-  for (const name of runnable) {
-    const r = runProjectCommand(root, name, d[name]!, join(root, NEXA_DIR, "init"), d.docker);
-    const secs = r.detail.split(" · ").pop();
-    if (r.ok) console.log(`  ✓ ${name} (${secs})`);
-    else console.log(`  ✗ ${name}: ${clip(r.detail)}\n  ${FAILS_ALREADY[name]}`);
+  // Las pruebas, como en un task: con su propia copia de los servicios (docker.services).
+  let docker = d.docker;
+  let acquired = false;
+  try {
+    for (const name of runnable) {
+      if (name === "test" && d.docker?.services?.length) {
+        try {
+          docker = acquireTaskServices(root, d.docker, "init");
+          acquired = true;
+        } catch (e) {
+          console.log(`  ✗ test: ${(e as Error).message}`);
+          continue;
+        }
+      }
+      const r = runProjectCommand(root, name, d[name]!, join(root, NEXA_DIR, "init"), docker);
+      const secs = r.detail.split(" · ").pop();
+      if (r.ok) console.log(`  ✓ ${name} (${secs})`);
+      else console.log(`  ✗ ${name}: ${clip(r.detail)}\n  ${FAILS_ALREADY[name]}`);
+    }
+  } finally {
+    if (acquired) releaseTaskServices(root, d.docker, "init");
   }
 }
 

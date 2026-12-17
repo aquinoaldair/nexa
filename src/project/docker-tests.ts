@@ -17,7 +17,8 @@ import { tryRun } from "../exec.js";
 export interface ComposeService {
   image?: string;
   build?: unknown;
-  volumes?: { type?: string; source?: string; target?: string }[];
+  volumes?: { type?: string; source?: string; target?: string; read_only?: boolean }[];
+  container_name?: string;
   working_dir?: string;
   user?: string;
   environment?: Record<string, string | null>;

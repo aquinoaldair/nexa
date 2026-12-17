@@ -10,6 +10,7 @@ import { existsSync } from "node:fs";
 import { relative, sep } from "node:path";
 import { confirm } from "../ask.js";
 import { findRepoRoot } from "../config/paths.js";
+import { removeLeftoverServices } from "../project/task-services.js";
 import { NexaError } from "../errors.js";
 import { openForge } from "../forge/index.js";
 import { loadConfig } from "../config/load.js";
@@ -37,7 +38,8 @@ export async function runTaskClean(numero: string | undefined, opts: Options): P
   const local = git("for-each-ref", "--format=%(refname:short)", "refs/heads/task/").split("\n").filter(Boolean);
   const remote = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/task/").split("\n").filter(Boolean);
   const branches = taskBranches([...local, ...remote]);
-  const forge = branches.length ? openForge(root, loadConfig(root).forge) : null;
+  const config = loadConfig(root);
+  const forge = branches.length ? openForge(root, config.forge) : null;
   const prs = forge ? forge.prs(branches.map((t) => t.branch)) : [];
   const label = forge?.pr ?? "PR";
 
@@ -106,6 +108,8 @@ export async function runTaskClean(numero: string | undefined, opts: Options): P
     }
     if (t.localSha) git("branch", "-D", t.branch);
     if (t.remote) git("push", "--quiet", "origin", "--delete", t.branch);
+    // La copia de la base del task, si quedó de una corrida interrumpida.
+    removeLeftoverServices(root, config.docker, String(t.number));
     console.log(`  ✓ #${t.number} ${t.slug} limpio`);
   }
 }

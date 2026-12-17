@@ -311,8 +311,13 @@ function checkPhpunitTests(
   d: Detection,
 ): { test?: string; unsafe: boolean } {
   const envs = testEnvironment(root);
+  const compose = getCompose();
+  const hosts = compose ? composeHostsUsed(envs.testEnv, compose) : [];
+  // Con un servicio de PHP en compose, las pruebas usan su propia copia de los servicios con los que
+  // hablan (la base): vacía y en otra red. Ahí tu base de desarrollo no corre peligro.
+  const isolated = !!(service && d.docker && hosts.length);
   const shared = sharedDevDatabase(envs);
-  if (shared) {
+  if (shared && !(isolated && hosts.includes(envs.testEnv.DB_HOST))) {
     // RefreshDatabase vacía la base que usan las pruebas: con la de desarrollo, se la lleva.
     d.warnings.push(
       `Las pruebas usarían tu base de desarrollo (${shared}) y la borrarían: no propongo \`test\`. ` +
@@ -321,12 +326,13 @@ function checkPhpunitTests(
     );
     return { unsafe: true };
   }
-  const compose = getCompose();
-  const hosts = compose ? composeHostsUsed(envs.testEnv, compose) : [];
 
   if (service && d.docker) {
-    // Si hablan con servicios (una base de pruebas en compose), van en su red.
-    if (hosts.length) d.docker.network = service.network;
+    if (isolated) {
+      d.docker.services = hosts;
+      const db = envs.testEnv.DB_DATABASE;
+      if (hosts.includes(envs.testEnv.DB_HOST) && db && /^\w+$/.test(db)) d.docker.databases = [db];
+    }
     d.dockerService = { name: service.service, hosts };
     return { test: `${DOCKER_MARK} ${withMemory(test)}`, unsafe: false };
   }

@@ -23,8 +23,12 @@ export const DOCKER_MARK = "{docker}";
 export interface DockerRuntime {
   image: string;
   workdir: string;
-  network?: string; // solo si los comandos hablan con servicios de Docker Compose (una base, redis)
+  network?: string; // la red donde corren los comandos (con services:, la de la copia del task)
   entrypoint?: boolean; // true: usar el entrypoint de la imagen
+  // Los servicios de Docker Compose con los que hablan las pruebas (la base): cada task usa su
+  // propia copia, vacía, en su propia red (ver project/task-services.ts).
+  services?: string[];
+  databases?: string[]; // las bases que nexa crea en cada copia (las que piden las pruebas)
 }
 
 // La caché de composer de tu máquina, compartida con el contenedor.
@@ -76,6 +80,10 @@ export function coderDockerRule(d: DockerRuntime | undefined): string {
     "`php artisan make:…`), antepón:\n" +
     `   \`${dockerPrefix(d)}\`\n` +
     "   No uses el `php` ni el `composer` de la máquina: pueden ser de otra versión, y un composer.lock resuelto con " +
-    "ellos puede no instalar en producción.\n"
+    "ellos puede no instalar en producción.\n" +
+    (d.services?.length && d.network
+      ? `   Las pruebas de este task usan su propia copia de ${d.services.map((s) => `\`${s}\``).join(", ")}, vacía al ` +
+        `empezar y solo para este task, en la red \`${d.network}\` (ya va en el prefijo). No es la base de desarrollo.\n`
+      : "")
   );
 }

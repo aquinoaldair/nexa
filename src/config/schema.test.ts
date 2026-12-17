@@ -20,3 +20,12 @@ describe("docker en .nexa.yml", () => {
     expect(ProjectConfigSchema.safeParse({ docker: { image: "app" } }).success).toBe(false);
   });
 });
+
+describe("docker.services y docker.databases", () => {
+  it("acepta servicios y bases; rechaza nombres que romperían el comando de la base", () => {
+    const ok = { image: "app", workdir: "/var/www", services: ["db"], databases: ["app_test"] };
+    expect(ProjectConfigSchema.safeParse({ docker: ok }).success).toBe(true);
+    expect(ProjectConfigSchema.safeParse({ docker: { ...ok, databases: ["x`; drop"] } }).success).toBe(false);
+    expect(ProjectConfigSchema.safeParse({ docker: { ...ok, services: [] } }).success).toBe(false);
+  });
+});
