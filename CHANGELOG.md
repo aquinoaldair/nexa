@@ -2,6 +2,40 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.19.0 — 2026-12-16
+
+### Nuevo
+
+- **init:** arregla los scripts que usarían tu base de desarrollo (1f55250)
+
+  Antes: desde la v0.18.0 cada task prueba con su propia copia de la base,
+  pero un script que lanza sus propios contenedores con la red escrita a
+  mano (por ejemplo unas pruebas de navegador con
+  `docker run --network tienda_default`) seguía usando tu base de
+  desarrollo. nexa no avisaba, y dos tasks volvían a pisarse la base sin
+  que nadie se enterara. Había que encontrar y cambiar la línea a mano.
+
+  Ahora nexa init sigue cada comando hasta los scripts que corre (npm run
+  e2e → package.json → scripts/e2e.sh) y busca en ellos la red de los
+  servicios que se copian. Te muestra el antes y el después:
+
+    antes:  RED=tienda_default
+    ahora:  RED="${NEXA_DOCKER_NETWORK:-tienda_default}"
+
+  y lo cambia si le dices que sí (Enter). En un task, el script usa la red
+  de su copia; si lo corres a mano, la de siempre. El cambio queda sin
+  commit para que lo revises con git diff.
+
+  - Cambia scripts .sh y scripts de package.json (sin reformatear el
+    archivo). Respeta comillas, comentarios y lo que ya está cambiado.
+  - Lo que no puede cambiar con seguridad (un Makefile, donde $ se escribe
+    $$, o la red dentro de sh -c '…') solo lo muestra, con qué poner.
+  - Sin terminal interactiva, solo avisa.
+
+  Probado en un clon de BinniTaxi con el script viejo: init propuso y
+  aplicó el mismo cambio que se había hecho a mano, y una segunda corrida
+  ya no encontró nada.
+
 ## v0.18.0 — 2026-12-16
 
 ### Nuevo
