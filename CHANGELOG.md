@@ -2,6 +2,41 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.20.0 — 2026-12-17
+
+### Nuevo
+
+- **skills:** usa nexa desde el chat de tu agente (24df102)
+
+  Antes: para usar nexa había que ir a la terminal y escribir cada
+  comando. Si estabas platicando con Claude Code o Codex, tenías que salir
+  del chat, correr nexa task open o nexa task run, esperar y volver a
+  contarle al agente qué pasó.
+
+  Ahora `nexa skills install` le enseña a tu agente tres comandos:
+  - /nexa-open <borrador>: hace oficial un plano aprobado (issue, rama y
+    mesa de trabajo). Si no dices el nombre, busca los borradores.
+  - /nexa-run <número>: corre el task en segundo plano y avisa al
+    terminar, con el link del PR o con lo que falló. Nunca une el PR.
+  - /nexa-check <número>: el control de calidad sin IA, resumido en pocas
+    líneas.
+  También funcionan en tus palabras ("corre el task 12 con nexa").
+
+  Las skills siguen el formato abierto de Agent Skills (SKILL.md). nexa
+  las instala en cada agente que tengas: Claude Code (~/.claude/skills) y
+  Codex (~/.agents/skills); para otro, con --dir. Cada una lleva la marca
+  de nexa con su versión: nexa solo toca las suyas, nexa update las cambia
+  por las de la versión nueva y `nexa skills remove` las quita.
+
+  nexa task check acepta el número del task (nexa task check 12), así se
+  puede revisar un task desde el repo sin entrar a su mesa.
+
+  Probado con Claude Code: /nexa-check 1 en un proyecto de prueba corrió
+  nexa task check 1 --json y resumió el veredicto. Con Codex, $nexa-check 1
+  encontró la skill y el comando, pero dentro de su sandbox Node marca
+  como error (EPERM) todo programa que lanza y no hay red; por eso las
+  skills piden correr nexa fuera del sandbox.
+
 ## v0.19.0 — 2026-12-16
 
 ### Nuevo
