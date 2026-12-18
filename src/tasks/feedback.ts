@@ -1,5 +1,5 @@
 // Lo que el coder recibe cuando un intento no pasa: la lista exacta de qué corregir.
-// Lógica pura: convierte los resultados de task check o del inspector en texto para el prompt.
+// Lógica pura: convierte los resultados de task check o del revisor en texto para el prompt.
 
 import type { Evaluation } from "../review/review.js";
 
@@ -24,9 +24,9 @@ export function feedbackFromCheck(checks: CheckLineLike[]): string {
   return lines.join("\n");
 }
 
-// El inspector dijo NO PASA: criterios sin cumplir y hallazgos que bloquean.
+// El revisor dijo NO PASA: criterios sin cumplir y hallazgos que bloquean.
 export function feedbackFromReview(e: PassedEvaluation): string {
-  const lines = [HEADER, "El control de calidad pasó, pero el inspector revisó contra el plano y encontró esto:", ""];
+  const lines = [HEADER, "El control de calidad pasó, pero el revisor comparó el cambio con la spec y encontró esto:", ""];
   if (e.failedCriteria.length) {
     lines.push("### Criterios que no se cumplen", "");
     for (const c of e.failedCriteria) lines.push(`- **${c.id}**: ${c.evidencia.trim()}`);

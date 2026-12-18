@@ -46,7 +46,7 @@ program
 
 program
   .command("check-spec")
-  .description("Revisa que un spec tenga todas sus partes (sin IA)")
+  .description("Revisa que una spec tenga todas sus partes (sin IA)")
   .argument("<archivo>", "ruta al spec.md")
   .option("--json", "salida en JSON (para otros programas)")
   .action((file, opts) => runCheckSpec(file, opts));
@@ -62,37 +62,37 @@ const task = program.command("task").description("Planear y ejecutar tasks");
 
 task
   .command("new")
-  .description("De una idea a un plano (spec) aprobado: entrevista, dibujante y revisión de formato")
+  .description("De una idea a una spec aprobada: entrevista, redactor y revisión de formato")
   .argument("<idea>", 'lo que quieres hacer, entre comillas. Ej: "agregar el marcador"')
   .option("--slug <nombre>", "nombre del borrador (por defecto, sale de la idea)")
-  .option("--reuse-interview", "reutiliza la entrevista existente y solo vuelve a dibujar el plano")
+  .option("--reuse-interview", "reutiliza la entrevista existente y solo vuelve a escribir la spec")
   .option("-f, --force", "borra el borrador existente y empieza de cero")
-  .option("--open", "al aprobarse el plano, abre el task sin preguntar")
+  .option("--open", "al aprobarse la spec, abre el task sin preguntar")
   .option("--no-open", "no abrir el task ni preguntar: solo dejar el borrador")
   .option("--chat", "la entrevista la hace el agente de tu chat: imprime su guía y no abre otra sesión (lo usa la skill /nexa-new)")
   .action((idea, opts) => runTaskNew(idea, opts));
 
 task
   .command("open")
-  .description("Hace oficial un plano aprobado: issue en GitHub o GitLab, rama, mesa de trabajo y plano archivado")
+  .description("Abre el task de una spec aprobada: issue en GitHub o GitLab, rama, worktree y spec archivada")
   .argument("<nombre>", "nombre del borrador (la carpeta dentro de .nexa/drafts/)")
   .action((slug) => runTaskOpen(slug));
 
 task
   .command("setup")
-  .description("Prepara la mesa de trabajo con commands.setup (instalar dependencias, copiar un .env...)")
+  .description("Prepara el worktree con commands.setup (instalar dependencias, copiar un .env...)")
   .action(() => runTaskSetup());
 
 task
   .command("check")
-  .description("Control de calidad sin IA de un task: orden, commits, choques, dependencias y pruebas")
-  .argument("[numero]", "número del task (por defecto, el de la mesa donde estás)")
+  .description("Control de calidad sin IA de un task: worktree limpio, commits, conflictos, dependencias y pruebas")
+  .argument("[numero]", "número del task (por defecto, el del worktree donde estás)")
   .option("--json", "salida en JSON (para otros programas)")
   .action((n, opts) => runTaskCheck(n, opts));
 
 task
   .command("submit")
-  .description("Entrega el trabajo: control de calidad, revisión del inspector contra el plano y PR")
+  .description("Entrega el trabajo: control de calidad, code review contra la spec y PR")
   .action(() => runTaskSubmit());
 
 task
@@ -109,16 +109,16 @@ task
 
 task
   .command("edit")
-  .description("Cambia el plano de un task: retoma la entrevista, rehace el plano y, si ya está abierto, lo actualiza en su rama y en el issue")
+  .description("Cambia la spec de un task: retoma la entrevista, rehace la spec y, si el task ya está abierto, la actualiza en su rama y en el issue")
   .argument("<nombre|numero>", "el nombre de un borrador, o el número de un task ya abierto")
-  .option("--sin-entrevista", "no volver a platicar: solo rehacer el plano (por ejemplo, si editaste entrevista.md a mano)")
-  .option("--open", "si es un borrador, abrirlo sin preguntar al aprobarse el plano")
+  .option("--sin-entrevista", "no volver a platicar: solo rehacer la spec (por ejemplo, si editaste entrevista.md a mano)")
+  .option("--open", "si es un borrador, abrirlo sin preguntar al aprobarse la spec")
   .option("--no-open", "si es un borrador, no abrirlo ni preguntar")
   .action((target, opts) => runTaskEdit(target, opts));
 
 task
   .command("clean")
-  .description("Quita los tasks terminados: mesa de trabajo, rama local y rama remota (pregunta antes)")
+  .description("Quita los tasks terminados: worktree, rama local y rama remota (pregunta antes)")
   .argument("[numero]", "un task en particular, aunque su PR se haya cerrado sin unir o no tenga PR")
   .option("-y, --yes", "no preguntar")
   .action((n, opts) => runTaskClean(n, opts));

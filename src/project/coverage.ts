@@ -19,14 +19,14 @@ export function coverageSummary(d: Detection): string[] {
 
   lines.push(
     d.setup
-      ? row("✓", "setup", "cada task arranca en su propia mesa, con las dependencias instaladas")
+      ? row("✓", "setup", "cada task arranca en su propio worktree, con las dependencias instaladas")
       : row("✗", "setup", "no hay: el coder empieza sin dependencias instaladas"),
   );
   if (d.build) lines.push(row("✓", "build", "si el código no compila, el task no se entrega"));
 
   const testsMissing = missing("test");
   if (d.test && !testsMissing.length) {
-    lines.push(row("✓", "test", "cada criterio del plano se comprueba corriendo el código; si algo falla, no se entrega"));
+    lines.push(row("✓", "test", "cada criterio de la spec se comprueba corriendo el código; si algo falla, no se entrega"));
   } else if (d.test) {
     lines.push(row("◐", "test", `corren las que hay; faltan: ${testsMissing.map((s) => s.what.toLowerCase()).join(", ")}`));
   } else if (d.testsUnsafe) {
@@ -39,7 +39,7 @@ export function coverageSummary(d: Detection): string[] {
   if (d.e2e) lines.push(row("✓", "e2e", "lo que se ve y se hace en la página se comprueba en un navegador real, no a mano"));
   else if (missing("e2e").length) lines.push(row("✗", "e2e", "no hay: lo que se ve en la página te queda como revisión manual"));
 
-  if (d.lint) lines.push(row("✓", "lint", "cada cambio respeta el estilo del proyecto, y el inspector no gasta su revisión en eso"));
+  if (d.lint) lines.push(row("✓", "lint", "cada cambio respeta el estilo del proyecto, y el revisor no gasta su revisión en eso"));
   else if (missing("lint").length) lines.push(row("✗", "lint", "no hay: cada intento escribe con su propio estilo"));
 
   if (!d.suggestions.length) {

@@ -3,18 +3,18 @@ import { evaluateReview } from "../review/review.js";
 import { prBody, prTitle, prType } from "./pr.js";
 
 describe("prType", () => {
-  it("feat pesa más que fix y que el plano", () => {
-    expect(prType(["docs(spec): plano del task #1", "feat(score): agregar getLeader", "fix(score): empate"])).toBe("feat");
+  it("feat pesa más que fix y que la spec", () => {
+    expect(prType(["docs(spec): spec del task #1", "feat(score): agregar getLeader", "fix(score): empate"])).toBe("feat");
   });
   it("si solo hay fixes, es fix", () => {
-    expect(prType(["docs(spec): plano", "fix: algo"])).toBe("fix");
+    expect(prType(["docs(spec): spec", "fix: algo"])).toBe("fix");
   });
   it("las pruebas que acompañan un cambio no le ganan al cambio", () => {
-    expect(prType(["docs(spec): plano del task #3", "chore(npm): fijar el nombre", "test(npm): pruebas"])).toBe("chore");
-    expect(prType(["docs(spec): plano", "build(deps): agregar vue", "test: pruebas"])).toBe("build");
+    expect(prType(["docs(spec): spec del task #3", "chore(npm): fijar el nombre", "test(npm): pruebas"])).toBe("chore");
+    expect(prType(["docs(spec): spec", "build(deps): agregar vue", "test: pruebas"])).toBe("build");
   });
   it("si el PR es solo de pruebas, es test", () => {
-    expect(prType(["docs(spec): plano", "test(inertia): pruebas de comportamiento"])).toBe("test");
+    expect(prType(["docs(spec): spec", "test(inertia): pruebas de comportamiento"])).toBe("test");
   });
   it("sin tipos reconocibles, chore", () => {
     expect(prType([])).toBe("chore");
@@ -22,7 +22,7 @@ describe("prType", () => {
 });
 
 describe("prTitle", () => {
-  it("tipo + título del plano con minúscula inicial", () => {
+  it("tipo + título de la spec con minúscula inicial", () => {
     expect(prTitle(["feat: x"], "Agregar `getLeader(score)`")).toBe("feat: agregar `getLeader(score)`");
   });
 });
@@ -48,11 +48,11 @@ describe("prBody", () => {
     ],
   });
 
-  it("cierra el issue y enlaza el plano", () => {
+  it("cierra el issue y enlaza la spec", () => {
     expect(body.startsWith("Closes #1\n")).toBe(true);
     expect(body).toContain("(https://github.com/a/b/blob/task/1-x/specs/1-x/spec.md)");
   });
-  it("incluye la tabla del inspector sin romper columnas", () => {
+  it("incluye la tabla del revisor sin romper columnas", () => {
     expect(body).toContain("| ✅ | CA-1 | src/a.js:3 \\| test 'CA-1' |");
     expect(body).toContain("> Bien hecho");
   });
@@ -65,7 +65,7 @@ describe("prBody", () => {
   it("sin revisión manual, no agrega esa sección", () => {
     expect(body).not.toContain("Revisión manual");
   });
-  it("pone la revisión manual del plano como lista de pendientes para ti", () => {
+  it("pone la revisión manual de la spec como lista de pendientes para ti", () => {
     const withManual = prBody({
       issue: 1,
       specUrl: "u",
@@ -77,7 +77,7 @@ describe("prBody", () => {
     expect(withManual).toContain("## Revisión manual (para ti)");
     expect(withManual).toContain("- [ ] Abrir /inertia y ver el título\n- [ ] La consola sin errores");
   });
-  it("el aviso de dependencias va primero en la revisión manual, aunque el plano no tenga", () => {
+  it("el aviso de dependencias va primero en la revisión manual, aunque la spec no tenga", () => {
     const withDeps = prBody({ issue: 1, specUrl: "u", sha: "8346741abcdef", review: ev, checks: [], dependencyNotice: "Este PR cambia dependencias" });
     expect(withDeps).toContain("## Revisión manual (para ti)");
     expect(withDeps).toContain("- [ ] Este PR cambia dependencias");
@@ -92,7 +92,7 @@ describe("prBody", () => {
       checks: [{ name: "test", ok: true, skipped: true, detail: "no configurado en .nexa.yml" }],
     });
     expect(sinPruebas).toContain("> ⚠️ **Sin pruebas automáticas:** nadie corrió este código, solo lo revisó la IA");
-    expect(sinPruebas.indexOf("Sin pruebas")).toBeLessThan(sinPruebas.indexOf("## Inspector"));
+    expect(sinPruebas.indexOf("Sin pruebas")).toBeLessThan(sinPruebas.indexOf("## Revisor"));
   });
 
   it("con revisiones manuales y sin navegador, dice que e2e las haría nexa", () => {

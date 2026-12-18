@@ -1,12 +1,12 @@
 // Python con pip, uv o poetry.
 //
-// La mesa de cada task no trae entorno virtual (no está en git): setup lo crea, y los comandos corren
+// El worktree de cada task no trae entorno virtual (no está en git): setup lo crea, y los comandos corren
 // dentro de él. Solo propone pruebas con pytest declarado en las dependencias: un `test_algo.py`
 // suelto puede ser un script que llama a un servicio de verdad, no una prueba.
 
 import type { Project, Recipe, Suggestion } from "./types.js";
 
-// Archivos de requirements que se instalan en la mesa, si existen (los de desarrollo traen pytest).
+// Archivos de requirements que se instalan en el worktree, si existen (los de desarrollo traen pytest).
 const REQUIREMENTS = [
   "requirements.txt",
   "requirements-dev.txt",

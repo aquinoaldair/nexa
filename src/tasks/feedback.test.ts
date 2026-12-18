@@ -5,13 +5,13 @@ import { feedbackFromCheck, feedbackFromReview, feedbackFromTimeout } from "./fe
 describe("feedbackFromCheck", () => {
   it("incluye solo las revisiones que fallaron, con su detalle", () => {
     const fb = feedbackFromCheck([
-      { name: "Mesa ordenada", ok: true, detail: "todo está en commits" },
+      { name: "Worktree limpio", ok: true, detail: "todo está en commits" },
       { name: "Commits convencionales", ok: false, detail: 'no cumplen "tipo: descripción":\n  abc123 agregar resta' },
       { name: "test", ok: false, skipped: true, detail: "no se corrió" },
     ]);
     expect(fb).toContain("### ✗ Commits convencionales");
     expect(fb).toContain("abc123 agregar resta");
-    expect(fb).not.toContain("Mesa ordenada");
+    expect(fb).not.toContain("Worktree limpio");
     expect(fb).not.toContain("no se corrió");
     expect(fb).toContain("No empieces de cero");
   });

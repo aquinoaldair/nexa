@@ -1,15 +1,15 @@
-// `nexa task open <nombre>`: el plano aprobado se hace oficial en la forja (GitHub o GitLab).
+// `nexa task open <nombre>`: abre el task de una spec aprobada en la forja (GitHub o GitLab).
 //
 //   A. Revisar TODO lo que puede fallar, sin tocar nada  (si algo está mal, no queda nada a medias)
 //   B. Crear el issue                                    (el primer cambio en GitHub: de aquí sale el número)
-//   C. Mesa de trabajo: rama + worktree desde origin/<base>
-//   D. Archivar el plano en specs/<n>-<nombre>/, commit y push
-//   E. Poner en el issue el link al plano archivado
-//   F. Tirar el borrador: ya es oficial
-//   G. Preparar la mesa con commands.setup (si está configurado)
+//   C. Rama y worktree desde origin/<base>
+//   D. Archivar la spec en specs/<n>-<nombre>/, commit y push
+//   E. Poner en el issue el link a la spec archivada
+//   F. Tirar el borrador: el task ya está abierto
+//   G. Preparar el worktree con commands.setup (si está configurado)
 //
-// setup va al final a propósito: si falla, el task ya es oficial y no hay que deshacer nada en
-// GitHub; solo arreglas lo que falló y corres `nexa task setup` dentro de la mesa.
+// setup va al final a propósito: si falla, el task ya está abierto y no hay que deshacer nada en
+// GitHub; solo arreglas lo que falló y corres `nexa task setup` dentro del worktree.
 // No usa IA: todo es git, la CLI de la forja (gh o glab) y código de nexa.
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -38,31 +38,31 @@ export function runTaskOpen(slug: string): void {
   if (!existsSync(draft.spec)) {
     const available = listDrafts(root);
     throw new NexaError(
-      `No existe el plano ${draft.rel.spec}.\n` +
+      `No existe la spec ${draft.rel.spec}.\n` +
         (available.length ? `  Borradores disponibles: ${available.join(", ")}` : "  No hay borradores: crea uno con nexa task new"),
     );
   }
   const specText = readFileSync(draft.spec, "utf8");
   const check = checkSpec(specText, { e2e: config.commands.e2e });
   if (!check.ok) {
-    throw new NexaError(`check-spec rechaza el plano (${check.errors.length} errores). Revísalo con: nexa check-spec ${draft.rel.spec}`);
+    throw new NexaError(`check-spec rechaza la spec (${check.errors.length} errores). Revísala con: nexa check-spec ${draft.rel.spec}`);
   }
-  ok(`Plano aprobado por check-spec: ${check.title}`);
+  ok(`Spec aprobada por check-spec: ${check.title}`);
 
   // ¿Dónde viven los issues y los PRs, y nexa tiene acceso? (GitHub o GitLab, por el remoto origin)
   const forge = openForge(root, config.forge);
   const repoUrl = forge.repoUrl();
   ok(`Repo en ${forge.name}: ${repoUrl}`);
 
-  // La rama base, recién traída del remoto: la mesa del task parte de ahí, no de tu carpeta.
+  // La rama base, recién traída del remoto: el worktree del task parte de ahí, no de tu carpeta.
   run("git", ["fetch", "--quiet", "origin", base], { cwd: root });
   ok(`Base actualizada: origin/${base}`);
 
-  // ¿Este borrador ya se abrió antes? Buscamos cualquier rama task/<n>-<nombre> o su mesa.
+  // ¿Este borrador ya se abrió antes? Buscamos cualquier rama task/<n>-<nombre> o su worktree.
   const existing = tryRun("git", ["branch", "--all", "--list", `*task/*-${slug}`], { cwd: root });
   if (existing) throw new NexaError(`Ya existe una rama para este task:\n  ${existing}`);
   const tableTaken = existsSync(worksRoot(root)) && readdirSync(worksRoot(root)).some((d) => d.endsWith(`-${slug}`));
-  if (tableTaken) throw new NexaError(`Ya existe una mesa de trabajo para "${slug}" en ${worksRoot(root)}`);
+  if (tableTaken) throw new NexaError(`Ya existe un worktree para "${slug}" en ${worksRoot(root)}`);
   ok("No hay otro task con ese nombre");
 
   // ---------- B. Crear el issue ----------
@@ -72,28 +72,28 @@ export function runTaskOpen(slug: string): void {
 
   // Desde aquí ya existe algo en la forja. Si algo falla, decimos exactamente qué quedó hecho.
   try {
-    // ---------- C. Mesa de trabajo ----------
+    // ---------- C. Rama y worktree ----------
     mkdirSync(worksRoot(root), { recursive: true });
     run("git", ["worktree", "add", "--quiet", "-b", names.branch, names.worktree, `origin/${base}`], { cwd: root });
-    ok(`Mesa de trabajo: ${names.worktree} (rama ${names.branch})`);
+    ok(`Worktree: ${names.worktree} (rama ${names.branch})`);
 
-    // ---------- D. Archivar el plano ----------
+    // ---------- D. Archivar la spec ----------
     const target = join(names.worktree, names.specsDir);
     mkdirSync(target, { recursive: true });
     copyFileSync(draft.spec, join(target, "spec.md"));
     if (existsSync(draft.interview)) copyFileSync(draft.interview, join(target, "entrevista.md"));
     run("git", ["add", names.specsDir], { cwd: names.worktree });
     // Conventional Commits: encabezado corto "tipo(scope): descripción"; el título completo va en el cuerpo.
-    run("git", ["commit", "--quiet", "-m", `docs(spec): plano del task #${number}`, "-m", check.title!], {
+    run("git", ["commit", "--quiet", "-m", `docs(spec): spec del task #${number}`, "-m", check.title!], {
       cwd: names.worktree,
     });
     run("git", ["push", "--quiet", "-u", "origin", names.branch], { cwd: names.worktree });
-    ok(`Plano archivado en ${names.specsDir}/ y subido`);
+    ok(`Spec archivada en ${names.specsDir}/ y subido`);
 
-    // ---------- E. Link al plano en el issue ----------
+    // ---------- E. Link a la spec en el issue ----------
     const specUrl = forge.fileUrl(repoUrl, names.branch, `${names.specsDir}/spec.md`);
     forge.editIssue(number, { body: issueBody(specText, specUrl) });
-    ok("Issue actualizado con el link al plano");
+    ok("Issue actualizado con el link a la spec");
   } catch (e) {
     throw new NexaError(
       `${(e as Error).message}\n\n` +
@@ -107,24 +107,24 @@ export function runTaskOpen(slug: string): void {
 
   // ---------- F. Tirar el borrador ----------
   rmSync(draft.dir, { recursive: true, force: true });
-  ok("Borrador eliminado (ya es oficial)");
+  ok("Borrador eliminado (el task ya está abierto)");
 
-  // ---------- G. Preparar la mesa ----------
+  // ---------- G. Preparar el worktree ----------
   const setupCmd = config.commands.setup;
   let setupFailed = false;
   if (setupCmd) {
-    console.log(`  · Preparando la mesa: ${setupCmd}`);
+    console.log(`  · Preparando el worktree: ${setupCmd}`);
     const r = runSetup(names.worktree, setupCmd, config.docker);
     setupFailed = !r.ok;
-    console.log(r.ok ? `  ✓ Mesa lista (${r.detail})` : `  ✗ ${r.detail}`);
+    console.log(r.ok ? `  ✓ Worktree listo (${r.detail})` : `  ✗ ${r.detail}`);
   }
 
   console.log(`\n✓ Task #${number} abierto: ${check.title}`);
   console.log(`  Issue: ${issueUrl}`);
-  console.log(`  Mesa:  ${names.worktree}`);
+  console.log(`  Worktree:  ${names.worktree}`);
   if (setupFailed) {
-    console.log(`\n⚠ La mesa no quedó lista: setup falló.`);
-    console.log(`  Arregla lo que falló y, dentro de la mesa, corre: nexa task setup`);
+    console.log(`\n⚠ El worktree no quedó listo: setup falló.`);
+    console.log(`  Arregla lo que falló y, dentro del worktree, corre: nexa task setup`);
     console.log(`  Después: nexa task run ${number}`);
     process.exitCode = 1;
     return;

@@ -1,4 +1,4 @@
-// `nexa task clean [numero]`: quita los tasks terminados (mesa de trabajo, rama local y rama remota).
+// `nexa task clean [numero]`: quita los tasks terminados (worktree, rama local y rama remota).
 //
 //   sin número   limpia los tasks cuyo PR ya se unió: su trabajo está a salvo en la rama base
 //   con número   también uno cerrado sin unir o sin PR (su trabajo se pierde; pide confirmación)
@@ -63,12 +63,12 @@ export async function runTaskClean(numero: string | undefined, opts: Options): P
     return;
   }
 
-  // Estás parado dentro de una mesa que se va a borrar: no se puede.
+  // Estás parado dentro de un worktree que se va a borrar: no se puede.
   const cwd = process.cwd();
   const inside = (t: TaskState) => t.worktree !== null && (cwd === t.worktree || cwd.startsWith(t.worktree + sep));
   const decisions = tasks.map((t): [TaskState, CleanDecision] => {
     const d = decideClean(t, explicit !== null, label);
-    return d.clean && inside(t) ? [t, { ...d, clean: false, reason: `estás dentro de su mesa: sal a ${root}` }] : [t, d];
+    return d.clean && inside(t) ? [t, { ...d, clean: false, reason: `estás dentro de su worktree: sal a ${root}` }] : [t, d];
   });
 
   console.log("Tasks en este repo\n");
@@ -86,7 +86,7 @@ export async function runTaskClean(numero: string | undefined, opts: Options): P
 
   console.log("\nSe va a borrar:");
   for (const t of chosen) {
-    if (t.worktree) console.log(`  - la mesa de trabajo  ${relative(root, t.worktree) || t.worktree}`);
+    if (t.worktree) console.log(`  - el worktree  ${relative(root, t.worktree) || t.worktree}`);
     if (t.localSha) console.log(`  - la rama local       ${t.branch}`);
     if (t.remote) console.log(`  - la rama remota     ${t.branch}`);
   }

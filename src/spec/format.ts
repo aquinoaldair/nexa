@@ -1,4 +1,4 @@
-// La descripción del formato del spec que recibe el dibujante (spec_writer).
+// La descripción del formato de la spec que recibe el redactor (spec_writer).
 // Se GENERA a partir de las mismas listas que usa check-spec (check.ts): así lo que se le pide
 // a la IA y lo que check-spec revisa nunca pueden contradecirse.
 
@@ -10,7 +10,7 @@ export function specFormatDescription(e2e?: string): string {
   const required = REQUIRED_SECTIONS.map((s) => `## ${s}`).join("\n");
   const recommended = RECOMMENDED_SECTIONS.map((s) => `## ${s}`).join("\n");
 
-  return `El spec es un archivo Markdown con estas partes, en este orden:
+  return `La spec es un archivo Markdown con estas partes, en este orden:
 
 \`\`\`markdown
 # <Título: qué se va a hacer, en una línea>

@@ -21,7 +21,7 @@ export const laravel: Recipe = {
     return {
       label: `Laravel${major !== undefined ? ` ${major}` : ""}`,
       setup: ["composer install"],
-      // La mesa arma su .env desde .env.example, con su propia llave (necesita vendor/).
+      // El worktree arma su .env desde .env.example, con su propia llave (necesita vendor/).
       envSetup: project.has(".env.example") ? ["cp .env.example .env", "php artisan key:generate"] : undefined,
       tools: ["php", "composer"],
       test,

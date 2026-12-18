@@ -35,7 +35,7 @@ describe("fingerprint", () => {
 describe("setupReason y runSetup", () => {
   it("pide setup si nunca corrió, y ya no después de correrlo", () => {
     const dir = repo();
-    expect(setupReason(dir, INSTALL)).toBe("nunca corrió en esta mesa");
+    expect(setupReason(dir, INSTALL)).toBe("nunca corrió en este worktree");
     expect(runSetup(dir, INSTALL).ok).toBe(true);
     expect(existsSync(join(dir, "node_modules", "x"))).toBe(true);
     expect(setupReason(dir, INSTALL)).toBeNull();
@@ -54,7 +54,7 @@ describe("setupReason y runSetup", () => {
     const r = runSetup(dir, "echo 'no hay red' >&2; exit 3");
     expect(r.ok).toBe(false);
     expect(r.detail).toContain("falló (código 3)");
-    expect(setupReason(dir, "echo 'no hay red' >&2; exit 3")).toBe("nunca corrió en esta mesa");
+    expect(setupReason(dir, "echo 'no hay red' >&2; exit 3")).toBe("nunca corrió en este worktree");
   });
 
   it("falla si deja archivos que git no ignora", () => {
@@ -65,13 +65,13 @@ describe("setupReason y runSetup", () => {
     expect(r.detail).toContain(".gitignore");
   });
 
-  it("dentro de una mesa, $NEXA_REPO_ROOT apunta a tu carpeta principal", () => {
+  it("dentro de un worktree, $NEXA_REPO_ROOT apunta a tu carpeta principal", () => {
     const main = repo();
     writeFileSync(join(main, ".env"), "APP_KEY=secreto\n");
-    const mesa = join(mkdtempSync(join(tmpdir(), "nexa-mesa-")), "1-x");
-    git(main, "worktree", "add", "--quiet", "-b", "task/1-x", mesa);
-    expect(existsSync(join(mesa, ".env"))).toBe(false); // la mesa nace sin .env
-    expect(runSetup(mesa, 'cp "$NEXA_REPO_ROOT/.env" .env').ok).toBe(true);
-    expect(readFileSync(join(mesa, ".env"), "utf8")).toBe("APP_KEY=secreto\n");
+    const worktree = join(mkdtempSync(join(tmpdir(), "nexa-worktree-")), "1-x");
+    git(main, "worktree", "add", "--quiet", "-b", "task/1-x", worktree);
+    expect(existsSync(join(worktree, ".env"))).toBe(false); // el worktree nace sin .env
+    expect(runSetup(worktree, 'cp "$NEXA_REPO_ROOT/.env" .env').ok).toBe(true);
+    expect(readFileSync(join(worktree, ".env"), "utf8")).toBe("APP_KEY=secreto\n");
   });
 });

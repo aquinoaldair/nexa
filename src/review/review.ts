@@ -1,6 +1,6 @@
-// El formulario del inspector y el veredicto. Lógica pura: no ejecuta nada.
+// El formulario del revisor y el veredicto. Lógica pura: no ejecuta nada.
 //
-// El inspector NO decide si pasa. Llena un formulario (criterio por criterio, con evidencia)
+// El revisor NO decide si pasa. Llena un formulario (criterio por criterio, con evidencia)
 // y nexa calcula el veredicto con reglas fijas:
 //   PASA  ⇔  todos los criterios cumplen  y  ningún hallazgo bloquea
 
@@ -40,7 +40,7 @@ export type Evaluation =
       suggestions: Finding[];
     };
 
-// Revisa el formulario contra los criterios del plano y, si está bien llenado, calcula el veredicto.
+// Revisa el formulario contra los criterios de la spec y, si está bien llenado, calcula el veredicto.
 export function evaluateReview(text: string, expectedIds: string[]): Evaluation {
   let raw: unknown;
   try {
@@ -58,13 +58,13 @@ export function evaluateReview(text: string, expectedIds: string[]): Evaluation 
   }
   const review = parsed.data;
 
-  // Reglas que el esquema no puede expresar: cubrir TODOS los criterios del plano, con evidencia.
+  // Reglas que el esquema no puede expresar: cubrir TODOS los criterios de la spec, con evidencia.
   const problems: string[] = [];
   const seen = new Map<string, number>();
   for (const c of review.criterios) seen.set(c.id, (seen.get(c.id) ?? 0) + 1);
   for (const id of expectedIds) if (!seen.has(id)) problems.push(`falta revisar ${id}`);
   for (const [id, n] of seen) {
-    if (!expectedIds.includes(id)) problems.push(`${id} no existe en el plano (los criterios son ${expectedIds.join(", ")})`);
+    if (!expectedIds.includes(id)) problems.push(`${id} no existe en la spec (los criterios son ${expectedIds.join(", ")})`);
     if (n > 1) problems.push(`${id} aparece ${n} veces; debe aparecer una sola`);
   }
   for (const c of review.criterios) {

@@ -1,4 +1,4 @@
-// `nexa check-spec <archivo>`: el revisor de formato del plano, desde la terminal.
+// `nexa check-spec <archivo>`: el revisor de formato de la spec, desde la terminal.
 // Código de salida: 0 = aprobado, 1 = rechazado. Así otros comandos (y scripts) pueden usarlo.
 
 import { existsSync, readFileSync } from "node:fs";

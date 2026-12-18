@@ -1,10 +1,10 @@
-// check-spec, el revisor de formato del plano: revisa un spec ya leído y devuelve errores (lo rechazan) y advertencias (solo avisan).
+// check-spec, el revisor de formato de la spec: revisa una spec ya leída y devuelve errores (la rechazan) y advertencias (solo avisan).
 // Son reglas fijas, sin IA: el mismo spec siempre da el mismo resultado.
 
 import { looksAutomatable } from "./browser.js";
 import { manualChecks, normalizeHeading, parseSpec, type ParsedSpec } from "./parse.js";
 
-// Si falta una, el spec se rechaza.
+// Si falta una, la spec se rechaza.
 export const REQUIRED_SECTIONS = ["Problema", "Qué debe hacer", "Criterios de aceptación", "Fuera de alcance"];
 // Si falta una, solo se advierte.
 export const RECOMMENDED_SECTIONS = ["Contexto del código", "Supuestos"];
@@ -124,7 +124,7 @@ export function checkParsed(spec: ParsedSpec, opts: CheckOptions = {}): CheckRes
     } else if (manual) {
       error(
         c.line,
-        `${label}: se comprueba ${manual.how}, y ni las pruebas ni el inspector pueden hacerlo. Reescríbelo para ` +
+        `${label}: se comprueba ${manual.how}, y ni las pruebas ni el revisor pueden hacerlo. Reescríbelo para ` +
           `que se compruebe con una prueba, un comando o leyendo el código; si de verdad solo lo puede ver ` +
           `una persona, pásalo a "## ${MANUAL_SECTION}" (ahí no es un criterio).`,
       );
@@ -141,7 +141,7 @@ export function checkParsed(spec: ParsedSpec, opts: CheckOptions = {}): CheckRes
 
   // --- Criterios sobre cómo está escrito el código, no sobre qué hace (solo advertencia) ---
   // "Cuando se lee app.js…": se comprueban leyendo archivos, y suelen terminar en pruebas frágiles
-  // que buscan texto en el código. Unos pocos están bien; muchos dicen que el plano describe el cómo.
+  // que buscan texto en el código. Unos pocos están bien; muchos dicen que la spec describe el cómo.
   const reading = spec.criteria.filter((c) => /^se (lee|leen|revisa|revisan|abre|abren)\b/i.test(c.cuando ?? ""));
   if (reading.length >= 3 && reading.length * 2 > spec.criteria.length) {
     warn(

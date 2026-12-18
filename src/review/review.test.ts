@@ -50,7 +50,7 @@ describe("evaluateReview: formularios mal llenados", () => {
     expect(!r.valid && r.problems[0]).toMatch(/no es JSON/);
   });
 
-  it("rechaza si falta un criterio del plano", () => {
+  it("rechaza si falta un criterio de la spec", () => {
     const r = evaluateReview(form({ criterios: [{ id: "CA-1", cumple: true, evidencia: "x" }] }), IDS);
     expect(!r.valid && r.problems).toContain("falta revisar CA-2");
   });

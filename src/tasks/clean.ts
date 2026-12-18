@@ -1,6 +1,6 @@
 // Piezas puras de `nexa task clean`: qué task se limpia y por qué. No ejecutan nada.
 //
-// Limpiar un task es quitar su mesa de trabajo (el worktree), su rama local y su rama en GitHub.
+// Limpiar un task es quitar su worktree, su rama local y su rama en GitHub.
 // El trabajo ya está a salvo cuando su PR se unió; en cualquier otro caso se pierde algo, así que
 // esos solo se limpian si los pides por número, y nunca si hay algo que no está en GitHub.
 
@@ -16,8 +16,8 @@ export interface TaskState {
   branch: string; // task/1-inertia
   number: number;
   slug: string;
-  worktree: string | null; // la mesa de trabajo, si existe
-  dirty: boolean; // la mesa tiene cambios sin commit
+  worktree: string | null; // el worktree, si existe
+  dirty: boolean; // el worktree tiene cambios sin commit
   localSha: string | null; // la rama local, si existe
   remote: boolean; // la rama existe en GitHub
   pr: TaskPr | null;
@@ -41,7 +41,7 @@ export function decideClean(t: TaskState, explicit: boolean, label = "PR"): Clea
 
   // Lo que nunca se borra: algo que solo existe en tu máquina, o un PR que sigue vivo.
   if (t.pr?.state === "OPEN") return { clean: false, status, reason: `el ${label} sigue abierto: únelo o ciérralo primero` };
-  if (t.dirty) return { clean: false, status, reason: "la mesa tiene cambios sin commit" };
+  if (t.dirty) return { clean: false, status, reason: "el worktree tiene cambios sin commit" };
   if (t.pr && t.localSha && t.localSha !== t.pr.headSha) {
     return { clean: false, status, reason: `la rama local tiene commits que no están en el ${label}` };
   }
@@ -52,7 +52,7 @@ export function decideClean(t: TaskState, explicit: boolean, label = "PR"): Clea
   return { clean: false, status, reason: `si ya no lo quieres: nexa task clean ${t.number}` };
 }
 
-// De `git worktree list --porcelain`: la carpeta principal (la primera) y la mesa de cada rama.
+// De `git worktree list --porcelain`: la carpeta principal (la primera) y el worktree de cada rama.
 export function parseWorktrees(porcelain: string): { main: string | null; byBranch: Map<string, string> } {
   const byBranch = new Map<string, string>();
   let main: string | null = null;

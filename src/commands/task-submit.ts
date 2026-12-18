@@ -1,7 +1,7 @@
-// `nexa task submit`: entregar el trabajo. Se corre dentro de la mesa de trabajo del task.
+// `nexa task submit`: entregar el trabajo. Se corre dentro del worktree del task.
 //
-//   1. Control de calidad sin IA (task check). Si no pasa, no se molesta al inspector.
-//   2. El inspector (rol reviewer) revisa contra el plano y llena un formulario.
+//   1. Control de calidad sin IA (task check). Si no pasa, no se molesta al revisor.
+//   2. El revisor (rol reviewer) revisa contra la spec y llena un formulario.
 //      nexa revisa el formulario y calcula el veredicto: PASA o NO PASA.
 //   3. Publicar: sube EXACTAMENTE el commit revisado y abre (o actualiza) el PR que cierra el issue.
 //      nexa nunca une el PR ni usa --force: eso lo decides tú.
@@ -33,9 +33,9 @@ const MAX_CORRECTIONS = 2; // si el formulario viene mal llenado, se le pide cor
 
 export type PassedEvaluation = Extract<Evaluation, { valid: true }>;
 
-// Todo lo que hace falta saber de un task, a partir de su mesa de trabajo.
+// Todo lo que hace falta saber de un task, a partir de su worktree.
 export interface TaskContext {
-  root: string; // la mesa de trabajo
+  root: string; // el worktree
   config: ResolvedConfig;
   number: number;
   slug: string;
@@ -47,18 +47,18 @@ export interface TaskContext {
 export function taskContext(root: string): TaskContext {
   const branch = run("git", ["branch", "--show-current"], { cwd: root });
   const task = parseTaskBranch(branch);
-  if (!task) throw new NexaError(`La rama "${branch}" no es task/<n>-<nombre>. Entra a la mesa de trabajo del task.`);
+  if (!task) throw new NexaError(`La rama "${branch}" no es task/<n>-<nombre>. Entra al worktree del task.`);
   const specRel = join("specs", `${task.number}-${task.slug}`, "spec.md");
-  if (!existsSync(join(root, specRel))) throw new NexaError(`No encuentro el plano del task en ${specRel}`);
+  if (!existsSync(join(root, specRel))) throw new NexaError(`No encuentro la spec del task en ${specRel}`);
   const config = loadConfig(root);
   const spec = checkSpec(readFileSync(join(root, specRel), "utf8"), { e2e: config.commands.e2e });
-  if (!spec.ok) throw new NexaError(`El plano archivado no pasa check-spec. Revísalo con: nexa check-spec ${specRel}`);
+  if (!spec.ok) throw new NexaError(`La spec archivada no pasa check-spec. Revísala con: nexa check-spec ${specRel}`);
   return { root, config, number: task.number, slug: task.slug, branch, specRel, spec };
 }
 
 export async function runTaskSubmit(): Promise<void> {
   const root = findRepoRoot();
-  if (!root) throw new NexaError("No estás dentro de un repo git. Corre esto dentro de la mesa de trabajo de un task.");
+  if (!root) throw new NexaError("No estás dentro de un repo git. Corre esto dentro del worktree de un task.");
 
   console.log("1. Control de calidad (task check)");
   const check = checkTask(root, printLine);
@@ -78,7 +78,7 @@ export async function runTaskSubmit(): Promise<void> {
     console.log(`  Formulario completo: ${join(NEXA_DIR, "review", `${check.sha}.json`)}`);
     return;
   }
-  console.log(`\n✓ PASA · commit ${check.sha.slice(0, 7)} revisado por el inspector`);
+  console.log(`\n✓ PASA · commit ${check.sha.slice(0, 7)} revisado por el revisor`);
 
   console.log("\n3. Publicar");
   const prUrl = await publishWork(ctx, check, evaluation);
@@ -88,15 +88,15 @@ export async function runTaskSubmit(): Promise<void> {
 }
 
 export function reviewerLabel(ctx: TaskContext): string {
-  return `Inspector (${roleLabel(ctx.config, "reviewer", "headless")})`;
+  return `Revisor (${roleLabel(ctx.config, "reviewer", "headless")})`;
 }
 
-// ---------- 2. El inspector ----------
+// ---------- 2. El revisor ----------
 // Devuelve un formulario bien llenado (con veredicto) o lanza un error si no se pudo.
 export async function reviewWork(ctx: TaskContext, sha: string): Promise<PassedEvaluation> {
   const { root, config, specRel, spec } = ctx;
 
-  // Lo que el inspector va a leer: los cambios respecto a la base, preparados por nexa
+  // Lo que el revisor va a leer: los cambios respecto a la base, preparados por nexa
   // (con la llave "write" la IA puede leer y escribir, pero no correr comandos como git diff).
   const reviewDirRel = join(NEXA_DIR, "review");
   mkdirSync(join(root, reviewDirRel), { recursive: true });
@@ -111,21 +111,21 @@ export async function reviewWork(ctx: TaskContext, sha: string): Promise<PassedE
 
   for (let attempt = 0; attempt <= MAX_CORRECTIONS; attempt++) {
     const prompt = renderPrompt("reviewer", {
-      archivo_plano: specRel,
+      archivo_spec: specRel,
       archivo_cambios: diffRel,
       archivo_revision: formRel,
       criterios: spec.criteria.join(", "),
       correcciones: attempt === 0 ? "" : correctionsBlock(formRel, problems),
     });
-    console.log(attempt === 0 ? "  ▶ Revisando contra el plano..." : `  ▶ Corrigiendo el formulario (intento ${attempt + 1})...`);
+    console.log(attempt === 0 ? "  ▶ Revisando contra la spec..." : `  ▶ Corrigiendo el formulario (intento ${attempt + 1})...`);
     const started = Date.now();
     const r = await runAgent(config, "reviewer", prompt, { mode: "headless", cwd: root, timeoutMs: REVIEWER_TIMEOUT_MS });
 
-    // ¿Tocó algo? Entonces su revisión no vale: el inspector solo mira.
+    // ¿Tocó algo? Entonces su revisión no vale: el revisor solo mira.
     const touched = newChanges(before, gitChanges(root));
     if (touched.length) {
       throw new NexaError(
-        `El inspector modificó archivos del proyecto, así que su revisión se anula:\n` +
+        `El revisor modificó archivos del proyecto, así que su revisión se anula:\n` +
           touched.map((l) => `    ${l}`).join("\n") +
           `\n  nexa no deshace nada por su cuenta: revisa esos cambios (git diff) y descártalos si no son tuyos.`,
       );
@@ -134,7 +134,7 @@ export async function reviewWork(ctx: TaskContext, sha: string): Promise<PassedE
       throw new NexaError("Hubo commits durante la revisión, así que se anula. Revisa el historial (git log) y vuelve a intentar.");
     }
     if (r.exitCode !== 0) {
-      throw new NexaError(`El inspector terminó con error (código ${r.exitCode}):\n  ${r.stderr.trim().split("\n").slice(-5).join("\n  ")}`);
+      throw new NexaError(`El revisor terminó con error (código ${r.exitCode}):\n  ${r.stderr.trim().split("\n").slice(-5).join("\n  ")}`);
     }
 
     const formPath = join(root, formRel);
@@ -148,7 +148,7 @@ export async function reviewWork(ctx: TaskContext, sha: string): Promise<PassedE
     problems.forEach((p) => console.log(`      - ${p}`));
   }
 
-  throw new NexaError(`El inspector no llenó bien el formulario después de ${MAX_CORRECTIONS} correcciones. Vuelve a intentar.`);
+  throw new NexaError(`El revisor no llenó bien el formulario después de ${MAX_CORRECTIONS} correcciones. Vuelve a intentar.`);
 }
 
 // ---------- 3. Publicar ----------
@@ -220,7 +220,7 @@ export function printReview(e: PassedEvaluation, pad = "  ") {
   };
   show("Hallazgos que bloquean", e.blocking);
   show("Sugerencias (opcionales)", e.suggestions);
-  console.log(`\n${pad}Resumen del inspector: ${oneLine(e.review.resumen)}`);
+  console.log(`\n${pad}Resumen del revisor: ${oneLine(e.review.resumen)}`);
 }
 
 function correctionsBlock(formRel: string, problems: string[]): string {

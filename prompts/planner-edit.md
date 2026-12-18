@@ -4,9 +4,9 @@ Lo acordado hasta hoy está en:
 
 `{{archivo_entrevista}}`
 
-Y el plano (spec) que salió de ahí, si existe, está en:
+Y la spec que salió de ahí, si existe, está en:
 
-`{{archivo_plano}}`
+`{{archivo_spec}}`
 
 ## Antes de preguntar, lee
 

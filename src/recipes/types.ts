@@ -24,7 +24,7 @@ export interface Contribution {
   label: string; // cómo se te dice qué se reconoció: "Laravel 12", "Vue + Vite (npm)"
   // Las herramientas (Docker, pruebas de navegador) se listan después de los stacks.
   kind?: "stack" | "tool";
-  setup?: string[]; // pasos para preparar la mesa, en orden
+  setup?: string[]; // pasos para preparar el worktree, en orden
   envSetup?: string[]; // pasos que arman el .env; van al final del setup (pueden necesitar las dependencias)
   tools?: string[]; // programas que deben estar en tu máquina (para avisarte si faltan)
   build?: string;
@@ -44,7 +44,7 @@ export interface Contribution {
   // que empiezan con ellos corren ahí, con {docker}: el mismo PHP que producción, no el de tu máquina.
   containerBins?: string[];
   // Extensiones de PHP que pide el proyecto (y qué paquete pide cada una). nexa revisa si tu PHP las
-  // tiene: sin ellas, `composer install` falla en la mesa.
+  // tiene: sin ellas, `composer install` falla en el worktree.
   phpExtensions?: PhpExtension[];
 }
 
@@ -62,7 +62,7 @@ export interface PhpExtension {
   neededBy: string; // "openspout/openspout" o "el proyecto"
 }
 
-// Cómo reinstalar las dependencias del stack cuando cambian sus archivos (en la mesa de cada task y
+// Cómo reinstalar las dependencias del stack cuando cambian sus archivos (en el worktree de cada task y
 // en el aviso del PR para tu carpeta principal).
 export interface Installer {
   files: string[]; // si cambia cualquiera de estos (en la raíz del proyecto)...

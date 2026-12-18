@@ -6,12 +6,12 @@
 // resuelve versiones para el PHP de la imagen, no para el de tu máquina.
 //
 // Lo difícil lo pone nexa, para que .nexa.yml quede legible:
-//   - la mesa del task montada en la carpeta de trabajo de la imagen ("$PWD", no tu carpeta principal);
+//   - el worktree del task montado en la carpeta de trabajo de la imagen ("$PWD", no tu carpeta principal);
 //   - tu usuario (-u): lo que se genere queda a tu nombre y `task clean` lo puede borrar;
 //   - sin el entrypoint de la imagen: suele preparar el servidor (permisos de storage para php-fpm) y,
 //     corriendo con tu usuario, puede fallar. `entrypoint: true` lo deja si la imagen lo necesita;
 //   - HOME en /tmp (tu usuario no tiene casa dentro de la imagen) y la caché de composer de tu
-//     máquina, para no descargar todo en cada mesa.
+//     máquina, para no descargar todo en cada worktree.
 
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";

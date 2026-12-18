@@ -1,5 +1,5 @@
-// Leer un spec (Markdown) y convertirlo en piezas: título, secciones y criterios de aceptación.
-// Aquí NO se decide si el spec está bien o mal; eso lo hace check.ts. Separar "leer" de "juzgar"
+// Leer una spec (Markdown) y convertirla en piezas: título, secciones y criterios de aceptación.
+// Aquí NO se decide si la spec está bien o mal; eso lo hace check.ts. Separar "leer" de "juzgar"
 // hace que cada parte sea más simple y más fácil de probar.
 
 export interface Section {
@@ -137,7 +137,7 @@ function parseCriteria(section: Section): Criterion[] {
   return criteria;
 }
 
-// Una línea por criterio, para mostrar el plano de un vistazo: "CA-1  La primera visita…".
+// Una línea por criterio, para mostrar la spec de un vistazo: "CA-1  La primera visita…".
 export function criteriaOverview(spec: ParsedSpec): string[] {
   const width = Math.max(0, ...spec.criteria.map((c) => (c.id ?? "").length));
   return spec.criteria.map((c) => `${(c.id ?? "").padEnd(width)}  ${c.title}`.trim());

@@ -1,4 +1,4 @@
-// Correr los comandos del proyecto (los de .nexa.yml: setup, build, lint, test, e2e) dentro de una mesa.
+// Correr los comandos del proyecto (los de .nexa.yml: setup, build, lint, test, e2e) dentro de un worktree.
 //
 // Estos SÍ pasan por la terminal (shell): los escribiste tú (texto confiable) y pueden necesitar
 // cosas como "composer install && npm ci". Los prompts de IA, nunca.
@@ -17,7 +17,7 @@ export interface CommandResult {
   detail: string;
 }
 
-// El repo principal (tu carpeta), visto desde cualquier mesa: --git-common-dir apunta a su .git.
+// El repo principal (tu carpeta), visto desde cualquier worktree: --git-common-dir apunta a su .git.
 export function mainRepoRoot(cwd: string): string {
   return dirname(run("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd }));
 }
@@ -25,7 +25,7 @@ export function mainRepoRoot(cwd: string): string {
 // Corre un comando del proyecto en `cwd`. La salida completa queda en <logDir>/<name>.log.
 // Variables para el comando: NEXA_REPO_ROOT (tu carpeta principal), útil para copiar un .env:
 //   cp "$NEXA_REPO_ROOT/.env" .env
-// y PWD, la carpeta donde corre (la mesa del task).
+// y PWD, la carpeta donde corre (el worktree del task).
 // docker: la sección `docker:` de .nexa.yml, para cambiar {docker} por el docker run completo. Lo que
 // se te muestra es el comando tal como lo escribiste; el log guarda el que de verdad corrió.
 export function runProjectCommand(cwd: string, name: string, cmd: string, logDir: string, docker?: DockerRuntime): CommandResult {
@@ -43,7 +43,7 @@ export function runProjectCommand(cwd: string, name: string, cmd: string, logDir
     encoding: "utf8",
     timeout: COMMAND_TIMEOUT_MS,
     maxBuffer: 64 * 1024 * 1024,
-    // PWD explícito: comandos como `docker run -v "$PWD":/app` deben montar ESTA carpeta (la mesa),
+    // PWD explícito: comandos como `docker run -v "$PWD":/app` deben montar ESTA carpeta (el worktree),
     // no la carpeta desde donde se lanzó nexa.
     // NEXA_DOCKER_NETWORK: la red de Docker de los comandos (con services:, la de la copia del task),
     // para scripts que lanzan sus propios contenedores, como unas pruebas de navegador.

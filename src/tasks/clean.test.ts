@@ -46,7 +46,7 @@ describe("decideClean", () => {
 });
 
 describe("parseWorktrees", () => {
-  it("lee la carpeta principal y la mesa de cada rama", () => {
+  it("lee la carpeta principal y el worktree de cada rama", () => {
     const out = `worktree /x/BinniTaxi
 HEAD 0623270
 branch refs/heads/main

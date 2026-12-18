@@ -1,10 +1,10 @@
-// Los nombres de un task oficial. Todo sale del número del issue y del nombre del borrador,
-// así no hace falta guardar estado aparte: `nexa task run 1` podrá encontrar su rama y su mesa
+// Los nombres de un task abierto. Todo sale del número del issue y del nombre del borrador,
+// así no hace falta guardar estado aparte: `nexa task run 1` podrá encontrar su rama y su worktree
 // con solo el número.
 //
 //   rama        task/1-mostrar-quien-va-ganando
-//   mesa        ~/personal/marcador-demo-tasks/1-mostrar-quien-va-ganando/
-//   plano       specs/1-mostrar-quien-va-ganando/spec.md   (dentro de la rama)
+//   worktree        ~/personal/marcador-demo-tasks/1-mostrar-quien-va-ganando/
+//   spec       specs/1-mostrar-quien-va-ganando/spec.md   (dentro de la rama)
 
 import { basename, dirname, join } from "node:path";
 
@@ -22,7 +22,7 @@ export function taskNames(repoRoot: string, number: number, slug: string): TaskN
     number,
     id,
     branch: `task/${id}`,
-    // Las mesas viven AL LADO del repo, no dentro: así no ensucian tu carpeta ni tu git status.
+    // Los worktrees viven AL LADO del repo, no dentro: así no ensucian tu carpeta ni tu git status.
     worktree: join(worksRoot(repoRoot), id),
     specsDir: join("specs", id),
   };
@@ -40,10 +40,10 @@ export function issueNumberFromUrl(url: string): number {
   return Number(m[1]);
 }
 
-// El cuerpo del issue: el plano completo, más una nota de dónde quedó archivado.
+// El cuerpo del issue: la spec completa, más una nota de dónde quedó archivada.
 export function issueBody(specText: string, specUrl?: string): string {
   const where = specUrl
-    ? `📐 Plano archivado en [${specUrl.split("/blob/")[1] ?? specUrl}](${specUrl}).`
-    : "📐 El plano se está archivando en su rama…";
+    ? `📐 Spec archivada en [${specUrl.split("/blob/")[1] ?? specUrl}](${specUrl}).`
+    : "📐 La spec se está archivando en su rama…";
   return `${specText.trim()}\n\n---\n${where}\n\n_Creado con nexa._\n`;
 }

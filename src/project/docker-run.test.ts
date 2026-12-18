@@ -4,7 +4,7 @@ import { coderDockerRule, dockerPrefix, expandDocker } from "./docker-run.js";
 const ficein = { image: "ficein-app:php8.3.14", workdir: "/var/www" };
 
 describe("{docker}", () => {
-  it("el docker run: tu usuario, la mesa montada, sin entrypoint, HOME y la caché de composer", () => {
+  it("el docker run: tu usuario, el worktree montado, sin entrypoint, HOME y la caché de composer", () => {
     expect(dockerPrefix(ficein)).toBe(
       'docker run --rm --entrypoint= -u "$(id -u):$(id -g)" -e HOME=/tmp -e COMPOSER_CACHE_DIR=/tmp/composer-cache ' +
         '-v "$HOME/.cache/composer":/tmp/composer-cache -v "$PWD":/var/www -w /var/www ficein-app:php8.3.14',

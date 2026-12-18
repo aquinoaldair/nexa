@@ -3,7 +3,7 @@
 // Sin ellas, nadie en nexa "ve" la página: lo visual se le deja a la persona como revisión manual.
 // Con ellas, lo que una persona vería o haría en la página (que aparezca un texto, que un botón
 // abra un menú) también lo comprueba una prueba, y la revisión manual queda para los gustos.
-// Los textos viven aquí, juntos, para que el entrevistador, el dibujante, el coder y check-spec
+// Los textos viven aquí, juntos, para que el entrevistador, el redactor, el coder y check-spec
 // digan lo mismo.
 
 // El ejemplo que se repite en todos los textos: lo que cuenta como "se ve o se hace en la página".
@@ -18,7 +18,7 @@ export function plannerBrowserRule(e2e?: string): string {
   if (!e2e) {
     return (
       "Si algo solo se puede comprobar viéndolo (cómo se ve en el navegador, una animación), anótalo aparte como " +
-      "**revisión manual**: la hará la persona al revisar el PR, porque ni las pruebas ni el inspector abren un navegador."
+      "**revisión manual**: la hará la persona al revisar el PR, porque ni las pruebas ni el revisor abren un navegador."
     );
   }
   return (
@@ -29,11 +29,11 @@ export function plannerBrowserRule(e2e?: string): string {
   );
 }
 
-// Para el dibujante (spec-writer): una o dos viñetas de sus reglas.
+// Para el redactor (spec-writer): una o dos viñetas de sus reglas.
 export function specWriterBrowserRules(e2e?: string): string {
   if (!e2e) {
     return [
-      "- Ni las pruebas ni el inspector abren un navegador ni usan la app a mano.",
+      "- Ni las pruebas ni el revisor abren un navegador ni usan la app a mano.",
       "- Si en el resumen hay una verificación que solo una persona puede hacer (abrir la página en el navegador, revisar " +
         "la consola, ver una animación), busca el comportamiento que una prueba sí puede comprobar (por ejemplo: " +
         '"`GET /inertia` responde con el componente `InertiaPrueba` y la prop `mensaje`") y escríbelo como criterio; ' +
@@ -61,7 +61,7 @@ export function coderBrowserRule(e2e?: string): string {
   );
 }
 
-// Para la descripción del formato del plano (format.ts).
+// Para la descripción del formato de la spec (format.ts).
 export function formatManualBullet(manualSection: string, e2e?: string): string {
   if (!e2e) {
     return (
@@ -82,7 +82,7 @@ export function formatHowToCheck(e2e?: string): string {
     return (
       "Cada criterio describe QUÉ debe pasar (un comportamiento), no cómo está escrito el código, y se tiene que\n" +
       "poder comprobar SIN una persona: de preferencia con una prueba que ejecute el código, o con un comando del\n" +
-      "proyecto (build, lint, test). Ni las pruebas ni el inspector abren un navegador, miran la pantalla ni usan la\n" +
+      "proyecto (build, lint, test). Ni las pruebas ni el revisor abren un navegador, miran la pantalla ni usan la\n" +
       "app a mano: check-spec rechaza criterios que dependan de eso."
     );
   }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkSpec } from "./check.js";
 import { manualChecks, parseSpec } from "./parse.js";
 
-// Un spec completo y correcto. Cada test lo modifica para romper UNA regla.
+// Una spec completa y correcta. Cada test la modifica para romper UNA regla.
 const VALID = `# Mostrar el marcador durante la transmisión
 
 ## Problema
@@ -36,7 +36,7 @@ Quien se conecta tarde no sabe cómo va el partido.
 const messages = (r: ReturnType<typeof checkSpec>, level: "errors" | "warnings") => r[level].map((f) => f.message).join("\n");
 
 describe("checkSpec", () => {
-  it("aprueba un spec completo, sin errores ni advertencias", () => {
+  it("aprueba una spec completa, sin errores ni advertencias", () => {
     const r = checkSpec(VALID);
     expect(r.ok).toBe(true);
     expect(r.errors).toEqual([]);

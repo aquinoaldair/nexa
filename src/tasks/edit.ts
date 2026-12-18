@@ -14,8 +14,8 @@ export function editBlocker(number: number, pr: TaskPr | null, label = "PR"): st
   return null;
 }
 
-// Cambios sin commit en la mesa que NO son el plano ni la entrevista (de `git status --porcelain`).
-// Esos estorban: nexa va a hacer commit del plano nuevo y no debe llevarse nada más.
+// Cambios sin commit en el worktree que NO son la spec ni la entrevista (de `git status --porcelain`).
+// Esos estorban: nexa va a hacer commit de la spec nueva y no debe llevarse nada más.
 export function changesOutside(porcelain: string[], specsDir: string): string[] {
   const prefix = specsDir.replace(/\/$/, "") + "/";
   return porcelain.filter((l) => !porcelainPath(l).startsWith(prefix));

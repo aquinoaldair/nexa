@@ -1,13 +1,13 @@
-// `nexa task run <número>`: todo el ciclo con IA. nexa hace de jefe de obra:
+// `nexa task run <número>`: todo el ciclo con IA, coordinado por nexa:
 //
 //   por cada intento (máximo 5):
-//     1. El coder programa en la mesa de trabajo (sesión nueva, llave "full", con límite de tiempo)
-//     2. ¿Tocó el plano?            → se detiene en seco (el contrato solo lo cambias tú)
+//     1. El coder programa en el worktree (sesión nueva, llave "full", con límite de tiempo)
+//     2. ¿Tocó la spec?            → se detiene en seco (el contrato solo lo cambias tú)
 //     3. task check                → si no pasa, sus ✗ son las correcciones del siguiente intento
-//     4. El inspector              → si NO PASA, sus hallazgos son las correcciones
+//     4. El revisor                → si NO PASA, sus hallazgos son las correcciones
 //     5. PASA                      → publicar el PR y terminar
 //
-//   Si se agotan los intentos: se detiene sin PR y deja todo en la mesa para que tú decidas.
+//   Si se agotan los intentos: se detiene sin PR y deja todo en el worktree para que tú decidas.
 //
 // Cada intento deja una línea en el historial (<repo>/.nexa/historial.jsonl); ver nexa task history.
 
@@ -44,28 +44,28 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   const coderEffort = appliedEffort(coder, "headless");
 
   console.log(`Task #${number}: ${ctx.spec.title}`);
-  console.log(`  Mesa:   ${root}`);
+  console.log(`  Worktree:   ${root}`);
   console.log(`  Coder:  ${roleLabel(config, "coder", "headless")} (hasta ${minutes} min por intento, máximo ${MAX_ATTEMPTS} intentos)`);
 
-  // Antes del primer intento: la mesa debe tener sus dependencias, o el coder no puede ni correr las pruebas.
+  // Antes del primer intento: el worktree debe tener sus dependencias, o el coder no puede ni correr las pruebas.
   const setupCmd = config.commands.setup;
   const reason = setupCmd ? setupReason(root, setupCmd) : null;
   if (setupCmd && reason) {
-    console.log(`\n  · Preparando la mesa (${reason}): ${setupCmd}`);
+    console.log(`\n  · Preparando el worktree (${reason}): ${setupCmd}`);
     const r = runSetup(root, setupCmd, config.docker);
     if (!r.ok) {
-      throw new NexaError(`setup falló; el coder no puede trabajar en una mesa sin dependencias:\n  ${r.detail}\n  Arréglalo y corre nexa task setup dentro de la mesa.`);
+      throw new NexaError(`setup falló; el coder no puede trabajar en un worktree sin dependencias:\n  ${r.detail}\n  Arréglalo y corre nexa task setup dentro del worktree.`);
     }
-    console.log(`  ✓ Mesa lista (${r.detail})`);
+    console.log(`  ✓ Worktree listo (${r.detail})`);
   }
 
-  // La foto del plano: si cambia, el coder tocó el contrato.
+  // La foto de la spec: si cambia, el coder tocó el contrato.
   const specPath = join(root, ctx.specRel);
   const specOriginal = readFileSync(specPath, "utf8");
   const logDir = join(root, NEXA_DIR, "run");
   mkdirSync(logDir, { recursive: true });
 
-  // El historial: una línea por intento, en el repo principal para que sobreviva a la mesa.
+  // El historial: una línea por intento, en el repo principal para que sobreviva al worktree.
   const historyRoot = mainRepoRoot(root);
   const runStarted = new Date().toISOString();
   const record = (
@@ -106,7 +106,7 @@ export async function runTaskRun(numberArg: string): Promise<void> {
           numero: String(number),
           rama: ctx.branch,
           titulo: ctx.spec.title!,
-          archivo_plano: ctx.specRel,
+          archivo_spec: ctx.specRel,
           comandos: commandsList(ctx, docker),
           regla_docker: coderDockerRule(docker),
           regla_navegador: coderBrowserRule(ctx.config.commands.e2e),
@@ -138,10 +138,10 @@ export async function runTaskRun(numberArg: string): Promise<void> {
           );
         }
 
-        // ---------- 2. ¿Tocó el plano? ----------
+        // ---------- 2. ¿Tocó la spec? ----------
         if (!existsSync(specPath) || readFileSync(specPath, "utf8") !== specOriginal) {
           throw new NexaError(
-            `El coder modificó el plano (${ctx.specRel}). El contrato solo lo cambias tú, así que nexa se detiene.\n` +
+            `El coder modificó la spec (${ctx.specRel}). El contrato solo lo cambias tú, así que nexa se detiene.\n` +
               `  Revisa qué hizo con git diff y git log en ${root}, descarta ese cambio y vuelve a correr: nexa task run ${number}`,
           );
         }
@@ -155,7 +155,7 @@ export async function runTaskRun(numberArg: string): Promise<void> {
           continue;
         }
 
-        // ---------- 4. El inspector ----------
+        // ---------- 4. El revisor ----------
         console.log(`  ${reviewerLabel(ctx)}`);
         const reviewStarted = Date.now();
         const evaluation = await reviewWork(ctx, check.sha);
@@ -195,7 +195,7 @@ export async function runTaskRun(numberArg: string): Promise<void> {
     console.log(`\n✗ Se agotaron los ${MAX_ATTEMPTS} intentos sin pasar. No se abrió ${prLabel(root, ctx.config.forge)}.`);
     console.log(`  El trabajo quedó en: ${root}`);
     console.log(`  Lo último que falló: ${reportRel}`);
-    console.log("  Puedes corregirlo a mano y entregar con nexa task submit, o ajustar el plano si pedía algo imposible.");
+    console.log("  Puedes corregirlo a mano y entregar con nexa task submit, o ajustar la spec si pedía algo imposible.");
   } finally {
     releaseTaskServices(root, config.docker, String(number));
   }
@@ -214,7 +214,7 @@ function commandsList(ctx: TaskContext, docker: DockerRuntime | undefined): stri
   return cmds.length ? cmds.join("\n") : "   (este proyecto no tiene comandos configurados en .nexa.yml)";
 }
 
-// El tamaño del cambio contra la base, sin contar el plano. Si git no puede decirlo, se omite.
+// El tamaño del cambio contra la base, sin contar la spec. Si git no puede decirlo, se omite.
 function diffStats(root: string, baseBranch: string): DiffStats | undefined {
   try {
     return parseNumstat(run("git", ["diff", "--numstat", `origin/${baseBranch}...HEAD`, "--", ".", ":(exclude)specs"], { cwd: root }));

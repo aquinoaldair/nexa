@@ -1,9 +1,9 @@
-// `nexa task new "<idea>"`: de una idea a un plano (spec) aprobado por check-spec.
+// `nexa task new "<idea>"`: de una idea a una spec aprobada por check-spec.
 //
 //   1. borrador     .nexa/drafts/<slug>/  (y .nexa/ en .gitignore)
 //   2. entrevista   planner, INTERACTIVO: platica contigo y escribe entrevista.md
-//   3. dibujante    spec_writer, HEADLESS: lee la entrevista y escribe spec.md
-//   4. formato      check-spec; si rechaza, el dibujante corrige (máx. MAX_CORRECTIONS veces)
+//   3. redactor    spec_writer, HEADLESS: lee la entrevista y escribe spec.md
+//   4. formato      check-spec; si rechaza, el redactor corrige (máx. MAX_CORRECTIONS veces)
 //   5. resumen
 //   6. abrirlo       pregunta si corre `nexa task open` de una vez (--open / --no-open para no preguntar)
 //
@@ -58,13 +58,13 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
     }
     console.log(`= Reutilizando la entrevista de ${draft.rel.interview}`);
   } else {
-    // Un borrador sin resumen ni plano es una entrevista que no terminó: no hay nada que perder.
+    // Un borrador sin resumen ni spec es una entrevista que no terminó: no hay nada que perder.
     const abandoned = !hasContent(draft.interview) && !existsSync(draft.spec);
     if (existsSync(draft.dir) && !abandoned) {
       if (!opts.force) {
         throw new NexaError(
           `Ya existe el borrador ${draft.rel.dir}.\n` +
-            "  · Para volver a dibujar el plano con la misma entrevista: --reuse-interview\n" +
+            "  · Para volver a escribir la spec con la misma entrevista: --reuse-interview\n" +
             "  · Para empezar de cero (borra el borrador): --force",
         );
       }
@@ -82,7 +82,7 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
     await interview(config, root, idea, draft);
   }
 
-  // --- 3 y 4. Dibujante + check-spec, con correcciones ---
+  // --- 3 y 4. Redactor + check-spec, con correcciones ---
   const result = await drawSpec(config, root, draft);
 
   // --- 5. Resumen ---
@@ -92,17 +92,17 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
   await offerOpen(draft, result, opts.open);
 }
 
-// Es la última oportunidad de revisar el plano antes de que llegue a GitHub: por eso se pregunta.
+// Es la última oportunidad de revisar la spec antes de que llegue a GitHub: por eso se pregunta.
 // Si check-spec dejó advertencias, Enter es "no", para que las revises primero.
 export async function offerOpen(draft: DraftPaths, result: CheckResult, choice: boolean | undefined): Promise<void> {
   const next = `nexa task open ${draft.slug}`;
   let open = choice;
   if (open === undefined) {
     if (!process.stdin.isTTY) {
-      console.log(`  Siguiente: ${next}   (issue, rama y mesa de trabajo)`);
+      console.log(`  Siguiente: ${next}   (issue, rama y worktree)`);
       return;
     }
-    open = await confirm("\n¿Lo abro ya (issue, rama y mesa de trabajo)?", result.warnings.length === 0);
+    open = await confirm("\n¿Lo abro ya (issue, rama y worktree)?", result.warnings.length === 0);
   }
   if (!open) {
     console.log(`  Cuando quieras: ${next}`);
@@ -152,19 +152,19 @@ async function interview(config: ReturnType<typeof loadConfig>, root: string, id
   console.log(`\n✓ Entrevista guardada en ${draft.rel.interview}`);
 }
 
-// root: la carpeta donde trabaja el dibujante (tu proyecto, o la mesa de un task abierto).
+// root: la carpeta donde trabaja el redactor (tu proyecto, o el worktree de un task abierto).
 export async function drawSpec(config: ReturnType<typeof loadConfig>, root: string, draft: DraftPaths): Promise<CheckResult> {
   const agent = config.roles.spec_writer.agent;
   let corrections = "";
   let last: CheckResult | null = null;
 
   // Una sola foto del repo ANTES de empezar. Después de cada intento comparamos contra ella:
-  // el dibujante solo debería tocar su borrador (.nexa/ no aparece en git status).
+  // el redactor solo debería tocar su borrador (.nexa/ no aparece en git status).
   const baseline = gitChanges(root);
   const warned = new Set<string>();
 
   for (let attempt = 1; attempt <= MAX_CORRECTIONS + 1; attempt++) {
-    const label = attempt === 1 ? "escribiendo el plano" : `corrigiendo el plano (corrección ${attempt - 1}/${MAX_CORRECTIONS})`;
+    const label = attempt === 1 ? "escribiendo la spec" : `corrigiendo la spec (corrección ${attempt - 1}/${MAX_CORRECTIONS})`;
     console.log(`\n✎ ${agent} está ${label}... (trabaja solo; puede tardar unos minutos)`);
 
     const prompt = renderPrompt("spec-writer", {
@@ -199,7 +199,7 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
   }
 
   throw new NexaError(
-    `El plano sigue rechazado después de ${MAX_CORRECTIONS} correcciones.\n` +
+    `La spec sigue rechazada después de ${MAX_CORRECTIONS} correcciones.\n` +
       `  Puedes arreglarlo a mano en ${draft.rel.spec} y revisarlo con: nexa check-spec ${draft.rel.spec}`,
   );
 }
@@ -208,7 +208,7 @@ function describe(f: Finding): string {
   return f.line ? `línea ${f.line}: ${f.message}` : f.message;
 }
 
-// El bloque que se agrega al prompt del dibujante cuando check-spec rechaza su versión.
+// El bloque que se agrega al prompt del redactor cuando check-spec rechaza su versión.
 function correctionsBlock(draft: DraftPaths, problems: string[]): string {
   return [
     "",
@@ -227,19 +227,19 @@ function warnIfTouched(baseline: Set<string>, now: Set<string>, warned: Set<stri
   const touched = [...now].filter((l) => !baseline.has(l) && !warned.has(l) && !own(l));
   touched.forEach((l) => warned.add(l));
   if (touched.length) {
-    console.log("\n  ⚠ ATENCIÓN: el dibujante modificó archivos fuera de su borrador. Revísalos:");
+    console.log("\n  ⚠ ATENCIÓN: el redactor modificó archivos fuera de su borrador. Revísalos:");
     touched.forEach((l) => console.log(`    ${l}`));
   }
 }
 
-// El plano de un vistazo: título, criterios con su nombre, revisión manual y advertencias.
+// La spec de un vistazo: título, criterios con su nombre, revisión manual y advertencias.
 export function printSummary(draft: DraftPaths, result: CheckResult, opts: { footer?: boolean } = {}) {
   printPlan(draft, result);
   if (opts.footer !== false) printDraftFooter(draft);
 }
 
 function printPlan(draft: DraftPaths, result: CheckResult) {
-  console.log(`\n✓ Plano aprobado: ${result.title}`);
+  console.log(`\n✓ Spec aprobada: ${result.title}`);
   const parsed = parseSpec(readFileSync(draft.spec, "utf8"));
   console.log("  Criterios:");
   criteriaOverview(parsed).forEach((l) => console.log(`    ${l}`));
@@ -254,6 +254,6 @@ function printPlan(draft: DraftPaths, result: CheckResult) {
 function printDraftFooter(draft: DraftPaths) {
   console.log(`\n  Borrador: ${draft.rel.dir}/`);
   console.log(`    entrevista.md   el resumen de la plática`);
-  console.log(`    spec.md         el plano: revísalo, puedes editarlo a mano`);
+  console.log(`    spec.md         la spec: revísala, puedes editarla a mano`);
   console.log(`\n  Si lo editas, vuelve a revisarlo con: nexa check-spec ${draft.rel.spec}`);
 }

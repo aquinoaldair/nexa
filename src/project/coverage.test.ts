@@ -9,7 +9,7 @@ const laravelTests = { check: "test" as const, what: "Pruebas del servidor", tas
 describe("coverageSummary: el cierre de nexa init", () => {
   it("flujo completo: lo que gana con cada pieza, sin recomendaciones", () => {
     const t = text({ build: "npm run build", test: "php artisan test", e2e: "npm run e2e", lint: "vendor/bin/pint --test" });
-    expect(t).toContain("✓ test   cada criterio del plano se comprueba corriendo el código");
+    expect(t).toContain("✓ test   cada criterio de la spec se comprueba corriendo el código");
     expect(t).toContain("✓ e2e    lo que se ve y se hace en la página se comprueba en un navegador real");
     expect(t).toContain("Flujo completo");
     expect(t).not.toContain("nexa task new");

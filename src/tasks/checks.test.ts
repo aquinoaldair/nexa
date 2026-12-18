@@ -5,7 +5,7 @@ describe("isConventional", () => {
   it.each([
     "feat: agregar getLeader",
     "fix(score): no bajar de cero",
-    "docs(spec): plano del task #1",
+    "docs(spec): spec del task #1",
     "feat!: cambio que rompe compatibilidad",
     "chore(deps): actualizar vitest",
   ])("acepta %s", (s) => expect(isConventional(s)).toBe(true));

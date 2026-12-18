@@ -1,9 +1,9 @@
 // Cómo termina la entrevista, según dónde se hace.
 //
 //   En la terminal (nexa task new): nexa abre una sesión del planner; al terminar, la persona la cierra
-//   y nexa sigue solo con el dibujante.
+//   y nexa sigue solo con el redactor.
 //   En el chat (nexa task new --chat, lo usa la skill /nexa-new): la hace el agente con el que ya
-//   platicas, con la misma guía. Al terminar, ese agente corre lo que sigue: nexa dibuja el plano y
+//   platicas, con la misma guía. Al terminar, ese agente corre lo que sigue: nexa escribe la spec y
 //   el agente pregunta si se abre. Así aprovecha todo lo que ya se platicó en esa sesión.
 
 import { shellQuote } from "../project/coverage.js";
@@ -12,22 +12,22 @@ export function terminalClosing(file: string): string {
   return `Después dile a la persona, textualmente:\n\n"Listo, el resumen quedó en ${file}. Cierra esta sesión (por ejemplo con /exit) para que nexa continúe."`;
 }
 
-// El comando que dibuja el plano con la entrevista ya guardada.
+// El comando que escribe la spec con la entrevista ya guardada.
 export function drawCommand(slug: string, idea: string): string {
   return `nexa task new --slug ${slug} --reuse-interview --no-open ${shellQuote(idea)}`;
 }
 
 export function chatClosing(file: string, slug: string, idea: string): string {
   return [
-    `Después dile a la persona que el resumen quedó en ${file} y que nexa va a dibujar el plano. Corre, desde la carpeta del proyecto:`,
+    `Después dile a la persona que el resumen quedó en ${file} y que nexa va a escribir la spec. Corre, desde la carpeta del proyecto:`,
     "",
     `    ${drawCommand(slug, idea)}`,
     "",
-    "nexa escribe el plano a partir del resumen y revisa que tenga todas sus partes. Tarda unos minutos: dale tiempo de sobra (en segundo plano, si puedes) y no lo cortes.",
+    "nexa escribe la spec a partir del resumen y revisa que tenga todas sus partes. Tarda unos minutos: dale tiempo de sobra (en segundo plano, si puedes) y no lo cortes.",
     "",
-    "Al terminar, cuéntale a la persona lo que nexa imprimió: el título del plano, sus criterios de aceptación y las advertencias, si hay. No escribas tú el plano ni lo corrijas. Si nexa lo rechazó, dile por qué y lo que nexa propone.",
+    "Al terminar, cuéntale a la persona lo que nexa imprimió: el título de la spec, sus criterios de aceptación y las advertencias, si hay. No escribas tú la spec ni la corrijas. Si nexa la rechazó, dile por qué y lo que nexa propone.",
     "",
-    `Si el plano quedó aprobado, pregúntale si lo abre ya: eso crea el issue, la rama y la mesa de trabajo del task. Solo si dice que sí, corre \`nexa task open ${slug}\` y dile el número del task y que el siguiente paso es \`nexa task run <número>\`.`,
+    `Si la spec quedó aprobada, pregúntale si lo abre ya: eso crea el issue, la rama y el worktree del task. Solo si dice que sí, corre \`nexa task open ${slug}\` y dile el número del task y que el siguiente paso es \`nexa task run <número>\`.`,
   ].join("\n");
 }
 

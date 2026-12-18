@@ -3,8 +3,8 @@
 // módulo arma, sin adivinar, el `docker run` que las corre ahí, leyendo la configuración final
 // que el propio Docker resuelve (`docker compose config`).
 //
-// El comando monta "$PWD", la carpeta desde donde se corre: en la mesa de un task prueba el código
-// de esa mesa, no el de tu carpeta principal.
+// El comando monta "$PWD", la carpeta desde donde se corre: en el worktree de un task prueba el código
+// de ese worktree, no el de tu carpeta principal.
 //
 // OJO: `docker compose config` trae los valores ya resueltos, incluidos los que salen de tu .env
 // (contraseñas). De ahí solo se leen nombres (imagen, red, carpeta, usuario) y HOME: nunca se
@@ -85,7 +85,7 @@ function read(file: string): string {
 // --- ¿Las pruebas son seguras y dónde corren? ---
 
 export interface TestEnvironment {
-  devEnv: Record<string, string>; // el .env del que sale la mesa (.env.example, o tu .env)
+  devEnv: Record<string, string>; // el .env del que sale el worktree (.env.example, o tu .env)
   testEnv: Record<string, string>; // lo que ven las pruebas: ese .env + lo que fuerza phpunit.xml
 }
 

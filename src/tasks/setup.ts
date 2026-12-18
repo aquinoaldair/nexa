@@ -1,12 +1,12 @@
-// `commands.setup`: preparar la mesa de trabajo (instalar dependencias, copiar un .env...).
+// `commands.setup`: preparar el worktree (instalar dependencias, copiar un .env...).
 //
-// La mesa es un git worktree: solo trae lo que está en git. node_modules/, vendor/, .env y
+// El worktree solo trae lo que está en git. node_modules/, vendor/, .env y
 // compañía no llegan, así que sin setup las pruebas fallan por algo que no es culpa del coder.
 //
 // Cuándo corre:
 //   - al final de `nexa task open`
 //   - en `nexa task check`, solo si cambiaron los archivos de dependencias desde la última vez
-//     (o si nunca corrió en esta mesa)
+//     (o si nunca corrió en este worktree)
 //   - a mano, con `nexa task setup`
 //
 // Para saber si "cambiaron las dependencias" se guarda una huella (hash) de esos archivos en
@@ -65,14 +65,14 @@ function readStamp(root: string): Stamp | null {
 // ¿Hace falta correr setup? Si nunca corrió aquí, si cambió el comando o si cambiaron las dependencias.
 export function setupReason(root: string, cmd: string): string | null {
   const stamp = readStamp(root);
-  if (!stamp) return "nunca corrió en esta mesa";
+  if (!stamp) return "nunca corrió en este worktree";
   if (stamp.command !== cmd) return "cambió el comando en .nexa.yml";
   if (stamp.fingerprint !== currentFingerprint(root)) return "cambiaron las dependencias";
   return null;
 }
 
 // Corre setup y, si sale bien, guarda la huella. También revisa que setup no deje archivos que
-// git no ignora: ensuciarían la mesa y "Mesa ordenada" fallaría en el siguiente task check.
+// git no ignora: ensuciarían el worktree y "Worktree limpio" fallaría en el siguiente task check.
 export function runSetup(root: string, cmd: string, docker?: DockerRuntime): CommandResult {
   const r = runProjectCommand(root, "setup", cmd, join(root, NEXA_DIR, "setup"), docker);
   if (!r.ok) return r;

@@ -26,7 +26,7 @@ export interface Detection {
   lint?: string;
   test?: string;
   e2e?: string; // pruebas de navegador (Playwright o Cypress)
-  // De dónde sale el .env de la mesa: "example" = se arma desde .env.example (tu .env real no
+  // De dónde sale el .env del worktree: "example" = se arma desde .env.example (tu .env real no
   // llega), "copy" = se copia tu .env (no hay ejemplo del que partir).
   env?: "example" | "copy";
   // Si los comandos de PHP corren en Docker (con {docker}): la imagen y su carpeta, para `docker:` de
@@ -124,7 +124,7 @@ export function missingPhpExtensions(required: PhpExtension[], php: PhpInfo): st
   const apt = [...new Set(missing.map((e) => `php${php.version}-${APT_PACKAGE[normExt(e.name)] ?? normExt(e.name)}`))].join(" ");
   return (
     `A tu PHP ${php.version} le ${missing.length === 1 ? "falta una extensión" : "faltan extensiones"} que pide el proyecto: ${list}. ` +
-    `Sin ${missing.length === 1 ? "ella" : "ellas"}, \`composer install\` falla en la mesa de cada task. ` +
+    `Sin ${missing.length === 1 ? "ella" : "ellas"}, \`composer install\` falla en el worktree de cada task. ` +
     `En Ubuntu o Debian: \`sudo apt install ${apt}\`.`
   );
 }
@@ -225,7 +225,7 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
   if (tests.length) d.test = tests.join(" && ");
 
   // --- .env fuera de las recetas ---
-  // Un .env que git ignora no llega a la mesa: se arma desde el ejemplo si hay, si no se copia el tuyo.
+  // Un .env que git ignora no llega al worktree: se arma desde el ejemplo si hay, si no se copia el tuyo.
   if (!d.env && has(".env") && isGitignored(root, ".env")) {
     if (has(".env.example")) {
       envSteps.push("cp .env.example .env");
@@ -272,7 +272,7 @@ export function detectProject(root: string, opts: DetectOptions = {}): Detection
   }
   if (d.env === "copy") {
     d.warnings.push(
-      "setup copia tu .env a la mesa, donde trabaja la IA. Si tiene secretos reales, crea un " +
+      "setup copia tu .env al worktree, donde trabaja la IA. Si tiene secretos reales, crea un " +
         ".env.example con valores falsos y vuelve a correr `nexa init --force`.",
     );
   }

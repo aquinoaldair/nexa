@@ -1,9 +1,9 @@
 // El historial de `nexa task run`: una línea por intento en <repo>/.nexa/historial.jsonl.
 //
-// Es la bitácora del jefe de obra: cuántos intentos toma cada task, qué los hace fallar
+// Es la bitácora de los tasks: cuántos intentos toma cada task, qué los hace fallar
 // y qué tan grande quedó el cambio. Sirve para mejorar nexa con datos, no con impresiones.
 //
-// Vive en el repo principal (no en la mesa del task) para que sobreviva cuando borras la mesa.
+// Vive en el repo principal (no en el worktree del task) para que sobreviva cuando borras el worktree.
 // Solo se escribe en tu máquina: nada sale a internet.
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -18,7 +18,7 @@ export type AttemptResult =
   | "falla_check" // task check encontró ✗
   | "no_pasa" // el revisor dijo NO PASA
   | "tiempo" // el coder se quedó sin tiempo
-  | "error"; // algo detuvo la corrida (error del agente, plano tocado, fallo al publicar...)
+  | "error"; // algo detuvo la corrida (error del agente, spec tocado, fallo al publicar...)
 
 export interface DiffStats {
   archivos: number;

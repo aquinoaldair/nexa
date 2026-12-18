@@ -1,10 +1,10 @@
 // El aviso de "cambiaron las dependencias" para el PR. Lógica pura, sin ejecutar nada.
 //
-// nexa vuelve a preparar SU mesa de trabajo cuando cambian los archivos de dependencias, pero tu
+// nexa vuelve a preparar SU worktree cuando cambian los archivos de dependencias, pero tu
 // carpeta principal no se entera: al unir el PR llega el código nuevo sin sus librerías, y la app
 // falla (por ejemplo "Class ... does not exist"). Este aviso te dice qué instalar después de unir.
 //
-// No repite el setup de .nexa.yml: ahí puede haber pasos solo para una mesa nueva, como
+// No repite el setup de .nexa.yml: ahí puede haber pasos solo para un worktree nuevo, como
 // `cp .env.example .env` o `php artisan key:generate`, que en tu carpeta borrarían tu .env real.
 // Solo pone el instalador de cada ecosistema cuyos archivos cambiaron.
 

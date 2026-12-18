@@ -86,8 +86,8 @@ function dockerLines(d: Detection): string {
     "",
     `# Los comandos con {docker} corren en un contenedor desechable con la imagen de tu servicio`,
     `# "${d.dockerService?.name}" de Docker Compose: el mismo PHP y las mismas extensiones que producción, no los`,
-    "# de tu máquina. nexa cambia {docker} por el `docker run` completo: con tu usuario, la mesa del task",
-    "# montada y la caché de composer. Sin el entrypoint de la imagen (suele preparar el servidor):",
+    "# de tu máquina. nexa cambia {docker} por el `docker run` completo: con tu usuario, el worktree del task",
+    "# montado y la caché de composer. Sin el entrypoint de la imagen (suele preparar el servidor):",
     "# pon `entrypoint: true` si tu imagen lo necesita para correr comandos.",
     "docker:",
     `  image: ${JSON.stringify(d.docker.image)}`,
@@ -115,11 +115,11 @@ function commandLine(name: string, value: string | undefined): string {
 function envComment(env: Detection["env"]): string {
   if (env === "example") {
     return `
-#          El .env de la mesa se arma desde .env.example: tu .env real no llega a donde trabaja la IA.`;
+#          El .env del worktree se arma desde .env.example: tu .env real no llega a donde trabaja la IA.`;
   }
   if (env === "copy") {
     return `
-#          OJO: copia tu .env a la mesa, donde trabaja la IA. Si tiene secretos reales, mejor crea
+#          OJO: copia tu .env al worktree, donde trabaja la IA. Si tiene secretos reales, mejor crea
 #          un .env.example con valores falsos y vuelve a correr \`nexa init --force\`.`;
   }
   return "";
@@ -135,13 +135,13 @@ base_branch: ${baseBranch}
 ${forgeLines(forge)}
 ${dockerLines(d)}
 # Comandos del proyecto. Detectado: ${d.stacks.length ? d.stacks.join(" + ") : "ningún stack conocido"}
-#   setup: prepara la mesa de trabajo de cada task (la mesa solo trae lo que está en git:
+#   setup: prepara el worktree de cada task (el worktree solo trae lo que está en git:
 #          dependencias, .env y demás hay que instalarlos o copiarlos). Corre al abrir el task
 #          y otra vez cuando cambian los archivos de dependencias. $NEXA_REPO_ROOT es tu carpeta.${envComment(d.env)}
 #   build, lint, test: lo que \`nexa task check\` corre para verificar el trabajo.
 #   e2e:  pruebas de navegador (Playwright, Cypress…): abren la app en un navegador real. Con ellas,
-#         lo que se ve o se hace en la página es un criterio del plano y no una revisión manual.
-#         Deben levantar la app con el código de la carpeta donde se corren (la mesa del task).
+#         lo que se ve o se hace en la página es un criterio de la spec y no una revisión manual.
+#         Deben levantar la app con el código de la carpeta donde se corren (el worktree del task).
 commands:
 ${commandLine("setup", d.setup)}
 ${commandLine("build", d.build)}

@@ -49,8 +49,8 @@ export const DEFAULT_ROLES: Record<RoleName, Role> = {
   reviewer: { agent: "claude" },
 };
 
-// El esfuerzo de cada rol si su config no dice otro. La entrevista y el plano son lo que más
-// pesa en que un task salga bien a la primera, así que piensan más; el coder y el inspector
+// El esfuerzo de cada rol si su config no dice otro. La entrevista y la spec son lo que más
+// pesa en que un task salga bien a la primera, así que piensan más; el coder y el revisor
 // tienen además la red de seguridad de los reintentos.
 // Si el agente del rol no sabe recibir esfuerzo (por ejemplo opencode), este valor se ignora.
 export const DEFAULT_EFFORT: Record<RoleName, EffortLevel> = {

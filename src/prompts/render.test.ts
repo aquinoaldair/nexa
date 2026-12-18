@@ -37,7 +37,7 @@ describe("prompts reales", () => {
     expect(p).not.toMatch(/\{\{\w+\}\}/);
   });
 
-  it("planner en el chat: la misma guía, pero al final dibuja el plano y pregunta si lo abre", () => {
+  it("planner en el chat: la misma guía, pero al final escribe la spec y pregunta si lo abre", () => {
     const file = "/repo/.nexa/drafts/agregar-marcador/entrevista.md";
     const p = renderPrompt("planner", {
       idea: "agregar marcador",
@@ -74,8 +74,8 @@ describe("prompts reales", () => {
     });
     const sin = renderPrompt("spec-writer", vars());
     const con = renderPrompt("spec-writer", vars("npm run e2e"));
-    expect(sin).toContain("Ni las pruebas ni el inspector abren un navegador");
-    expect(con).not.toContain("Ni las pruebas ni el inspector abren un navegador");
+    expect(sin).toContain("Ni las pruebas ni el revisor abren un navegador");
+    expect(con).not.toContain("Ni las pruebas ni el revisor abren un navegador");
     expect(con).toContain("`npm run e2e`");
     expect(con).toMatch(/es un \*\*criterio\*\*/);
 
@@ -89,7 +89,7 @@ describe("prompts reales", () => {
       numero: "7",
       rama: "task/7-x",
       titulo: "X",
-      archivo_plano: "specs/7-x/spec.md",
+      archivo_spec: "specs/7-x/spec.md",
       comandos: "   - test: `npm test`",
       regla_navegador: coderBrowserRule(e2e),
       regla_docker: "",
@@ -103,15 +103,15 @@ describe("prompts reales", () => {
 });
 
 describe("prompt planner-edit", () => {
-  it("se rellena con la entrevista y el plano", () => {
-    const p = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_plano: "s.md", regla_navegador: plannerBrowserRule() });
+  it("se rellena con la entrevista y la spec", () => {
+    const p = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_spec: "s.md", regla_navegador: plannerBrowserRule() });
     expect(p).toContain("`e.md`");
     expect(p).toContain("`s.md`");
     expect(p).not.toMatch(/\{\{\w+\}\}/);
   });
 });
 
-describe("reglas del plano: criterios, pruebas y supuestos", () => {
+describe("reglas de la spec: criterios, pruebas y supuestos", () => {
   const writer = renderPrompt("spec-writer", {
     archivo_entrevista: "e.md",
     archivo_spec: "s.md",
@@ -121,13 +121,13 @@ describe("reglas del plano: criterios, pruebas y supuestos", () => {
   });
   const planner = renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", regla_navegador: plannerBrowserRule(), cierre: "" });
 
-  it("el dibujante: un criterio por comportamiento, en la prueba más barata", () => {
+  it("el redactor: un criterio por comportamiento, en la prueba más barata", () => {
     expect(writer).toContain("**uno por cada comportamiento**");
     expect(writer).toContain("**la prueba más barata que lo demuestre**");
     expect(writer).toContain("Si algo pasa igual en escritorio y en celular, es un solo criterio.");
   });
 
-  it("el dibujante: en Supuestos solo decisiones que alguien podría querer cambiar", () => {
+  it("el redactor: en Supuestos solo decisiones que alguien podría querer cambiar", () => {
     expect(writer).toContain("**solo decisiones que alguien podría querer cambiar**");
     expect(writer).toContain('van en "Contexto del código"');
   });
@@ -138,7 +138,7 @@ describe("reglas del plano: criterios, pruebas y supuestos", () => {
   });
 });
 
-describe("el comando que dibuja el plano en el chat", () => {
+describe("el comando que escribe la spec en el chat", () => {
   it("lleva el nombre del borrador y la idea entre comillas", () => {
     expect(drawCommand("filtro", "filtrar por fecha")).toBe("nexa task new --slug filtro --reuse-interview --no-open 'filtrar por fecha'");
   });

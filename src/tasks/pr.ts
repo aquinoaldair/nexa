@@ -6,7 +6,7 @@ type PassedReview = Extract<Evaluation, { valid: true }>;
 
 // El tipo del PR sale de los commits del task, según lo que más pesa:
 // si hay un feat, es feat aunque también haya fixes. Las pruebas casi siempre acompañan un cambio,
-// así que test solo gana si el PR es solo de pruebas; el plano (docs) pesa lo menos.
+// así que test solo gana si el PR es solo de pruebas; la spec (docs) pesa lo menos.
 const TYPE_PRIORITY = ["feat", "fix", "perf", "refactor", "build", "ci", "style", "chore", "revert", "test", "docs"];
 
 export function prType(commitSubjects: string[]): string {
@@ -26,7 +26,7 @@ export interface PrBodyInput {
   sha: string;
   review: PassedReview;
   checks: { name: string; ok: boolean; skipped?: boolean; detail: string }[];
-  manualChecks?: string[]; // la "Revisión manual" del plano: lo que solo una persona puede comprobar
+  manualChecks?: string[]; // la "Revisión manual" de la spec: lo que solo una persona puede comprobar
   dependencyNotice?: string | null; // si el PR cambia dependencias: qué instalar después de unirlo
 }
 
@@ -36,8 +36,8 @@ const cell = (s: string) => s.replace(/\s+/g, " ").replace(/\|/g, "\\|").trim();
 export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [], dependencyNotice = null }: PrBodyInput): string {
   const lines: string[] = [];
   lines.push(`Closes #${issue}`, "");
-  lines.push(`📐 [Plano del task](${specUrl})`, "");
-  // Sin pruebas, el ✅ del inspector es una opinión: quien une el PR tiene que saberlo antes de unir.
+  lines.push(`📐 [Spec del task](${specUrl})`, "");
+  // Sin pruebas, el ✅ del revisor es una opinión: quien une el PR tiene que saberlo antes de unir.
   const notRun = (name: string) => checks.some((c) => c.name === name && c.skipped && c.ok);
   if (notRun("test")) {
     lines.push(
@@ -46,7 +46,7 @@ export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [],
       "",
     );
   }
-  lines.push("## Inspector: criterio por criterio", "");
+  lines.push("## Revisor: criterio por criterio", "");
   lines.push("| | Criterio | Evidencia |", "|---|---|---|");
   for (const c of review.review.criterios) lines.push(`| ${c.cumple ? "✅" : "❌"} | ${c.id} | ${cell(c.evidencia)} |`);
   lines.push("", `> ${cell(review.review.resumen)}`, "");
@@ -61,7 +61,7 @@ export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [],
   const pending = [...(dependencyNotice ? [dependencyNotice] : []), ...manualChecks];
   if (pending.length) {
     lines.push("## Revisión manual (para ti)", "");
-    lines.push("Las pruebas y el inspector no pueden comprobar esto:", "");
+    lines.push("Las pruebas y el revisor no pueden comprobar esto:", "");
     for (const m of pending) lines.push(`- [ ] ${m}`);
     if (manualChecks.length && notRun("e2e")) {
       lines.push("", "_Con pruebas de navegador (`e2e:` en .nexa.yml), nexa comprobaría lo que se ve y se hace en la página._");

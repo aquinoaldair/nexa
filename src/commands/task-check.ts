@@ -1,10 +1,10 @@
-// `nexa task check`: el control de calidad interno, sin IA. Se corre dentro de la mesa de trabajo.
+// `nexa task check`: el control de calidad interno, sin IA. Se corre dentro del worktree.
 //
 //   1. Es un task          rama task/<n>-<nombre>
-//   2. Mesa ordenada       nada sin commit
-//   3. Hay trabajo         cambios además del plano (specs/)
+//   2. Worktree limpio     nada sin commit
+//   3. Hay trabajo         cambios además de la spec (specs/)
 //   4. Commits             todos con formato Conventional Commits
-//   5. Encaja con la obra  se puede unir a origin/<base> sin choques
+//   5. Sin conflictos      se puede unir a origin/<base> sin conflictos
 //   6. Pruebas             build, lint, test y e2e de .nexa.yml (antes, setup si cambiaron las dependencias)
 //
 // Primero lo barato (1-5, milisegundos); si algo falla ahí, no se corren las pruebas (minutos).
@@ -42,10 +42,10 @@ export interface CheckVerdict {
   at: string;
 }
 
-// Sin número, revisa la mesa donde estás; con número, la de ese task (desde el repo o cualquier mesa).
+// Sin número, revisa el worktree donde estás; con número, el de ese task (desde el repo o cualquier worktree).
 export function runTaskCheck(numberArg: string | undefined, opts: { json?: boolean }): void {
   const root = numberArg ? findWorktree(taskNumber(numberArg, "nexa task check 3")) : findRepoRoot();
-  if (!root) throw new NexaError("No estás dentro de un repo git. Corre esto dentro de la mesa de trabajo de un task, o di su número: nexa task check 3");
+  if (!root) throw new NexaError("No estás dentro de un repo git. Corre esto dentro del worktree de un task, o di su número: nexa task check 3");
 
   const verdict = checkTask(root, opts.json ? () => {} : printLine);
 
@@ -77,32 +77,32 @@ export function checkTask(root: string, report: (c: CheckLine) => void): CheckVe
   add({
     name: "Es un task",
     ok: !!task,
-    detail: task ? `#${task.number} (${branch})` : `la rama "${branch}" no es task/<n>-<nombre>. Entra a la mesa de trabajo del task`,
+    detail: task ? `#${task.number} (${branch})` : `la rama "${branch}" no es task/<n>-<nombre>. Entra al worktree del task`,
   });
   if (!task) return finish(root, checks, null, sha);
 
   const config = loadConfig(root);
   const base = `origin/${config.base_branch}`;
 
-  // --- 2. Mesa ordenada ---
+  // --- 2. Worktree limpio ---
   const dirty = git("status", "--porcelain");
   add({
-    name: "Mesa ordenada",
+    name: "Worktree limpio",
     ok: dirty === "",
     detail: dirty === "" ? "todo está en commits" : `hay cambios sin commit:\n${indent(dirty)}`,
   });
 
-  // Traer la base más reciente: "encajar con la obra" es contra la obra de HOY, no la de ayer.
+  // Traer la base más reciente: los conflictos se revisan contra la base de HOY, no la de ayer.
   git("fetch", "--quiet", "origin", config.base_branch);
 
-  // --- 3. Hay trabajo (además del plano) ---
+  // --- 3. Hay trabajo (además de la spec) ---
   const changed = git("diff", "--name-only", `${base}...HEAD`)
     .split("\n")
     .filter((f) => f && !f.startsWith("specs/"));
   add({
     name: "Hay trabajo",
     ok: changed.length > 0,
-    detail: changed.length ? `${changed.length} archivo${changed.length === 1 ? "" : "s"} cambiado${changed.length === 1 ? "" : "s"}` : "no hay cambios de código, solo el plano",
+    detail: changed.length ? `${changed.length} archivo${changed.length === 1 ? "" : "s"} cambiado${changed.length === 1 ? "" : "s"}` : "no hay cambios de código, solo la spec",
   });
 
   // --- 4. Commits convencionales (sin contar commits de merge, que git escribe solo) ---
@@ -114,15 +114,15 @@ export function checkTask(root: string, report: (c: CheckLine) => void): CheckVe
     detail: bad.length ? `no cumplen "tipo: descripción":\n${indent(bad.join("\n"))}` : `${commits.length} commit${commits.length === 1 ? "" : "s"}`,
   });
 
-  // --- 5. Encaja con la obra: prueba la unión en memoria, sin tocar tus archivos ---
+  // --- 5. Sin conflictos: prueba la unión en memoria, sin tocar tus archivos ---
   const mt = spawnSync("git", ["merge-tree", "--write-tree", "--name-only", base, "HEAD"], { cwd: root, encoding: "utf8" });
   const conflicts = mt.status === 1 ? parseMergeTreeConflicts(mt.stdout) : [];
   add({
-    name: "Encaja con la obra",
+    name: "Sin conflictos",
     ok: mt.status === 0,
     detail:
       mt.status === 0
-        ? `se une a ${base} sin choques`
+        ? `se une a ${base} sin conflictos`
         : mt.status === 1
           ? `choca con ${base} en:\n${indent(conflicts.join("\n"))}\n      Une ${base} a tu rama (git merge ${base}), resuelve y haz commit`
           : `no pude probar la unión: ${mt.stderr.trim()}`,
@@ -132,7 +132,7 @@ export function checkTask(root: string, report: (c: CheckLine) => void): CheckVe
   const cheapOk = checks.every((c) => c.ok);
   let previousFailed = false;
 
-  // Antes de las pruebas: preparar la mesa si cambiaron las dependencias (o si nunca se preparó).
+  // Antes de las pruebas: preparar el worktree si cambiaron las dependencias (o si nunca se preparó).
   const setupCmd = config.commands.setup;
   if (setupCmd) {
     const reason = cheapOk ? setupReason(root, setupCmd) : null;

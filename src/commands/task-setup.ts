@@ -1,5 +1,5 @@
-// `nexa task setup`: corre commands.setup a mano dentro de la mesa de trabajo de un task.
-// Sirve para una mesa creada antes de configurar setup, o para repararla si se rompió.
+// `nexa task setup`: corre commands.setup a mano dentro del worktree de un task.
+// Sirve para un worktree creado antes de configurar setup, o para repararlo si se rompió.
 // (task open y task check ya lo corren solos cuando hace falta.)
 
 import { loadConfig } from "../config/load.js";
@@ -11,10 +11,10 @@ import { runSetup } from "../tasks/setup.js";
 
 export function runTaskSetup(): void {
   const root = findRepoRoot();
-  if (!root) throw new NexaError("No estás dentro de un repo git. Corre esto dentro de la mesa de trabajo de un task.");
+  if (!root) throw new NexaError("No estás dentro de un repo git. Corre esto dentro del worktree de un task.");
   const branch = run("git", ["branch", "--show-current"], { cwd: root });
   const task = parseTaskBranch(branch);
-  if (!task) throw new NexaError(`La rama "${branch}" no es task/<n>-<nombre>. Entra a la mesa de trabajo del task.`);
+  if (!task) throw new NexaError(`La rama "${branch}" no es task/<n>-<nombre>. Entra al worktree del task.`);
 
   const config = loadConfig(root);
   const cmd = config.commands.setup;
@@ -24,10 +24,10 @@ export function runTaskSetup(): void {
     );
   }
 
-  console.log(`Preparando la mesa del task #${task.number}: ${cmd}`);
+  console.log(`Preparando el worktree del task #${task.number}: ${cmd}`);
   const r = runSetup(root, cmd, config.docker);
   if (r.ok) {
-    console.log(`✓ Mesa lista (${r.detail})`);
+    console.log(`✓ Worktree listo (${r.detail})`);
   } else {
     console.log(`✗ ${r.detail}`);
     process.exitCode = 1;

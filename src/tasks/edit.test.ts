@@ -15,7 +15,7 @@ describe("editBlocker", () => {
 });
 
 describe("changesOutside", () => {
-  it("ignora los cambios del plano y la entrevista, y avisa del resto", () => {
+  it("ignora los cambios de la spec y la entrevista, y avisa del resto", () => {
     const status = [" M specs/5-pruebas/entrevista.md", "?? specs/5-pruebas/spec.md", " M routes/web.php", "?? notas.txt"];
     expect(changesOutside(status, "specs/5-pruebas")).toEqual([" M routes/web.php", "?? notas.txt"]);
   });

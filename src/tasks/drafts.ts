@@ -1,6 +1,6 @@
-// Borradores: dónde vive un task mientras se planea, antes de hacerse oficial en GitHub (paso 6).
+// Borradores: dónde vive un task mientras se planea, antes de abrirse como task en GitHub o GitLab (paso 6).
 //   .nexa/drafts/<slug>/entrevista.md   el resumen de la plática
-//   .nexa/drafts/<slug>/spec.md         el plano
+//   .nexa/drafts/<slug>/spec.md         la spec
 // .nexa/ está dentro del proyecto (así los agentes con llave "write" pueden escribir ahí)
 // pero ignorado por git (un borrador nunca se sube por accidente).
 

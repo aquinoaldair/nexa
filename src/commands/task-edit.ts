@@ -1,15 +1,15 @@
-// `nexa task edit <nombre | número>`: cambiar el plano de un task sin empezar de cero.
+// `nexa task edit <nombre | número>`: cambiar la spec de un task sin empezar de cero.
 //
 //   1. entrevista   el entrevistador retoma la plática: lee lo acordado, te pregunta qué cambia y
 //                   reescribe el resumen (con --sin-entrevista se salta: por ejemplo, si lo editaste a mano)
-//   2. dibujante    rehace el plano y check-spec lo revisa, como en task new
+//   2. redactor    rehace la spec y check-spec la revisa, como en task new
 //   3. según dónde esté el task:
 //        borrador (nombre)            pregunta si lo abres, como task new
-//        abierto (número), sin PR     commit del plano nuevo en su rama, push y el issue actualizado
+//        abierto (número), sin PR     commit de la spec nueva en su rama, push y el issue actualizado
 //        abierto, con PR abierto      lo mismo; el siguiente task run ajusta el código y actualiza el PR
 //        PR unido o cerrado           no se edita: te dice qué hacer
 //
-// En un task abierto la plática y el dibujante trabajan dentro de su mesa: ven el código que ya se hizo.
+// En un task abierto la plática y el redactor trabajan dentro de su worktree: ven el código que ya se hizo.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -61,7 +61,7 @@ async function editDraft(config: Config, root: string, slug: string, opts: Optio
   if (!opts.sinEntrevista) {
     const changed = await editInterview(config, root, draft);
     if (!changed && existsSync(draft.spec)) {
-      console.log("\nLa entrevista no cambió: el plano se queda como estaba.");
+      console.log("\nLa entrevista no cambió: la spec se queda como estaba.");
       return;
     }
   }
@@ -95,7 +95,7 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
   const { byBranch } = parseWorktrees(git("worktree", "list", "--porcelain"));
   const table = byBranch.get(task.branch);
   if (!table || !existsSync(table)) {
-    throw new NexaError(`No encuentro la mesa de trabajo del task #${number} (rama ${task.branch}). Sin la mesa no puedo editarlo.`);
+    throw new NexaError(`No encuentro el worktree del task #${number} (rama ${task.branch}). Sin el worktree no puedo editarlo.`);
   }
 
   // ¿Su PR sigue vivo?
@@ -103,16 +103,16 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
   const blocker = editBlocker(number, pr, forge.pr);
   if (blocker) throw new NexaError(blocker);
 
-  // La mesa debe estar en orden: nexa va a hacer commit del plano y nada más.
+  // El worktree debe estar en orden: nexa va a hacer commit de la spec y nada más.
   const specsDir = join("specs", `${number}-${task.slug}`);
   const status = run("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: table }).split("\n").filter(Boolean);
   const stray = changesOutside(status, specsDir);
   if (stray.length) {
-    throw new NexaError(`La mesa tiene cambios sin commit fuera del plano. Haz commit o descártalos primero:\n  ${stray.join("\n  ")}`);
+    throw new NexaError(`El worktree tiene cambios sin commit fuera de la spec. Haz commit o descártalos primero:\n  ${stray.join("\n  ")}`);
   }
   const behind = tryRun("git", ["rev-list", "--count", `HEAD..origin/${task.branch}`], { cwd: table });
   if (behind && Number(behind) > 0) {
-    throw new NexaError(`El remoto tiene ${behind} commit(s) de ${task.branch} que tu mesa no tiene. Tráelos primero (git pull dentro de la mesa).`);
+    throw new NexaError(`El remoto tiene ${behind} commit(s) de ${task.branch} que tu worktree no tiene. Tráelos primero (git pull dentro del worktree).`);
   }
 
   const draft: DraftPaths = {
@@ -128,7 +128,7 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
   if (!opts.sinEntrevista) {
     const changed = await editInterview(config, table, draft);
     if (!changed && !changesIn(table, specsDir)) {
-      console.log("\nLa entrevista no cambió: el plano se queda como estaba.");
+      console.log("\nLa entrevista no cambió: la spec se queda como estaba.");
       return;
     }
   }
@@ -136,35 +136,35 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
   const result = await drawSpec(config, table, draft);
   printSummary(draft, result, { footer: false });
   if (!changesIn(table, specsDir)) {
-    console.log("\nEl plano quedó igual que antes: no hay nada que subir.");
+    console.log("\nLa spec quedó igual que antes: no hay nada que subir.");
     return;
   }
 
-  // Commit del plano nuevo, push (sin --force) y el issue con el plano nuevo.
+  // Commit de la spec nueva, push (sin --force) y el issue con la spec nueva.
   run("git", ["add", specsDir], { cwd: table });
-  run("git", ["commit", "--quiet", "-m", `docs(spec): plano del task #${number} actualizado`, "-m", result.title!], { cwd: table });
+  run("git", ["commit", "--quiet", "-m", `docs(spec): spec del task #${number} actualizada`, "-m", result.title!], { cwd: table });
   try {
     run("git", ["push", "--quiet", "origin", `HEAD:refs/heads/${task.branch}`], { cwd: table });
   } catch (e) {
     throw new NexaError(
-      `El plano nuevo quedó en un commit de tu mesa, pero no pude subirlo. Revisa y súbelo con git push.\n  ${(e as Error).message}`,
+      `La spec nueva quedó en un commit de tu worktree, pero no pude subirlo. Revisa y súbelo con git push.\n  ${(e as Error).message}`,
     );
   }
-  console.log(`\n  ✓ Plano nuevo guardado en ${draft.rel.spec} y subido`);
+  console.log(`\n  ✓ Spec nueva guardada en ${draft.rel.spec} y subido`);
 
   const specUrl = forge.fileUrl(forge.repoUrl(), task.branch, draft.rel.spec);
   forge.editIssue(number, { title: result.title!, body: issueBody(readFileSync(draft.spec, "utf8"), specUrl) });
-  console.log(`  ✓ Issue #${number} actualizado con el plano nuevo`);
+  console.log(`  ✓ Issue #${number} actualizado con la spec nueva`);
 
   if (pr) {
-    console.log(`\n  El ${forge.pr} #${pr.number} todavía tiene el trabajo hecho con el plano anterior.`);
-    console.log(`  Siguiente: nexa task run ${number}   (el coder lo ajusta al plano nuevo y el ${forge.pr} se actualiza)`);
+    console.log(`\n  El ${forge.pr} #${pr.number} todavía tiene el trabajo hecho con la spec anterior.`);
+    console.log(`  Siguiente: nexa task run ${number}   (el coder lo ajusta a la spec nueva y el ${forge.pr} se actualiza)`);
   } else {
     console.log(`\n  Siguiente: nexa task run ${number}`);
   }
 }
 
-// ¿Hay cambios sin commit dentro de la carpeta del plano?
+// ¿Hay cambios sin commit dentro de la carpeta de la spec?
 function changesIn(cwd: string, dir: string): boolean {
   return run("git", ["status", "--porcelain", "--untracked-files=all", "--", dir], { cwd }) !== "";
 }
@@ -180,7 +180,7 @@ async function editInterview(config: Config, cwd: string, draft: DraftPaths): Pr
 
   const prompt = renderPrompt("planner-edit", {
     archivo_entrevista: draft.rel.interview,
-    archivo_plano: draft.rel.spec,
+    archivo_spec: draft.rel.spec,
     regla_navegador: plannerBrowserRule(config.commands.e2e),
   });
   await runAgent(config, "planner", prompt, { mode: "interactive", cwd });
