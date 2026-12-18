@@ -50,6 +50,4 @@ Con esta estructura:
 ## Dudas abiertas
 ```
 
-Escribe solo lo que se acordó; no inventes requisitos. Después dile a la persona, textualmente:
-
-"Listo, el resumen quedó en {{archivo_entrevista}}. Cierra esta sesión (por ejemplo con /exit) para que nexa continúe."
+Escribe solo lo que se acordó; no inventes requisitos. {{cierre}}

@@ -69,6 +69,7 @@ task
   .option("-f, --force", "borra el borrador existente y empieza de cero")
   .option("--open", "al aprobarse el plano, abre el task sin preguntar")
   .option("--no-open", "no abrir el task ni preguntar: solo dejar el borrador")
+  .option("--chat", "la entrevista la hace el agente de tu chat: imprime su guía y no abre otra sesión (lo usa la skill /nexa-new)")
   .action((idea, opts) => runTaskNew(idea, opts));
 
 task
@@ -123,7 +124,7 @@ task
   .action((n, opts) => runTaskClean(n, opts));
 
 // Subcomandos agrupados: nexa agents list | preview | test
-const skills = program.command("skills").description("Usar nexa desde el chat de tu agente: /nexa-open, /nexa-run y /nexa-check");
+const skills = program.command("skills").description("Usar nexa desde el chat de tu agente: /nexa-new, /nexa-open, /nexa-run y /nexa-check");
 
 skills
   .command("install")

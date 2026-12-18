@@ -33,6 +33,7 @@ export function runSkillsInstall(opts: { dir?: string; refresh?: boolean }): voi
   }
   if (opts.refresh) return;
   console.log("\nÚsalas desde tu agente, dentro de un proyecto con nexa (en Claude Code, con /):");
+  console.log("  /nexa-new <idea>        te entrevista en el chat y nexa dibuja el plano");
   console.log("  /nexa-open <borrador>   hace oficial un plano aprobado: issue, rama y mesa de trabajo");
   console.log("  /nexa-run <número>      el coder programa, nexa revisa y abre el PR (corre en segundo plano)");
   console.log("  /nexa-check <número>    el control de calidad sin IA");

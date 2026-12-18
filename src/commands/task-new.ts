@@ -23,6 +23,7 @@ import { criteriaOverview, manualChecks, parseSpec } from "../spec/parse.js";
 import { draftPaths, ensureGitignored, slugify, type DraftPaths } from "../tasks/drafts.js";
 import { porcelainPath } from "../tasks/edit.js";
 import { gitChanges } from "../tasks/git.js";
+import { CHAT_PREFACE, chatClosing, terminalClosing } from "../tasks/interview.js";
 import { runTaskOpen } from "./task-open.js";
 
 const MAX_CORRECTIONS = 2; // 1 intento + 2 correcciones = 3 en total
@@ -33,6 +34,7 @@ interface TaskNewOptions {
   reuseInterview?: boolean;
   force?: boolean;
   open?: boolean; // true: abrirlo sin preguntar · false: no abrirlo ni preguntar · sin valor: preguntar
+  chat?: boolean; // la entrevista la hace el agente del chat: se imprime su guía y nada más
 }
 
 export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<void> {
@@ -47,13 +49,18 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
 
   if (ensureGitignored(root)) console.log("+ Agregué .nexa/ a tu .gitignore (los borradores no se suben a git)");
 
+  if (opts.chat && opts.reuseInterview) {
+    throw new NexaError("--chat es para hacer la entrevista; --reuse-interview, para usar una ya hecha. Usa solo una.");
+  }
   if (opts.reuseInterview) {
     if (!hasContent(draft.interview)) {
       throw new NexaError(`--reuse-interview: no existe ${draft.rel.interview}. Corre "nexa task new" sin esa opción.`);
     }
     console.log(`= Reutilizando la entrevista de ${draft.rel.interview}`);
   } else {
-    if (existsSync(draft.dir)) {
+    // Un borrador sin resumen ni plano es una entrevista que no terminó: no hay nada que perder.
+    const abandoned = !hasContent(draft.interview) && !existsSync(draft.spec);
+    if (existsSync(draft.dir) && !abandoned) {
       if (!opts.force) {
         throw new NexaError(
           `Ya existe el borrador ${draft.rel.dir}.\n` +
@@ -61,9 +68,15 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
             "  · Para empezar de cero (borra el borrador): --force",
         );
       }
-      rmSync(draft.dir, { recursive: true, force: true });
     }
+    rmSync(draft.dir, { recursive: true, force: true });
     mkdirSync(draft.dir, { recursive: true });
+
+    // --- 2a. En el chat: el agente de esa sesión hace la entrevista y corre lo que sigue ---
+    if (opts.chat) {
+      printChatGuide(config, root, idea, draft);
+      return;
+    }
 
     // --- 2. Entrevista (interactiva) ---
     await interview(config, root, idea, draft);
@@ -103,6 +116,18 @@ function hasContent(file: string): boolean {
   return existsSync(file) && readFileSync(file, "utf8").trim() !== "";
 }
 
+// La misma guía del planner, para el agente del chat (skill /nexa-new). Con la ruta completa del
+// resumen: ese agente puede estar en cualquier carpeta del proyecto.
+function printChatGuide(config: ReturnType<typeof loadConfig>, root: string, idea: string, draft: DraftPaths) {
+  const guide = renderPrompt("planner", {
+    idea,
+    archivo_entrevista: draft.interview,
+    regla_navegador: plannerBrowserRule(config.commands.e2e),
+    cierre: chatClosing(draft.interview, draft.slug, idea),
+  });
+  console.log(`${CHAT_PREFACE}\n\n---\n\n${guide}`);
+}
+
 async function interview(config: ReturnType<typeof loadConfig>, root: string, idea: string, draft: DraftPaths) {
   const agent = config.roles.planner.agent;
   console.log(`\n▶ Entrevista con ${agent}.`);
@@ -114,6 +139,7 @@ async function interview(config: ReturnType<typeof loadConfig>, root: string, id
     idea,
     archivo_entrevista: draft.rel.interview,
     regla_navegador: plannerBrowserRule(config.commands.e2e),
+    cierre: terminalClosing(draft.rel.interview),
   });
   const r = await runAgent(config, "planner", prompt, { mode: "interactive", cwd: root });
 

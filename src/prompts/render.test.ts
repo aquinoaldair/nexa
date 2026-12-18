@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fillTemplate, renderPrompt } from "./render.js";
 import { coderBrowserRule, plannerBrowserRule, specWriterBrowserRules } from "../spec/browser.js";
+import { chatClosing, drawCommand, terminalClosing } from "../tasks/interview.js";
 import { specFormatDescription } from "../spec/format.js";
 import { REQUIRED_SECTIONS } from "../spec/check.js";
 
@@ -29,9 +30,26 @@ describe("prompts reales", () => {
       idea: "agregar marcador",
       archivo_entrevista: ".nexa/drafts/x/entrevista.md",
       regla_navegador: plannerBrowserRule(),
+      cierre: terminalClosing(".nexa/drafts/x/entrevista.md"),
     });
     expect(p).toContain("agregar marcador");
+    expect(p).toContain('"Listo, el resumen quedó en .nexa/drafts/x/entrevista.md. Cierra esta sesión (por ejemplo con /exit)');
     expect(p).not.toMatch(/\{\{\w+\}\}/);
+  });
+
+  it("planner en el chat: la misma guía, pero al final dibuja el plano y pregunta si lo abre", () => {
+    const file = "/repo/.nexa/drafts/agregar-marcador/entrevista.md";
+    const p = renderPrompt("planner", {
+      idea: "agregar marcador",
+      archivo_entrevista: file,
+      regla_navegador: plannerBrowserRule(),
+      cierre: chatClosing(file, "agregar-marcador", "agregar marcador"),
+    });
+    expect(p).toContain("## Cómo entrevistar");
+    expect(p).toContain(`\`${file}\``);
+    expect(p).toContain(drawCommand("agregar-marcador", "agregar marcador"));
+    expect(p).toContain("nexa task open agregar-marcador");
+    expect(p).not.toContain("/exit");
   });
 
   it("spec-writer incluye el formato generado desde las reglas de check-spec", () => {
@@ -61,7 +79,7 @@ describe("prompts reales", () => {
     expect(con).toContain("`npm run e2e`");
     expect(con).toMatch(/es un \*\*criterio\*\*/);
 
-    expect(renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", regla_navegador: plannerBrowserRule("npm run e2e") })).toContain(
+    expect(renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", regla_navegador: plannerBrowserRule("npm run e2e"), cierre: "" })).toContain(
       "**pruebas de navegador**",
     );
   });
@@ -101,7 +119,7 @@ describe("reglas del plano: criterios, pruebas y supuestos", () => {
     reglas_navegador: specWriterBrowserRules("npm run e2e"),
     correcciones: "",
   });
-  const planner = renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", regla_navegador: plannerBrowserRule() });
+  const planner = renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", regla_navegador: plannerBrowserRule(), cierre: "" });
 
   it("el dibujante: un criterio por comportamiento, en la prueba más barata", () => {
     expect(writer).toContain("**uno por cada comportamiento**");
@@ -117,5 +135,11 @@ describe("reglas del plano: criterios, pruebas y supuestos", () => {
   it("el entrevistador habla de resultados, no de archivos ni herramientas de prueba", () => {
     expect(planner).toContain("Habla de **resultados**, no de cómo se prueban");
     expect(planner).toContain("sin archivos de prueba ni herramientas");
+  });
+});
+
+describe("el comando que dibuja el plano en el chat", () => {
+  it("lleva el nombre del borrador y la idea entre comillas", () => {
+    expect(drawCommand("filtro", "filtrar por fecha")).toBe("nexa task new --slug filtro --reuse-interview --no-open 'filtrar por fecha'");
   });
 });

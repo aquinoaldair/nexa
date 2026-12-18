@@ -309,6 +309,7 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 | `nexa task new "<idea>" [--slug <nombre>]` | Entrevista interactiva; luego el dibujante escribe el plano y `check-spec` lo revisa (con hasta 2 correcciones automáticas). Deja un borrador en `.nexa/drafts/<nombre>/`. | ✅ |
 | `nexa task new … --reuse-interview` | Rehace el plano a partir de una entrevista ya guardada, sin repetirla. | ✅ |
 | `nexa task new … --force` | Reemplaza un borrador que ya existe con ese nombre. | ✅ |
+| `nexa task new … --chat` | La entrevista la hace el agente de tu chat: nexa prepara el borrador e imprime la guía, sin abrir otra sesión. Lo usa la skill `/nexa-new`. | — |
 | `nexa task new … --open` / `--no-open` | Al final, `task new` muestra los criterios y pregunta "¿Lo abro ya?": Enter corre `task open` en el momento. `--open` lo abre sin preguntar; `--no-open` solo deja el borrador. Si check-spec dejó advertencias, Enter es "no". | ✅ |
 | `nexa task edit <nombre \| n>` | Cambia un plano sin empezar de cero. El entrevistador retoma la plática (solo sobre lo que cambia), el dibujante rehace el plano y check-spec lo revisa. Si es un borrador, pregunta si lo abres; si el task ya está abierto, hace commit del plano nuevo en su rama, lo sube y actualiza el issue, y el siguiente `task run` ajusta el código. Con el PR unido o cerrado no se edita. `--sin-entrevista` solo rehace el plano. | ✅ |
 | `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub o GitLab. Después crea el issue, la rama `task/<n>-<nombre>` y la mesa de trabajo, archiva el plano en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara la mesa con `commands.setup`. | — |
@@ -337,7 +338,7 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 
 ### 💬 Desde el chat de tu agente: skills
 
-Si trabajas platicando con un agente (Claude Code, Codex…), no tienes que salir del chat para usar nexa. Las skills son instrucciones que le dicen a tu agente qué comando de nexa correr y cómo contarte el resultado.
+Si trabajas platicando con un agente (Claude Code, Codex…), no tienes que salir del chat para usar nexa. Las skills son instrucciones que le dicen a tu agente qué comando de nexa correr y cómo contarte el resultado. Con ellas haces todo el ciclo desde el chat: `/nexa-new` → `/nexa-open` → `/nexa-run`.
 
 ```
 nexa skills install
@@ -347,6 +348,7 @@ Las instala en cada agente que tengas: Claude Code (`~/.claude/skills`) y Codex 
 
 | En el chat | Lo que hace tu agente |
 |---|---|
+| `/nexa-new agregar filtro por fecha` | Te entrevista ahí mismo, en el chat, con la guía de nexa, y aprovecha lo que ya platicaron. Después nexa dibuja y revisa el plano, y el agente te pregunta si lo abre. |
 | `/nexa-open filtro-por-fecha` | Corre `nexa task open` y te da el issue y la mesa. Si no dices el nombre, busca los borradores y te pregunta. |
 | `/nexa-run 12` | Corre `nexa task run 12` en segundo plano y te avisa al terminar, con el link del PR o con lo que falló. Nunca une el PR. |
 | `/nexa-check 12` | Corre `nexa task check 12 --json` y te dice qué pasa y qué falla, en pocas líneas. |
@@ -355,7 +357,7 @@ Las instala en cada agente que tengas: Claude Code (`~/.claude/skills`) y Codex 
 - **Son instrucciones, no otro nexa:** quien hace el trabajo sigue siendo nexa, con tus roles y tus reglas.
 - **Fuera del sandbox:** nexa necesita red (GitHub o GitLab) y escribir en la mesa del task. Si tu agente corre comandos en un sandbox, como Codex, la skill le dice que corra nexa fuera de él, pidiéndote el permiso.
 - **Al día:** `nexa update` las cambia por las de la versión nueva. Si un agente ya tiene una skill tuya con el mismo nombre, nexa no la toca.
-- **`task new` todavía no:** su entrevista abre una sesión interactiva, y eso no cabe dentro de un chat. Por ahora, el plano se arma en la terminal.
+- **`/nexa-new` entrevista en tu sesión:** la hace el agente con el que platicas, no el `planner` de `roles:`, y con las mismas instrucciones. Así aprovecha lo que ya se habló. El plano lo sigue dibujando y revisando nexa con tus roles.
 
 <details>
 <summary><b>🧪 Qué revisa <code>task check</code></b></summary>

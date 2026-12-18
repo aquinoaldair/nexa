@@ -7,8 +7,8 @@ import { BUNDLED_DIR, bundledSkills, installedIn, installSkills, knownHomes, rem
 describe("las skills que trae nexa", () => {
   const skills = bundledSkills("9.9.9");
 
-  it("son open, run y check", () => {
-    expect(skills.map((s) => s.name)).toEqual(["nexa-check", "nexa-open", "nexa-run"]);
+  it("son new, open, run y check", () => {
+    expect(skills.map((s) => s.name)).toEqual(["nexa-check", "nexa-new", "nexa-open", "nexa-run"]);
   });
 
   it("siguen el formato de Agent Skills: name igual a la carpeta y una descripción corta", () => {
@@ -33,10 +33,11 @@ describe("las skills que trae nexa", () => {
     expect(text("nexa-run")).toContain("nexa task run <número>");
     expect(text("nexa-open")).toContain("nexa task open <nombre>");
     expect(text("nexa-check")).toContain("nexa task check <número> --json");
+    expect(text("nexa-new")).toContain('nexa task new "<idea>" --chat');
   });
 
   it("vienen de la carpeta skills/ de nexa", () => {
-    expect(readdirSync(BUNDLED_DIR).sort()).toEqual(["nexa-check", "nexa-open", "nexa-run"]);
+    expect(readdirSync(BUNDLED_DIR).sort()).toEqual(["nexa-check", "nexa-new", "nexa-open", "nexa-run"]);
   });
 });
 

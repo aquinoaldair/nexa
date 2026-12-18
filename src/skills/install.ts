@@ -1,5 +1,5 @@
 // Las skills de nexa: instrucciones para el agente con el que platicas (Claude Code, Codex…), para
-// que corra los comandos de nexa por ti: /nexa-open <borrador>, /nexa-run 12, /nexa-check 12.
+// que corra los comandos de nexa por ti: /nexa-new <idea>, /nexa-open <borrador>, /nexa-run 12, /nexa-check 12.
 // Siguen el formato abierto de Agent Skills (una carpeta con SKILL.md): cualquier agente que lo lea
 // las puede usar.
 //
