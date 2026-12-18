@@ -2,6 +2,44 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.21.0 — 2026-12-17
+
+### Nuevo
+
+- **skills:** arma un task nuevo desde el chat con /nexa-new (757da83)
+
+  Antes: para planear un task había que ir a la terminal y correr
+  nexa task new. nexa abría una sesión aparte del planner para la
+  entrevista, que empezaba de cero aunque ya hubieras platicado la idea
+  con tu agente en el chat. Las skills cubrían open, run y check, pero no
+  new, porque esa sesión interactiva no cabe dentro de un chat.
+
+  Ahora /nexa-new <idea> hace la entrevista en el mismo chat:
+  - El agente le pide la guía a nexa (nexa task new "<idea>" --chat).
+    nexa prepara el borrador e imprime las mismas instrucciones del
+    planner, sin abrir otra sesión. nexa sigue siendo la fuente de la
+    verdad: la skill no copia la guía.
+  - El agente te entrevista ahí mismo y aprovecha lo que ya platicaron:
+    no vuelve a preguntar lo que ya está dicho.
+  - Guarda el resumen, y nexa dibuja y revisa el plano con
+    --reuse-interview.
+  - El agente te muestra los criterios y te pregunta si lo abre. Solo si
+    dices que sí corre nexa task open.
+
+  Así todo el ciclo se hace desde el chat: /nexa-new → /nexa-open →
+  /nexa-run. La entrevista la hace el agente de tu sesión; el plano, el
+  coder y el inspector siguen usando tus roles.
+
+  Además, un borrador sin resumen ni plano (una entrevista que no
+  terminó) ya no pide --force para empezar de nuevo: no hay nada que
+  perder.
+
+  Probado con Claude Code en un proyecto de prueba: /nexa-new leyó el
+  código, hizo dos preguntas con su recomendación, propuso seis resultados
+  y lo que queda fuera. Al confirmar, guardó el resumen, nexa aprobó el
+  plano con seis criterios sin advertencias y el agente preguntó si lo
+  abría.
+
 ## v0.20.0 — 2026-12-17
 
 ### Nuevo
