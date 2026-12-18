@@ -87,4 +87,9 @@ export function runUpdate(opts: { check?: boolean }): void {
     throw new NexaError(`Falló la actualización; sigues en v${current}:\n  ${why}`);
   }
   ok(`nexa actualizado: v${current} → v${latest}`);
+
+  // Las skills instaladas (nexa skills install) se cambian por las de la versión nueva. Lo hace el nexa
+  // nuevo, que es el que sabe cuáles trae.
+  const skills = tryRun(process.execPath, [join(installRoot, "dist", "cli.js"), "skills", "install", "--refresh"]);
+  if (skills) console.log(skills.replace(/^/gm, "  "));
 }

@@ -9,7 +9,8 @@
   },
   "files": [
     "dist",
-    "prompts"
+    "prompts",
+    "skills"
   ],
   "scripts": {
     "build": "tsc && node -e \"require('fs').chmodSync('dist/cli.js', 0o755)\"",

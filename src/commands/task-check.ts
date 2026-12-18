@@ -18,6 +18,7 @@ import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
 import { run } from "../exec.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
+import { findWorktree, taskNumber } from "../tasks/find-worktree.js";
 import { isConventional, parseMergeTreeConflicts, parseTaskBranch } from "../tasks/checks.js";
 import { indent, runProjectCommand } from "../tasks/project-command.js";
 import { runSetup, setupReason } from "../tasks/setup.js";
@@ -41,9 +42,10 @@ export interface CheckVerdict {
   at: string;
 }
 
-export function runTaskCheck(opts: { json?: boolean }): void {
-  const root = findRepoRoot();
-  if (!root) throw new NexaError("No estás dentro de un repo git. Corre esto dentro de la mesa de trabajo de un task.");
+// Sin número, revisa la mesa donde estás; con número, la de ese task (desde el repo o cualquier mesa).
+export function runTaskCheck(numberArg: string | undefined, opts: { json?: boolean }): void {
+  const root = numberArg ? findWorktree(taskNumber(numberArg, "nexa task check 3")) : findRepoRoot();
+  if (!root) throw new NexaError("No estás dentro de un repo git. Corre esto dentro de la mesa de trabajo de un task, o di su número: nexa task check 3");
 
   const verdict = checkTask(root, opts.json ? () => {} : printLine);
 

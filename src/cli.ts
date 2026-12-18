@@ -2,7 +2,7 @@
 // Punto de entrada del CLI `nexa`.
 // Aquí solo se REGISTRAN los comandos; la lógica de cada uno vive en src/commands/.
 
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { createRequire } from "node:module";
 import { runAgentsList, runAgentsPreview, runAgentsTest } from "./commands/agents.js";
 import { runCheckSpec } from "./commands/check-spec.js";
@@ -17,6 +17,7 @@ import { runTaskClean } from "./commands/task-clean.js";
 import { runTaskEdit } from "./commands/task-edit.js";
 import { runTaskHistory } from "./commands/task-history.js";
 import { runTaskSetup } from "./commands/task-setup.js";
+import { runSkillsInstall, runSkillsRemove } from "./commands/skills.js";
 import { runUpdate } from "./commands/update.js";
 import { NexaError } from "./errors.js";
 
@@ -83,9 +84,10 @@ task
 
 task
   .command("check")
-  .description("Control de calidad sin IA, dentro de la mesa de trabajo: orden, commits, choques, dependencias y pruebas")
+  .description("Control de calidad sin IA de un task: orden, commits, choques, dependencias y pruebas")
+  .argument("[numero]", "número del task (por defecto, el de la mesa donde estás)")
   .option("--json", "salida en JSON (para otros programas)")
-  .action((opts) => runTaskCheck(opts));
+  .action((n, opts) => runTaskCheck(n, opts));
 
 task
   .command("submit")
@@ -121,6 +123,21 @@ task
   .action((n, opts) => runTaskClean(n, opts));
 
 // Subcomandos agrupados: nexa agents list | preview | test
+const skills = program.command("skills").description("Usar nexa desde el chat de tu agente: /nexa-open, /nexa-run y /nexa-check");
+
+skills
+  .command("install")
+  .description("Instala las skills de nexa en tus agentes (Claude Code, Codex)")
+  .option("--dir <carpeta>", "otra carpeta donde tu agente busca skills")
+  .addOption(new Option("--refresh", "solo donde ya estaban (lo usa nexa update)").hideHelp())
+  .action((opts) => runSkillsInstall(opts));
+
+skills
+  .command("remove")
+  .description("Quita las skills de nexa de tus agentes (solo las de nexa)")
+  .option("--dir <carpeta>", "otra carpeta donde las instalaste")
+  .action((opts) => runSkillsRemove(opts));
+
 const agents = program.command("agents").description("Agentes de IA configurados");
 
 agents

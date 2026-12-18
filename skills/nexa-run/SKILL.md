@@ -1,0 +1,43 @@
+---
+name: nexa-run
+description: Corre un task de nexa de punta a punta. El coder programa, nexa revisa y corrige hasta 5 veces, y abre el PR. Úsala cuando el usuario pida correr o ejecutar un task de nexa por su número, por ejemplo "/nexa-run 12" o "corre el task 12 con nexa".
+---
+<!-- nexa:skill {{version}} · la instala `nexa skills install` y se reemplaza al actualizar nexa: no la edites aquí -->
+
+# Correr un task de nexa
+
+`nexa task run <número>` hace todo el ciclo:
+- el coder programa en la mesa de trabajo del task;
+- nexa corre el control de calidad y la revisión del inspector contra el plano;
+- si algo falla, corrige hasta 5 veces;
+- si pasa, abre el PR (MR en GitLab).
+
+## Pasos
+
+1. **El número del task.** Es el número del issue, y viene en lo que pidió el usuario (`/nexa-run 12` → 12).
+   - Si no lo dio, corre `git worktree list`: cada task abierto tiene una rama `task/<número>-<nombre>`.
+   - Si hay un solo task abierto, usa ese. Si hay varios, pregunta cuál.
+2. **Córrelo** desde la carpeta del proyecto o desde la mesa del task:
+   ```
+   nexa task run <número>
+   ```
+   - nexa necesita red (GitHub o GitLab) y escribe fuera de esta carpeta: la mesa del task vive al lado del proyecto. Si tus comandos corren en un sandbox, corre este fuera, pidiendo el permiso si hace falta. Dentro del sandbox falla con errores como `Falló: git rev-parse`.
+   - Tarda hasta 15 minutos por intento del coder, y son hasta 5 intentos.
+   - Córrelo en segundo plano si puedes (en Claude Code, Bash con `run_in_background`) y espera el aviso de que terminó.
+   - Nunca lo corras con un límite de tiempo corto: cortarlo deja el intento a medias.
+   - No lo lances dos veces.
+3. **Mientras corre:**
+   - No toques la mesa del task (`<proyecto>-tasks/<número>-…`): ahí trabaja el coder.
+   - Dile al usuario que quedó corriendo y que le avisas al terminar.
+4. **Al terminar**, lee el final de la salida y cuéntale al usuario en pocas líneas qué pasó:
+   - **`✓ ENTREGADO en N intentos · <link>`:** dale el link del PR y cuántos intentos usó. El usuario lo revisa y lo une.
+   - **`✗ Se agotaron los 5 intentos`:** dile qué falló al final y lo que nexa propone. Lo que falló está en `.nexa/run/ultimo-reporte.md`, dentro de la mesa.
+   - **Un error antes de empezar** (no encuentra la mesa, falló setup…): dale el mensaje de nexa tal cual, con la solución que trae.
+
+## Reglas
+
+- Nunca unas (merge) ni apruebes el PR: eso lo decide el usuario.
+- No arregles tú el código ni el plano del task. Si falló, explícale al usuario lo que nexa propone y deja que él decida. Las opciones son:
+  - cambiar el plano con `nexa task edit <número>`;
+  - corregir a mano y entregar con `nexa task submit` dentro de la mesa.
+- Para ver cómo han ido las corridas: `nexa task history`.

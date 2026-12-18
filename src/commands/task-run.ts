@@ -11,7 +11,7 @@
 //
 // Cada intento deja una línea en el historial (<repo>/.nexa/historial.jsonl); ver nexa task history.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { appliedEffort, resolveRole, roleLabel, runAgent, type AgentResult } from "../agents/run.js";
 import { findRepoRoot } from "../config/paths.js";
@@ -25,7 +25,7 @@ import { NEXA_DIR } from "../tasks/drafts.js";
 import { coderBrowserRule } from "../spec/browser.js";
 import { feedbackFromCheck, feedbackFromReview, feedbackFromTimeout } from "../tasks/feedback.js";
 import { nexaVersion, parseNumstat, recordAttempt, type AttemptEntry, type DiffStats } from "../tasks/history.js";
-import { worksRoot } from "../tasks/names.js";
+import { findWorktree, taskNumber } from "../tasks/find-worktree.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { runSetup, setupReason } from "../tasks/setup.js";
 import { checkTask, printLine, PROJECT_CHECKS } from "./task-check.js";
@@ -34,8 +34,7 @@ import { printReview, publishWork, reviewerLabel, reviewWork, taskContext, type 
 export const MAX_ATTEMPTS = 5;
 
 export async function runTaskRun(numberArg: string): Promise<void> {
-  const number = Number(numberArg);
-  if (!Number.isInteger(number) || number < 1) throw new NexaError(`"${numberArg}" no es un número de task. Ejemplo: nexa task run 3`);
+  const number = taskNumber(numberArg, "nexa task run 3");
 
   const root = findWorktree(number);
   const ctx = taskContext(root);
@@ -200,18 +199,6 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   } finally {
     releaseTaskServices(root, config.docker, String(number));
   }
-}
-
-// La mesa del task: <repo>-tasks/<n>-<nombre>/. Funciona desde el repo o desde cualquier mesa.
-function findWorktree(number: number): string {
-  const here = findRepoRoot();
-  if (!here) throw new NexaError("No estás dentro de un repo git.");
-  // --git-common-dir apunta al .git del repo principal, aunque estés dentro de una mesa.
-  const mainRoot = mainRepoRoot(here);
-  const dir = worksRoot(mainRoot);
-  const entry = existsSync(dir) ? readdirSync(dir).find((d) => d.startsWith(`${number}-`)) : undefined;
-  if (!entry) throw new NexaError(`No encuentro la mesa de trabajo del task #${number} en ${dir}. ¿Lo abriste con nexa task open?`);
-  return join(dir, entry);
 }
 
 // Los comandos tal como corren (con {docker} ya cambiado por el docker run), para que el coder los copie.

@@ -313,7 +313,7 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 | `nexa task edit <nombre \| n>` | Cambia un plano sin empezar de cero. El entrevistador retoma la plática (solo sobre lo que cambia), el dibujante rehace el plano y check-spec lo revisa. Si es un borrador, pregunta si lo abres; si el task ya está abierto, hace commit del plano nuevo en su rama, lo sube y actualiza el issue, y el siguiente `task run` ajusta el código. Con el PR unido o cerrado no se edita. `--sin-entrevista` solo rehace el plano. | ✅ |
 | `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub o GitLab. Después crea el issue, la rama `task/<n>-<nombre>` y la mesa de trabajo, archiva el plano en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara la mesa con `commands.setup`. | — |
 | `nexa task setup` | Corre `commands.setup` a mano dentro de la mesa, para una mesa creada antes de configurarlo o para repararla. | — |
-| `nexa task check [--json]` | Control de calidad dentro de la mesa de trabajo. Rápido; córrelo las veces que quieras. | — |
+| `nexa task check [<n>] [--json]` | Control de calidad de un task. Sin número, revisa la mesa donde estás; con número, la de ese task, desde el repo o desde cualquier mesa. Rápido; córrelo las veces que quieras. | — |
 | `nexa task submit` | `task check`, luego el inspector y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). | ✅ |
 | `nexa task run <n>` | Todo el ciclo: coder → check → inspector → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier mesa de trabajo. | ✅ |
 | `nexa task history [--json]` | Resumen del historial de `task run` en este repo. | — |
@@ -329,7 +329,33 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 | `nexa agents list` | Lista los agentes y qué rol usa cada uno. |
 | `nexa agents preview <rol> [prompt]` | Muestra el comando exacto que se ejecutaría para un rol, sin ejecutarlo. |
 | `nexa agents test [agentes…]` | Pide a cada agente que responda "OK", para comprobar que funciona. |
-| `nexa update [--check]` | Cambia esta instalación a la última versión publicada y muestra qué cambió. Si algo falla, regresa sola a la versión de antes. |
+| `nexa update [--check]` | Cambia esta instalación a la última versión publicada y muestra qué cambió. Si algo falla, regresa sola a la versión de antes. Si instalaste las skills, las cambia por las de la versión nueva. |
+| `nexa skills install [--dir <carpeta>]` | Instala las skills de nexa en tus agentes, para usar nexa desde el chat (ver abajo). |
+| `nexa skills remove [--dir <carpeta>]` | Quita las skills de nexa. Solo toca las suyas. |
+
+<a id="skills"></a>
+
+### 💬 Desde el chat de tu agente: skills
+
+Si trabajas platicando con un agente (Claude Code, Codex…), no tienes que salir del chat para usar nexa. Las skills son instrucciones que le dicen a tu agente qué comando de nexa correr y cómo contarte el resultado.
+
+```
+nexa skills install
+```
+
+Las instala en cada agente que tengas: Claude Code (`~/.claude/skills`) y Codex (`~/.agents/skills`). Para otro agente que lea skills (carpetas con `SKILL.md`, el formato abierto de Agent Skills), dile dónde las busca: `nexa skills install --dir <carpeta>`.
+
+| En el chat | Lo que hace tu agente |
+|---|---|
+| `/nexa-open filtro-por-fecha` | Corre `nexa task open` y te da el issue y la mesa. Si no dices el nombre, busca los borradores y te pregunta. |
+| `/nexa-run 12` | Corre `nexa task run 12` en segundo plano y te avisa al terminar, con el link del PR o con lo que falló. Nunca une el PR. |
+| `/nexa-check 12` | Corre `nexa task check 12 --json` y te dice qué pasa y qué falla, en pocas líneas. |
+
+- **También en tus palabras:** "corre el task 12 con nexa" usa la misma skill. En Claude Code se escriben con `/`; en Codex, con `$` (`$nexa-check 12`).
+- **Son instrucciones, no otro nexa:** quien hace el trabajo sigue siendo nexa, con tus roles y tus reglas.
+- **Fuera del sandbox:** nexa necesita red (GitHub o GitLab) y escribir en la mesa del task. Si tu agente corre comandos en un sandbox, como Codex, la skill le dice que corra nexa fuera de él, pidiéndote el permiso.
+- **Al día:** `nexa update` las cambia por las de la versión nueva. Si un agente ya tiene una skill tuya con el mismo nombre, nexa no la toca.
+- **`task new` todavía no:** su entrevista abre una sesión interactiva, y eso no cabe dentro de un chat. Por ahora, el plano se arma en la terminal.
 
 <details>
 <summary><b>🧪 Qué revisa <code>task check</code></b></summary>
