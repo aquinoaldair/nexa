@@ -5,10 +5,9 @@
   <img src=".github/assets/nexa-light.svg" alt="nexa" width="340">
 </picture>
 
-### De una idea a un pull request revisado.
+# De la idea al pull request, con IA.
 
-nexa coordina agentes de IA para convertir una idea en una especificación,<br>
-implementar el cambio, ejecutar las comprobaciones de tu proyecto y abrir un PR para tu revisión.
+nexa coordina agentes de IA para definir la spec, implementar el cambio, ejecutar las pruebas y revisar el código. Tú recibes un pull request verificado y decides cuándo hacer merge.
 
 ![Node.js](https://img.shields.io/badge/Node.js-22%2B-5FA04E?logo=nodedotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
