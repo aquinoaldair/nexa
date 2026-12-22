@@ -2,6 +2,19 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.26.1 — 2026-12-22
+
+### Arreglos
+
+- **skills:** /nexa-run termina cuando nexa entrega el PR (8a06c3e)
+
+  Antes: al terminar nexa, el agente del chat podía quedarse vigilando el
+  pipeline del PR con un comando en segundo plano, como si el task siguiera
+  corriendo.
+
+  Ahora: la skill le dice que su trabajo termina cuando nexa termina. Da el
+  link del PR y se detiene; el resultado del pipeline lo ve el usuario en el PR.
+
 ## v0.26.0 — 2026-12-22
 
 ### Nuevo
