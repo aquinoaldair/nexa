@@ -2,6 +2,29 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.23.0 — 2026-12-22
+
+### Nuevo
+
+- **task-new:** abre el task en cuanto la spec queda aprobada (0a4ad35)
+
+  Antes: al terminar la entrevista y aprobarse la spec, nexa preguntaba
+  "¿Lo abro ya?". Desde el chat, el agente preguntaba lo mismo y luego
+  corría la skill /nexa-open. Era un paso de más: si la spec necesita un
+  ajuste, `nexa task edit <número>` ya la cambia en su rama y en el issue.
+
+  Ahora task new (y /nexa-new) escribe la spec y, si queda aprobada,
+  abre el task sin preguntar: issue, rama y worktree (con profile:
+  product, el issue y la rama con la spec). Si check-spec deja
+  advertencias, las muestra, lo abre igual y sugiere task edit. task
+  edit de un borrador también lo abre al aprobarse la spec.
+
+  - La skill /nexa-open ya no existe: `nexa update` la quita de tus
+    agentes. El ciclo desde el chat es /nexa-new → /nexa-run.
+  - `--no-open` sigue: deja solo el borrador, para revisarlo antes, y
+    luego `nexa task open <nombre>` lo abre. `--open` desaparece, porque
+    ya es lo normal.
+
 ## v0.22.0 — 2026-12-22
 
 ### Nuevo
