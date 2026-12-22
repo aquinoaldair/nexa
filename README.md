@@ -16,25 +16,27 @@ implementar el cambio, ejecutar las comprobaciones de tu proyecto y abrir un PR 
 ![Plataformas](https://img.shields.io/badge/repos-GitHub%20%C2%B7%20GitLab-181717)
 ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-14B8A6)
 
-[Cómo funciona](#como-funciona) · [Stacks](#stacks) · [Instalación](#instalacion) · [Guía rápida](#guia-rapida) · [Documentación](docs/guia.md)
+[Cómo funciona](#como-funciona) · [Stacks](#stacks) · [Instalación](#instalacion) · [Guía rápida](#guia-rapida) · [Equipos](#equipos) · [Documentación](docs/guia.md)
 
 </div>
 
 ---
 
-## ¿Por qué nexa?
+## ✨ ¿Por qué nexa?
 
 Los agentes escriben código rápido, pero una entrega necesita algo más: alcance claro, comprobaciones y revisión. nexa organiza ese flujo alrededor de las herramientas que ya usa tu proyecto.
 
 - **Una spec primero:** la idea se convierte en criterios de aceptación antes de programar.
 - **Comprobaciones de tu proyecto:** ejecuta los comandos de build, lint y pruebas que tengas configurados.
-- **Revisión independiente:** otra sesión de IA revisa el cambio frente a la spec; si algo falla, nexa puede intentar corregirlo.
+- **Revisión independiente:** otra sesión de IA revisa el cambio frente a la spec; si algo falla, nexa le pide al coder que lo corrija, hasta 5 intentos.
+- **Cada task por separado:** su propia rama y su propio worktree. Con Docker, también su propia copia de la base de datos, así que dos tasks pueden probar al mismo tiempo sin tocar tu base de desarrollo.
+- **Desde la terminal o desde el chat:** `nexa task new` o `/nexa-new` en Claude Code o Codex. El agente con el que ya platicas te entrevista y nexa hace el resto.
 - **Agentes y plataformas a tu elección:** usa Claude Code, Codex u opencode, con GitHub o GitLab, incluido GitLab autohospedado.
 - **Tú decides:** nexa abre el PR o MR; la decisión de unirlo es tuya.
 
 <a id="stacks"></a>
 
-## Tu proyecto, tu stack
+## 🧩 Tu proyecto, tu stack
 
 **nexa no está ligado a un lenguaje o framework.** El flujo usa Git y los comandos configurados en `.nexa.yml`; no necesitas adoptar una herramienta de pruebas específica. `nexa init` detecta varios stacks y propone comandos cuando reconoce las herramientas del proyecto. También puedes escribirlos o ajustarlos a mano.
 
@@ -57,11 +59,11 @@ Cada idea pasa por estos pasos:
 
 | Paso | Qué pasa | Comando |
 |---|---|---|
-| Entrevista | Le cuentas tu idea a un **entrevistador** (IA), que pregunta hasta que el alcance queda claro | `nexa task new` |
-| Spec | Un **redactor** (IA) escribe la spec, con criterios de aceptación | `nexa task new` |
+| Entrevista | Le cuentas tu idea a un **entrevistador** (IA), que pregunta hasta que el alcance queda claro | `nexa task new` o `/nexa-new` |
+| Spec | Un **redactor** (IA) escribe la spec, con criterios de aceptación | automático |
 | Revisión de formato | `check-spec` revisa que la spec tenga todas sus partes, con reglas fijas, sin IA | automático |
 | Abrir el task | Con la spec aprobada: issue en GitHub o GitLab, rama y un `git worktree` aparte | automático |
-| Implementación | El **coder** (IA) programa y hace commits en el worktree | `nexa task run` |
+| Implementación | El **coder** (IA) programa y hace commits en el worktree | `nexa task run` o `/nexa-run` |
 | Verificación | `task check`: worktree limpio, commits, conflictos y pruebas, sin IA | automático |
 | Code review | El **revisor** (IA, en una sesión nueva) compara el cambio contra la spec | automático |
 | Pull Request | El PR, con el reporte de las verificaciones | automático |
@@ -86,10 +88,12 @@ flowchart TD
 
 ```
 Task #3: Agregar `removeGoal` para restar un gol marcado por error
-  Coder:  claude (hasta 15 min por intento, máximo 5 intentos)
+  Worktree: ~/marcador-tasks/3-restar-goles
+  Coder:    claude (hasta 15 min por intento, máximo 5 intentos)
 
 Intento 1/5
-  ▶ Coder programando...                     (28s)
+  ▶ Coder programando...
+    (28s)
   Control de calidad
     ✓ Es un task             #3 (task/3-restar-goles)
     ✓ Worktree limpio        todo está en commits
@@ -106,6 +110,7 @@ Intento 1/5
   ✓ PR creado: feat: agregar `removeGoal` para restar un gol marcado por error
 
 ✓ ENTREGADO en 1 intento · https://github.com/<tú>/<repo>/pull/4
+  Revisa el PR y únelo tú cuando te convenza: al unirlo se cierra el issue #3.
 ```
 
 ---
@@ -136,14 +141,15 @@ npm run build
 npm link          # deja el comando `nexa` disponible en toda la máquina
 
 nexa --version
-nexa agents test  # comprueba que tus agentes responden (llamada real a la IA)
+nexa agents test     # comprueba que tus agentes responden (llamada real a la IA)
+nexa skills install  # opcional: /nexa-new, /nexa-run y /nexa-check en el chat de Claude Code y Codex
 ```
 
 ### Actualizar
 
 ```bash
 nexa update --check   # ¿hay una versión nueva? muestra qué cambió, sin tocar nada
-nexa update           # cambia a la versión nueva; si algo falla, regresa sola a la de antes
+nexa update           # cambia a la versión nueva y actualiza las skills; si algo falla, regresa sola a la de antes
 ```
 
 Las versiones y sus cambios están en [CHANGELOG.md](CHANGELOG.md).
@@ -164,6 +170,14 @@ git add .nexa.yml .gitignore && git commit -m "chore: configuración de nexa" &&
 
 **2. Cuéntale tu idea.** nexa te entrevista, escribe la spec y, en cuanto queda aprobada, abre el task: issue, rama y worktree.
 
+En el chat de tu agente (con las skills instaladas):
+
+```
+/nexa-new poder restar un gol cuando se marcó por error
+```
+
+O en la terminal:
+
 ```bash
 nexa task new "poder restar un gol cuando se marcó por error" --slug restar-goles
 #  → spec aprobada, issue #3, rama task/3-restar-goles, worktree en ../<repo>-tasks/3-restar-goles/
@@ -171,7 +185,7 @@ nexa task new "poder restar un gol cuando se marcó por error" --slug restar-gol
 
 No te pregunta antes de abrirlo. Si quieres cambiar algo de la spec, `nexa task edit 3` la actualiza en su rama y en el issue. Si prefieres revisarla antes de abrir, usa `--no-open` y ábrelo después con `nexa task open restar-goles`.
 
-**3. Déjalo trabajar:**
+**3. Déjalo trabajar:** `/nexa-run 3` en el chat (te avisa cuando termina) o, en la terminal:
 
 ```bash
 nexa task run 3
@@ -188,31 +202,39 @@ Después de unirlo, `nexa task clean` quita su worktree y sus ramas.
 
 ---
 
-## Comandos y documentación
+<a id="equipos"></a>
 
-| Necesito… | Comando |
-|---|---|
-| Configurar un proyecto | `nexa init` |
-| Crear un task desde una idea | `nexa task new "<idea>"` |
-| Cambiar la spec de un task | `nexa task edit <número>` |
-| Ejecutar el ciclo completo | `nexa task run <número>` |
-| Comprobar un task | `nexa task check [<número>]` |
-| Ver el historial | `nexa task history` |
-| Limpiar tasks terminados | `nexa task clean [<número>]` |
-| Instalar las skills para el chat | `nexa skills install` |
+## 👥 En equipo
 
-¿En tu equipo alguien no programa? Con [`profile: product`](docs/guia.md#producto) puede crear tasks desde el chat, con una entrevista sin tecnicismos, y tú los corres con `nexa task run`.
+| Si… | Usa | Qué cambia |
+|---|---|---|
+| Alguien que no programa (un PM, producto) crea los tasks | [`profile: product`](docs/guia.md#producto) en su config personal | Su entrevista no tiene tecnicismos y su `task open` no necesita el proyecto instalado. Las decisiones técnicas quedan anotadas en la spec para quien programa, que corre el task con `nexa task run` |
+| Llevan las tareas en commander | [`commander:`](docs/guia.md#commander) en `.nexa.yml` | Al abrir cada task, nexa crea la tarea en el tablero con los datos de la spec, asignada a quien la programa, y le vincula la rama |
 
-¿Llevan las tareas en commander? Con [`commander:`](docs/guia.md#commander) en `.nexa.yml`, nexa crea la tarea en el tablero al abrir cada task, asignada a quien la programa.
+---
+
+## 🧰 Comandos
+
+| Necesito… | En la terminal | En el chat |
+|---|---|---|
+| Configurar un proyecto | `nexa init` | |
+| Crear un task desde una idea | `nexa task new "<idea>"` | `/nexa-new <idea>` |
+| Cambiar la spec de un task | `nexa task edit <número>` | |
+| Ejecutar el ciclo completo | `nexa task run <número>` | `/nexa-run <número>` |
+| Comprobar un task | `nexa task check [<número>]` | `/nexa-check <número>` |
+| Entregar lo que corregiste a mano | `nexa task submit` (dentro del worktree) | |
+| Ver el historial | `nexa task history` | |
+| Limpiar tasks terminados | `nexa task clean [<número>]` | |
+| Ver la configuración final | `nexa config` | |
 
 La [guía completa](docs/guia.md) incluye todos los comandos, configuración de roles y agentes, Docker, formato de specs, requisitos por stack y cómo contribuir. Las versiones están en el [changelog](CHANGELOG.md).
 
-## Seguridad y límites
+## 🛡️ Seguridad y límites
 
 El coder puede ejecutar comandos con permisos amplios. El worktree mantiene separado el trabajo del task, **pero no es un sandbox**. Revisa la configuración, los comandos y las conexiones a bases de datos antes de usarlos. nexa solo puede ejecutar las comprobaciones que tu proyecto tenga configuradas; sin pruebas automáticas, la revisión de IA no sustituye su ejecución.
 
 Consulta los [detalles de seguridad](docs/guia.md#seguridad) y las [limitaciones conocidas](docs/guia.md#limitaciones).
 
-## Licencia
+## 📄 Licencia
 
 [MIT](LICENSE).
