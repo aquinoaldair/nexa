@@ -23,15 +23,15 @@ nexa coordina agentes de IA para definir la spec, implementar el cambio, ejecuta
 
 ## ✨ ¿Por qué nexa?
 
-Los agentes escriben código rápido, pero una entrega necesita algo más: alcance claro, comprobaciones y revisión. nexa organiza ese flujo alrededor de las herramientas que ya usa tu proyecto.
+Escribir código es solo una parte del desarrollo de software. nexa coordina todo el proceso, desde la definición del alcance hasta la revisión del código, integrándose con las herramientas que ya utiliza tu proyecto.
 
-- **Una spec primero:** la idea se convierte en criterios de aceptación antes de programar.
-- **Comprobaciones de tu proyecto:** ejecuta los comandos de build, lint y pruebas que tengas configurados.
-- **Revisión independiente:** otra sesión de IA revisa el cambio frente a la spec; si algo falla, nexa le pide al coder que lo corrija, hasta 5 intentos.
-- **Cada task por separado:** su propia rama y su propio worktree. Con Docker, también su propia copia de la base de datos, así que dos tasks pueden probar al mismo tiempo sin tocar tu base de desarrollo.
-- **Desde la terminal o desde el chat:** `nexa task new` o `/nexa-new` en Claude Code o Codex. El agente con el que ya platicas te entrevista y nexa hace el resto.
-- **Agentes y plataformas a tu elección:** usa Claude Code, Codex u opencode, con GitHub o GitLab, incluido GitLab autohospedado.
-- **Tú decides:** nexa abre el PR o MR; la decisión de unirlo es tuya.
+- **Desarrollo basado en especificaciones.** Cada idea se convierte en una spec con criterios de aceptación claros antes de escribir código.
+- **Validación automatizada.** nexa ejecuta los comandos de build, lint y pruebas configurados en tu proyecto.
+- **Revisión independiente.** Una sesión de IA independiente evalúa el cambio frente a la spec. Si detecta problemas, nexa solicita correcciones al agente de desarrollo.
+- **Entornos aislados.** Cada tarea cuenta con su propia rama y worktree. Con Docker, también dispone de una copia independiente de la base de datos, lo que permite ejecutar pruebas en paralelo sin afectar tu entorno de desarrollo.
+- **Desde la terminal o el chat.** Inicia una tarea con `nexa task new` o `/nexa-new` en Claude Code o Codex. El agente te guía para definir los requisitos y nexa se encarga del resto.
+- **Flexibilidad de agentes y plataformas.** Trabaja con Claude Code, Codex u opencode e integra tu flujo con GitHub o GitLab, incluidas las instancias de GitLab autohospedadas.
+- **Control sobre cada entrega.** nexa abre el pull request o merge request. Tú decides si se integra el cambio.
 
 <a id="stacks"></a>
 
