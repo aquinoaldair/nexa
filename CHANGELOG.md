@@ -2,6 +2,26 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.24.1 — 2026-12-22
+
+### Arreglos
+
+- **spec:** revisión manual solo cuando el cambio toca cómo se ve algo (a08d829)
+
+  Antes: todo lo que solo se comprueba viéndolo iba a "Revisión manual",
+  aunque el cambio solo pusiera un dato dentro de algo que ya se ve bien.
+  Por ejemplo, marcar con X una casilla "NO" que ya existe en un PDF
+  terminaba en "abrir el PDF y ver que las X se vean bien", aunque la X
+  usa el mismo estilo que la de "SÍ", que ya se ve bien. Era trabajo de
+  más para quien une el PR.
+
+  Ahora el entrevistador y el redactor solo piden revisión manual cuando
+  el cambio crea o modifica cómo se ve algo: un diseño, un estilo, una
+  posición nueva. Si solo cambia qué datos aparecen dentro de algo que ya
+  existe, basta con la prueba del dato. Si el resumen trae una revisión
+  así, el redactor no la pone y lo dice en una línea en "Supuestos". La
+  regla es la misma con o sin pruebas de navegador.
+
 ## v0.24.0 — 2026-12-22
 
 ### Nuevo
