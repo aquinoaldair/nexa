@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseSpec } from "../spec/parse.js";
 import type { McpClient } from "./mcp.js";
-import { createCommanderTask, createdTask, openCommanderTask, taskArguments } from "./task.js";
+import type { Forge } from "../forge/types.js";
+import { commanderTaskId, createCommanderTask, createdTask, moveCommanderTask, moveTask, openCommanderTask, taskArguments } from "./task.js";
 
 const spec = parseSpec(readFileSync(new URL("../../examples/spec-marcador.md", import.meta.url), "utf8"));
 const ISSUE = "https://gitlab.example.test/grupo/app/-/issues/12";
@@ -83,6 +84,71 @@ describe("openCommanderTask", () => {
     expect(note).toBeNull();
     expect(lines.join("\n")).toContain("No pude crear la tarea en commander");
     expect(lines.join("\n")).toContain("El task quedó abierto");
+    expect(lines.join("\n")).not.toContain("llave");
+  });
+});
+
+describe("commanderTaskId", () => {
+  it("lee el número de la línea que task open agrega al issue", () => {
+    expect(commanderTaskId("…spec…\n---\n📋 Tarea en commander: [#9104](https://c.test/t)\n\n_Creado con nexa._")).toBe(9104);
+    expect(commanderTaskId("📋 Tarea en commander: #77")).toBe(77);
+    expect(commanderTaskId("# Spec sin commander\n_Creado con nexa._")).toBeNull();
+  });
+});
+
+describe("moveTask", () => {
+  const detail = (git_branch: string, estado = "BACKLOG") => ({ tarea: { id: 9104, git_branch, estado } });
+
+  it("confirma la rama y mueve la tarea, con comentario si lo hay", async () => {
+    const client = fakeClient({ "get-proyecto-tarea-detalle-tool": detail("task/3-x"), "update-proyecto-tarea-estado-tool": { ok: true } });
+    expect(await moveTask(client, 9104, "task/3-x", "REVISION", "MR abierto: https://vcs.test/mr/5")).toEqual({ result: "moved" });
+    expect(client.calls[1]).toEqual(["update-proyecto-tarea-estado-tool", { tarea_id: 9104, estado: "REVISION", comentario: "MR abierto: https://vcs.test/mr/5" }]);
+  });
+
+  it("si la tarea es de otra rama, no la toca", async () => {
+    const client = fakeClient({ "get-proyecto-tarea-detalle-tool": detail("task/8-otra") });
+    const r = await moveTask(client, 9104, "task/3-x", "EN_PROGRESO");
+    expect(r.result).toBe("other-branch");
+    expect(r.note).toContain("es de otra rama (task/8-otra)");
+    expect(client.calls).toHaveLength(1);
+  });
+
+  it("si ya está en esa columna y no hay comentario, no hace nada", async () => {
+    const client = fakeClient({ "get-proyecto-tarea-detalle-tool": detail("task/3-x", "EN_PROGRESO") });
+    expect((await moveTask(client, 9104, "task/3-x", "EN_PROGRESO")).result).toBe("already");
+    expect(client.calls).toHaveLength(1);
+  });
+});
+
+describe("moveCommanderTask", () => {
+  const forge = (body: string | null) => ({ issueBody: () => body }) as unknown as Forge;
+  const capture = () => {
+    const lines: string[] = [];
+    return { lines, log: (l: string) => lines.push(l) };
+  };
+
+  it("sin commander en el proyecto, no hace ni dice nada", async () => {
+    const { lines, log } = capture();
+    await moveCommanderTask(undefined, forge("x"), 3, "task/3-x", "EN_PROGRESO", undefined, log);
+    expect(lines).toEqual([]);
+  });
+
+  it("sin la URL, o sin la línea en el issue, avisa y sigue", async () => {
+    const a = capture();
+    await moveCommanderTask({ project: 12 }, forge("x"), 3, "task/3-x", "EN_PROGRESO", undefined, a.log);
+    expect(a.lines.join("\n")).toContain("No moví la tarea de commander a En progreso: tu config personal no tiene commander.url");
+    const b = capture();
+    await moveCommanderTask({ project: 12, url: "http://127.0.0.1:1/llave/mcp" }, forge("# sin línea"), 3, "task/3-x", "REVISION", undefined, b.log);
+    expect(b.lines.join("\n")).toContain("el issue #3 no tiene la línea de su tarea en commander");
+    const c = capture();
+    await moveCommanderTask({ project: 12, url: "http://127.0.0.1:1/llave/mcp" }, forge(null), 3, "task/3-x", "HECHO", undefined, c.log);
+    expect(c.lines.join("\n")).toContain("no pude leer el issue #3");
+  });
+
+  it("si commander no responde, avisa y no lanza (ni muestra la llave)", async () => {
+    const { lines, log } = capture();
+    await moveCommanderTask({ project: 12, url: "http://127.0.0.1:1/llave/mcp" }, forge("📋 Tarea en commander: #9104"), 3, "task/3-x", "HECHO", undefined, log);
+    expect(lines.join("\n")).toContain("No pude mover la tarea #9104 de commander a Hecho");
     expect(lines.join("\n")).not.toContain("llave");
   });
 });

@@ -23,6 +23,7 @@ export interface Forge {
   createIssue(title: string, body: string): { number: number; url: string };
   editIssue(number: number, change: { title?: string; body: string }): void;
   issueClosed(number: number): boolean | null; // null: no se pudo saber
+  issueBody(number: number): string | null; // el texto del issue; null: no se pudo leer
   prs(branches: string[]): ForgePr[]; // los PRs de esas ramas, en cualquier estado
   updatePr(number: number, title: string, body: string): void;
   createPr(base: string, branch: string, title: string, body: string): string; // la URL del PR

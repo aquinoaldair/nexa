@@ -15,6 +15,7 @@ import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
 import type { ResolvedConfig } from "../config/schema.js";
 import { NexaError } from "../errors.js";
+import { moveCommanderTask } from "../commander/task.js";
 import { openForge, prLabel } from "../forge/index.js";
 import { run } from "../exec.js";
 import { renderPrompt } from "../prompts/render.js";
@@ -195,13 +196,16 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
   // ¿Ya hay un PR abierto para esta rama? (pasa al volver a entregar después de corregir)
   const open = forge.prs([branch]).find((p) => p.state === "OPEN");
 
+  // En commander (si el proyecto lo usa), la tarea pasa a Revisión; al abrir el PR, con su link.
   if (open) {
     forge.updatePr(open.number, title, body);
     console.log(`  ✓ ${forge.pr} #${open.number} actualizado con el nuevo reporte`);
+    await moveCommanderTask(config.commander, forge, number, branch, "REVISION");
     return open.url;
   }
   const url = forge.createPr(config.base_branch, branch, title, body);
   console.log(`  ✓ ${forge.pr} creado: ${title}`);
+  await moveCommanderTask(config.commander, forge, number, branch, "REVISION", `${forge.pr} abierto: ${url}`);
   return url;
 }
 

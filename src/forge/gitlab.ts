@@ -61,6 +61,13 @@ export function gitlab(glab: Cli, remote: Remote): Forge {
         return null;
       }
     },
+    issueBody(number) {
+      try {
+        return json<{ description: string | null }>(api("GET", `/issues/${number}`)).description ?? "";
+      } catch {
+        return null;
+      }
+    },
     prs(branches) {
       return branches.flatMap((branch) =>
         json<GitlabMr[]>(api("GET", `/merge_requests?state=all&per_page=100&source_branch=${encodeURIComponent(branch)}`)).map((mr) => ({

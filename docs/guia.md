@@ -289,10 +289,19 @@ Al abrir el task, nexa crea la tarea con lo que ya trae la spec:
 | Alcance | "Qué debe hacer" y "Fuera de alcance" |
 | Criterio de aceptación | Los criterios CA-1, CA-2… |
 
-Después vincula la rama del task a la tarea y agrega al issue una línea con el link a la tarea. La tarea entra en la columna que commander usa por defecto (Backlog).
+Después vincula la rama del task a la tarea y agrega al issue una línea con el link a la tarea. La tarea entra en la columna que commander usa por defecto (Backlog), y nexa la va moviendo:
+
+| Cuándo | Columna |
+|---|---|
+| Al abrir el task | Backlog |
+| Al empezar `nexa task run` | En progreso |
+| Al abrir o actualizar el PR (MR) | Revisión, con un comentario con el link del PR al abrirlo |
+| Al limpiar con `nexa task clean` un task con el PR unido | Hecho, con un comentario con el link del PR |
+
+Para encontrar la tarea, nexa lee su número en la línea "📋 Tarea en commander" del issue, así que funciona aunque el task lo haya abierto otra persona. Antes de moverla confirma que la tarea tenga vinculada la rama del task; si no, no la toca. nexa no vigila GitHub ni GitLab: el paso a Hecho llega con `task clean`, que es lo que se corre después de unir.
 
 - **Sin IA:** nexa le habla directo al servidor MCP de commander, como a GitHub o GitLab.
-- **Si commander falla, el task queda abierto igual** (issue y rama). nexa avisa y la tarea se crea a mano.
+- **Si commander falla, el task sigue igual** (abierto, corriendo o limpio). nexa avisa y la tarea se crea o se mueve a mano.
 - **Si alguien no tiene la URL en su config**, abre el task igual y nexa le avisa que no creó la tarea.
 
 ---

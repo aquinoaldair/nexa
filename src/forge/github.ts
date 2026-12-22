@@ -33,6 +33,7 @@ export function github(gh: Cli): Forge {
       const state = tryGh(["issue", "view", String(number), "--json", "state", "-q", ".state"]);
       return state === null ? null : state === "CLOSED";
     },
+    issueBody: (number) => tryGh(["issue", "view", String(number), "--json", "body", "-q", ".body"]),
     prs(branches) {
       if (!branches.length) return [];
       const all = JSON.parse(

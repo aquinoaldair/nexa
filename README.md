@@ -212,7 +212,7 @@ Después de unirlo, `nexa task clean` quita su worktree y sus ramas.
 | Si… | Usa | Qué cambia |
 |---|---|---|
 | Alguien que no programa (un PM, producto) crea los tasks | [`profile: product`](docs/guia.md#producto) en su config personal | Su entrevista no tiene tecnicismos y su `task open` no necesita el proyecto instalado. Las decisiones técnicas quedan anotadas en la spec para quien programa, que corre el task con `nexa task run` |
-| Llevan las tareas en commander | [`commander:`](docs/guia.md#commander) en `.nexa.yml` | Al abrir cada task, nexa crea la tarea en el tablero con los datos de la spec, asignada a quien la programa, y le vincula la rama |
+| Llevan las tareas en commander | [`commander:`](docs/guia.md#commander) en `.nexa.yml` | Al abrir cada task, nexa crea la tarea en el tablero con los datos de la spec, asignada a quien la programa, y le vincula la rama. Después la mueve a En progreso, Revisión y Hecho según avanza el task |
 
 ---
 

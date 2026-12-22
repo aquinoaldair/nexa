@@ -16,7 +16,8 @@ import { join } from "node:path";
 import { appliedEffort, resolveRole, roleLabel, runAgent, type AgentResult } from "../agents/run.js";
 import { findRepoRoot } from "../config/paths.js";
 import { AgentError, NexaError } from "../errors.js";
-import { prLabel } from "../forge/index.js";
+import { moveCommanderTask } from "../commander/task.js";
+import { openForge, prLabel } from "../forge/index.js";
 import { coderDockerRule, expandDocker, type DockerRuntime } from "../project/docker-run.js";
 import { acquireTaskServices, releaseTaskServices } from "../project/task-services.js";
 import { renderPrompt } from "../prompts/render.js";
@@ -47,6 +48,8 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   console.log(`Task #${number}: ${ctx.spec.title}`);
   console.log(`  Worktree: ${root}`);
   console.log(`  Coder:    ${roleLabel(config, "coder", "headless")} (hasta ${minutes} min por intento, máximo ${MAX_ATTEMPTS} intentos)`);
+  // En commander (si el proyecto lo usa), la tarea pasa a En progreso.
+  if (config.commander) await moveCommanderTask(config.commander, openForge(root, config.forge), number, ctx.branch, "EN_PROGRESO");
 
   // Antes del primer intento: el worktree debe tener sus dependencias, o el coder no puede ni correr las pruebas.
   const setupCmd = config.commands.setup;

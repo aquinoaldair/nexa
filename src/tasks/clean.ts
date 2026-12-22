@@ -10,6 +10,7 @@ export interface TaskPr {
   number: number;
   state: "OPEN" | "MERGED" | "CLOSED";
   headSha: string; // el último commit del PR
+  url?: string;
 }
 
 export interface TaskState {

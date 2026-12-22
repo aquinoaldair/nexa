@@ -71,6 +71,7 @@ describe("GitHub (gh)", () => {
     });
     expect(() => github(cli).repoUrl()).toThrow(/gh auth status/);
     expect(github(cli).issueClosed(3)).toBeNull();
+    expect(github(cli).issueBody(3)).toBeNull();
   });
 });
 
@@ -89,6 +90,14 @@ describe("GitLab (glab api)", () => {
     expect(gitlab(cli, remote).createIssue("Título", "cuerpo")).toEqual({ number: 14, url: "https://vcs/x/-/issues/14" });
     expect(calls[0]!.args).toEqual(["api", "--hostname", "vcs.789.com.mx", "-X", "POST", `${project}/issues`, "--input", "-"]);
     expect(JSON.parse(calls[0]!.input!)).toEqual({ title: "Título", description: "cuerpo" });
+  });
+
+  it("lee el texto del issue (description); si no puede, null", () => {
+    const { cli, calls } = fakeCli(() => JSON.stringify({ iid: 14, description: "📋 Tarea en commander: #9104" }));
+    expect(gitlab(cli, remote).issueBody(14)).toBe("📋 Tarea en commander: #9104");
+    expect(calls[0]!.args.slice(3)).toEqual(["-X", "GET", `${project}/issues/14`]);
+    expect(gitlab(fakeCli(() => JSON.stringify({ iid: 14, description: null })).cli, remote).issueBody(14)).toBe("");
+    expect(gitlab(fakeCli(() => { throw new Error("404"); }).cli, remote).issueBody(14)).toBeNull();
   });
 
   it("edita el issue sin cambiar el título si no se pide", () => {

@@ -8,8 +8,17 @@
 //
 // Después vincula la rama del task a la tarea. Si commander falla, el task ya está abierto (issue y
 // rama existen): nexa solo avisa. Nada de esto usa IA.
+//
+// Luego la mueve de columna:
+//   task run empieza                     → En progreso
+//   se abre o se actualiza el PR         → Revisión (con el link del PR al abrirlo)
+//   task clean de un task con el PR unido → Hecho
+// Para encontrarla lee el número de la línea "📋 Tarea en commander" del issue (así funciona aunque
+// el task lo haya abierto otra persona) y confirma en commander que su rama sea la del task.
 
+import type { Forge } from "../forge/types.js";
 import { normalizeHeading, type ParsedSpec } from "../spec/parse.js";
+import { nexaVersion } from "../tasks/history.js";
 import { connectMcp, type McpClient } from "./mcp.js";
 
 export interface CommanderProject {
@@ -119,5 +128,70 @@ export async function openCommanderTask(
     log(`  ⚠ No pude crear la tarea en commander: ${(e as Error).message}`);
     log("    El task quedó abierto (issue y rama). Crea la tarea a mano en commander.");
     return null;
+  }
+}
+
+// ---------- Mover la tarea de columna ----------
+
+export type CommanderState = "EN_PROGRESO" | "REVISION" | "HECHO";
+const STATE_LABEL: Record<CommanderState, string> = { EN_PROGRESO: "En progreso", REVISION: "Revisión", HECHO: "Hecho" };
+const DETAIL = "get-proyecto-tarea-detalle-tool";
+
+// El número de la tarea, de la línea que task open agrega al issue: "📋 Tarea en commander: [#9104](…)".
+export function commanderTaskId(issueBody: string): number | null {
+  const m = /Tarea en commander:\s*\[?#(\d+)/.exec(issueBody);
+  return m ? Number(m[1]) : null;
+}
+
+// Mueve una tarea ya identificada. Antes confirma que su rama sea la del task: si alguien editó el
+// issue y el número apunta a otra tarea, no la toca. Lanza si commander falla.
+export async function moveTask(
+  client: McpClient,
+  id: number,
+  branch: string,
+  state: CommanderState,
+  comment?: string,
+): Promise<{ result: "moved" | "already" | "other-branch"; note?: string }> {
+  const reply = (await client.call(DETAIL, { tarea_id: id })) as Record<string, unknown> | null;
+  const task = (reply?.tarea ?? reply ?? {}) as { git_branch?: unknown; estado?: unknown };
+  if (typeof task.git_branch === "string" && task.git_branch !== "" && task.git_branch !== branch) {
+    return { result: "other-branch", note: `La tarea #${id} de commander es de otra rama (${task.git_branch}): no la moví.` };
+  }
+  const current = typeof task.estado === "string" ? task.estado.toUpperCase().replace(/\s+/g, "_") : "";
+  if (current === state && !comment) return { result: "already", note: `Tarea en commander #${id}: ya estaba en ${STATE_LABEL[state]}` };
+  await client.call(UPDATE, { tarea_id: id, estado: state, ...(comment ? { comentario: comment } : {}) });
+  return { result: "moved" };
+}
+
+// Lo que corren task run, la entrega del PR y task clean. Nunca lanza: si algo falla, solo avisa.
+export async function moveCommanderTask(
+  settings: (CommanderProject & { url?: string }) | undefined,
+  forge: Forge,
+  issue: number,
+  branch: string,
+  state: CommanderState,
+  comment?: string,
+  log: (line: string) => void = console.log,
+  clientVersion: string = nexaVersion(),
+): Promise<void> {
+  if (!settings) return;
+  const label = STATE_LABEL[state];
+  if (!settings.url) {
+    log(`  ⚠ No moví la tarea de commander a ${label}: tu config personal no tiene commander.url.`);
+    return;
+  }
+  const body = forge.issueBody(issue);
+  const id = body === null ? null : commanderTaskId(body);
+  if (id === null) {
+    const why = body === null ? `no pude leer el issue #${issue}` : `el issue #${issue} no tiene la línea de su tarea en commander`;
+    log(`  ⚠ No moví la tarea de commander a ${label}: ${why}.`);
+    return;
+  }
+  try {
+    const client = await connectMcp(settings.url, clientVersion);
+    const { result, note } = await moveTask(client, id, branch, state, comment);
+    log(result === "moved" ? `  ✓ Tarea en commander #${id} → ${label}` : result === "already" ? `  ✓ ${note}` : `  ⚠ ${note}`);
+  } catch (e) {
+    log(`  ⚠ No pude mover la tarea #${id} de commander a ${label}: ${(e as Error).message}`);
   }
 }

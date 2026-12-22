@@ -9,6 +9,7 @@
 import { existsSync } from "node:fs";
 import { relative, sep } from "node:path";
 import { confirm } from "../ask.js";
+import { moveCommanderTask } from "../commander/task.js";
 import { findRepoRoot } from "../config/paths.js";
 import { removeLeftoverServices } from "../project/task-services.js";
 import { NexaError } from "../errors.js";
@@ -111,5 +112,9 @@ export async function runTaskClean(numero: string | undefined, opts: Options): P
     // La copia de la base del task, si quedó de una corrida interrumpida.
     removeLeftoverServices(root, config.docker, String(t.number));
     console.log(`  ✓ #${t.number} ${t.slug} limpio`);
+    // En commander (si el proyecto lo usa), un task con el PR unido queda en Hecho.
+    if (forge && t.pr?.state === "MERGED") {
+      await moveCommanderTask(config.commander, forge, t.number, t.branch, "HECHO", `${label} #${t.pr.number} unido${t.pr.url ? `: ${t.pr.url}` : ""}`);
+    }
   }
 }
