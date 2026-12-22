@@ -27,7 +27,7 @@ import { changesOutside, editBlocker } from "../tasks/edit.js";
 import { issueBody } from "../tasks/names.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { createTaskWorktree } from "../tasks/find-worktree.js";
-import { profileSection } from "../tasks/interview.js";
+import { profileSection } from "../tasks/profile.js";
 import { drawSpec, finishDraft, printPlan } from "./task-new.js";
 
 interface Options {

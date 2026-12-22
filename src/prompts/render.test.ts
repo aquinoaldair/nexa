@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fillTemplate, renderPrompt } from "./render.js";
 import { coderBrowserRule, plannerBrowserRule, specWriterBrowserRules } from "../spec/browser.js";
-import { chatClosing, drawCommand, profileSection, terminalClosing } from "../tasks/interview.js";
+import { chatClosing, drawCommand, terminalClosing } from "../tasks/interview.js";
+import { profileSection, specWriterProfileRule, UNCONFIRMED } from "../tasks/profile.js";
 import { specFormatDescription } from "../spec/format.js";
 import { REQUIRED_SECTIONS } from "../spec/check.js";
 
@@ -67,11 +68,32 @@ describe("prompts reales", () => {
     // product: la sección va antes de "Cómo entrevistar" y le quita las decisiones técnicas.
     expect(product).toContain("La persona no programa");
     expect(product).toContain("Sin términos técnicos");
-    expect(product).toContain('anótalo en "Decisiones tomadas" como tu recomendación');
+    expect(product).toContain(`anótalo en "Decisiones tomadas" con la marca "${UNCONFIRMED}"`);
     expect(product.indexOf("## Con quién hablas")).toBeLessThan(product.indexOf("## Cómo entrevistar"));
     expect(product).toContain("ni se los menciones.\n\n## Cómo entrevistar");
     const edit = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_spec: "s.md", perfil: profileSection("product"), regla_navegador: plannerBrowserRule() });
     expect(edit.indexOf("## Con quién hablas")).toBeLessThan(edit.indexOf("## Cómo platicar"));
+  });
+
+  it("con profile: product, lo que el entrevistador decidió solo llega a Supuestos, con la misma marca", () => {
+    const writer = (regla_perfil: string) =>
+      renderPrompt("spec-writer", {
+        archivo_entrevista: "e.md",
+        archivo_spec: "s.md",
+        formato_spec: specFormatDescription(),
+        reglas_navegador: specWriterBrowserRules(),
+        regla_perfil,
+        correcciones: "",
+      });
+    const dev = writer(specWriterProfileRule("dev"));
+    const product = writer(specWriterProfileRule("product"));
+    // dev: el redactor de siempre, sin líneas de más.
+    expect(dev).not.toContain(UNCONFIRMED);
+    expect(dev).toContain('ya dicen "Qué debe hacer" o los criterios.\n- Escribe en español');
+    // product: la regla va después de las de Supuestos, y entrevistador y redactor usan la misma marca.
+    expect(product).toContain(`van marcadas "${UNCONFIRMED}" en el resumen: ponlas todas en "Supuestos"`);
+    expect(product).toMatch(/ya está acordado\.\n- Escribe en español/);
+    expect(profileSection("product")).toContain(`con la marca "${UNCONFIRMED}"`);
   });
 
   it("con profile: product, el chat cuenta la spec sin tecnicismos y abrirlo es crear el issue", () => {
@@ -87,6 +109,7 @@ describe("prompts reales", () => {
       archivo_spec: "s.md",
       formato_spec: specFormatDescription(),
       reglas_navegador: specWriterBrowserRules(),
+      regla_perfil: "",
       correcciones: "",
     });
     for (const section of REQUIRED_SECTIONS) expect(p).toContain(`## ${section}`);
@@ -99,6 +122,7 @@ describe("prompts reales", () => {
       archivo_spec: "s.md",
       formato_spec: specFormatDescription(e2e),
       reglas_navegador: specWriterBrowserRules(e2e),
+      regla_perfil: "",
       correcciones: "",
     });
     const sin = renderPrompt("spec-writer", vars());
@@ -146,6 +170,7 @@ describe("reglas de la spec: criterios, pruebas y supuestos", () => {
     archivo_spec: "s.md",
     formato_spec: specFormatDescription("npm run e2e"),
     reglas_navegador: specWriterBrowserRules("npm run e2e"),
+    regla_perfil: "",
     correcciones: "",
   });
   const planner = renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", perfil: "", regla_navegador: plannerBrowserRule(), cierre: "" });

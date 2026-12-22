@@ -38,5 +38,5 @@ No estuviste en la entrevista con la persona. Todo lo que se acordó está en es
   - lo que está bien y no requiere nada ("todas las rutas que cita el resumen existen"): menciónalo solo si algo NO coincide;
   - notas técnicas para quien programa (cómo leer un atributo, qué función usar): van en "Contexto del código";
   - repeticiones de lo que ya dicen "Qué debe hacer" o los criterios.
-- Escribe en español, claro y directo.
+{{regla_perfil}}- Escribe en español, claro y directo.
 {{correcciones}}

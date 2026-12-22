@@ -23,7 +23,8 @@ import { criteriaOverview, manualChecks, parseSpec } from "../spec/parse.js";
 import { draftPaths, ensureGitignored, slugify, type DraftPaths } from "../tasks/drafts.js";
 import { porcelainPath } from "../tasks/edit.js";
 import { gitChanges } from "../tasks/git.js";
-import { CHAT_PREFACE, chatClosing, profileSection, terminalClosing } from "../tasks/interview.js";
+import { CHAT_PREFACE, chatClosing, terminalClosing } from "../tasks/interview.js";
+import { profileSection, specWriterProfileRule } from "../tasks/profile.js";
 import { runTaskOpen } from "./task-open.js";
 
 const MAX_CORRECTIONS = 2; // 1 intento + 2 correcciones = 3 en total
@@ -167,6 +168,7 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
       archivo_spec: draft.rel.spec,
       formato_spec: specFormatDescription(config.commands.e2e),
       reglas_navegador: specWriterBrowserRules(config.commands.e2e),
+      regla_perfil: specWriterProfileRule(config.profile),
       correcciones: corrections,
     });
 

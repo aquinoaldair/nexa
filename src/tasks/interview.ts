@@ -1,4 +1,4 @@
-// Con quién habla el entrevistador y cómo termina la entrevista, según dónde se hace.
+// Cómo termina la entrevista, según dónde se hace.
 //
 //   En la terminal (nexa task new): nexa abre una sesión del planner; al terminar, la persona la cierra
 //   y nexa sigue solo con el redactor.
@@ -8,27 +8,6 @@
 
 import type { Profile } from "../config/schema.js";
 import { shellQuote } from "../project/coverage.js";
-
-// Con `profile: product`, quien contesta no programa: la entrevista habla de la tarea, no del código.
-// Para dev no agrega nada (la guía queda igual que siempre). Termina en línea en blanco: va antes
-// del siguiente título de la guía.
-export function profileSection(profile: Profile): string {
-  if (profile !== "product") return "";
-  return [
-    "## Con quién hablas",
-    "",
-    "La persona no programa: es de producto (por ejemplo, quien lleva el proyecto). Conoce el negocio y a quienes usan la app, no el código. Habla con ella de la tarea, no de cómo se hace:",
-    "",
-    "- Usa las palabras de quien usa la app: pantallas, botones, listas, formularios, mensajes y quién puede hacer qué.",
-    '- Sin términos técnicos: nada de tabla, columna, migración, modelo, endpoint, API, ruta, controlador, componente, request, backend o frontend, ni nombres de archivos, clases o funciones. Si una idea técnica importa, dila en palabras de todos los días: "dónde se guarda", no "en qué tabla".',
-    '- No le pidas decisiones técnicas (cómo se guarda un dato, qué librería usar, cómo se organiza el código). Decide tú con lo que ves en el código y anótalo en "Decisiones tomadas" como tu recomendación, para que lo revise quien programa. Si no puedes decidirlo, va en "Dudas abiertas".',
-    "- Pregúntale lo que solo ella sabe: para qué sirve, quién lo usa, qué debe pasar en cada caso (también cuando algo sale mal) y qué queda fuera.",
-    "- Cuando cuentes lo que encontraste en el código, di lo que la app hace hoy, no dónde está.",
-    '- Los "Archivos relevantes" del resumen los llenas tú, leyendo el código: no se los preguntes ni se los menciones.',
-    "",
-    "",
-  ].join("\n");
-}
 
 export function terminalClosing(file: string): string {
   return `Después dile a la persona, textualmente:\n\n"Listo, el resumen quedó en ${file}. Cierra esta sesión (por ejemplo con /exit) para que nexa continúe."`;
