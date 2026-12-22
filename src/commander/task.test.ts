@@ -145,10 +145,12 @@ describe("moveTask", () => {
     expect(none.calls).toHaveLength(1);
   });
 
-  it("si ya está en esa columna y no hay comentario, no hace nada", async () => {
-    const client = fakeClient({ "get-proyecto-tarea-detalle-tool": detail("task/3-x", "EN_PROGRESO") });
-    expect((await moveTask(client, 9104, "task/3-x", "EN_PROGRESO")).result).toBe("already");
-    expect(client.calls).toHaveLength(1);
+  it("si ya está en esa columna, no la toca ni comenta otra vez (como sea que commander escriba el estado)", async () => {
+    for (const [estado, state] of [["EN_PROGRESO", "EN_PROGRESO"], ["En progreso", "EN_PROGRESO"], ["REVISIóN", "REVISION"], ["HECHO", "HECHO"]] as const) {
+      const client = fakeClient({ "get-proyecto-tarea-detalle-tool": detail("task/3-x", estado) });
+      expect((await moveTask(client, 9104, "task/3-x", state, "PR #5 unido")).result).toBe("already");
+      expect(client.calls).toHaveLength(1);
+    }
   });
 });
 

@@ -190,8 +190,10 @@ export async function moveTask(
     const why = typeof task.git_branch === "string" && task.git_branch !== "" ? `es de otra rama (${task.git_branch})` : `no tiene vinculada la rama ${branch}`;
     return { result: "skipped", note: `La tarea #${id} de commander ${why}: no la moví.` };
   }
-  const current = typeof task.estado === "string" ? task.estado.toUpperCase().replace(/\s+/g, "_") : "";
-  if (current === state && !comment) return { result: "already", note: `Tarea en commander #${id}: ya estaba en ${STATE_LABEL[state]}` };
+  // commander devuelve el estado con acentos y mayúsculas a su manera ("REVISIóN", "En progreso").
+  const current = typeof task.estado === "string" ? normalizeHeading(task.estado).toUpperCase().replace(/ /g, "_") : "";
+  // Si ya está ahí (alguien la movió a mano, o es una segunda corrida), no se toca ni se comenta otra vez.
+  if (current === state) return { result: "already", note: `Tarea en commander #${id}: ya estaba en ${STATE_LABEL[state]}` };
   await client.call(UPDATE, { tarea_id: id, estado: state, ...(comment ? { comentario: comment } : {}) });
   return { result: "moved" };
 }
