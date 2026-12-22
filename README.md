@@ -60,7 +60,7 @@ Cada idea pasa por estos pasos:
 | Entrevista | Le cuentas tu idea a un **entrevistador** (IA), que pregunta hasta que el alcance queda claro | `nexa task new` |
 | Spec | Un **redactor** (IA) escribe la spec, con criterios de aceptación | `nexa task new` |
 | Revisión de formato | `check-spec` revisa que la spec tenga todas sus partes, con reglas fijas, sin IA | automático |
-| Abrir el task | Issue en GitHub o GitLab, rama y un `git worktree` aparte | `nexa task open` |
+| Abrir el task | Con la spec aprobada: issue en GitHub o GitLab, rama y un `git worktree` aparte | automático |
 | Implementación | El **coder** (IA) programa y hace commits en el worktree | `nexa task run` |
 | Verificación | `task check`: worktree limpio, commits, conflictos y pruebas, sin IA | automático |
 | Code review | El **revisor** (IA, en una sesión nueva) compara el cambio contra la spec | automático |
@@ -72,7 +72,7 @@ flowchart TD
     idea([💡 Tu idea]) --> plan[📐 Spec: entrevista + redactor]
     plan --> spec{check-spec}
     spec -- falta algo --> plan
-    spec -- completo --> open[🗂️ Issue, rama y worktree]
+    spec -- completa --> open[🗂️ Issue, rama y worktree]
     open --> coder[🤖 El coder programa]
     coder --> check{🧪 task check<br/>sin IA}
     check -- falla --> coder
@@ -162,28 +162,23 @@ nexa init        # reconoce el stack, crea .nexa.yml, agrega .nexa/ al .gitignor
 git add .nexa.yml .gitignore && git commit -m "chore: configuración de nexa" && git push
 ```
 
-**2. Cuéntale tu idea.** nexa te entrevista y escribe la spec:
+**2. Cuéntale tu idea.** nexa te entrevista, escribe la spec y, en cuanto queda aprobada, abre el task: issue, rama y worktree.
 
 ```bash
 nexa task new "poder restar un gol cuando se marcó por error" --slug restar-goles
-#  → spec en .nexa/drafts/restar-goles/spec.md
+#  → spec aprobada, issue #3, rama task/3-restar-goles, worktree en ../<repo>-tasks/3-restar-goles/
 ```
 
-**3. Abre el task.** Issue, rama y worktree. Al final de `task new`, nexa te muestra los criterios y pregunta "¿Lo abro ya?": con Enter se abre en ese momento. Si contestas que no, revisa la spec y ábrelo después:
+No te pregunta antes de abrirlo. Si quieres cambiar algo de la spec, `nexa task edit 3` la actualiza en su rama y en el issue. Si prefieres revisarla antes de abrir, usa `--no-open` y ábrelo después con `nexa task open restar-goles`.
 
-```bash
-nexa task open restar-goles
-#  → issue #3, rama task/3-restar-goles, worktree en ../<repo>-tasks/3-restar-goles/
-```
-
-**4. Déjalo trabajar:**
+**3. Déjalo trabajar:**
 
 ```bash
 nexa task run 3
 #  → la IA programa, nexa revisa, corrige si hace falta y abre el PR
 ```
 
-**5. Revisa el PR (el MR en GitLab) y decide si lo unes.** 🎉
+**4. Revisa el PR (el MR en GitLab) y decide si lo unes.** 🎉
 
 Después de unirlo, `nexa task clean` quita su worktree y sus ramas.
 
@@ -198,8 +193,8 @@ Después de unirlo, `nexa task clean` quita su worktree y sus ramas.
 | Necesito… | Comando |
 |---|---|
 | Configurar un proyecto | `nexa init` |
-| Crear una spec desde una idea | `nexa task new "<idea>"` |
-| Abrir un task desde una spec | `nexa task open <nombre>` |
+| Crear un task desde una idea | `nexa task new "<idea>"` |
+| Cambiar la spec de un task | `nexa task edit <número>` |
 | Ejecutar el ciclo completo | `nexa task run <número>` |
 | Comprobar un task | `nexa task check [<número>]` |
 | Ver el historial | `nexa task history` |

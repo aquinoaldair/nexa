@@ -38,7 +38,7 @@ describe("prompts reales", () => {
     expect(p).not.toMatch(/\{\{\w+\}\}/);
   });
 
-  it("planner en el chat: la misma guía, pero al final escribe la spec y pregunta si lo abre", () => {
+  it("planner en el chat: la misma guía, pero al final nexa escribe la spec y abre el task, sin preguntar", () => {
     const file = "/repo/.nexa/drafts/agregar-marcador/entrevista.md";
     const p = renderPrompt("planner", {
       idea: "agregar marcador",
@@ -50,8 +50,10 @@ describe("prompts reales", () => {
     expect(p).toContain("## Cómo entrevistar");
     expect(p).toContain(`\`${file}\``);
     expect(p).toContain(drawCommand("agregar-marcador", "agregar marcador"));
-    expect(p).toContain("nexa task open agregar-marcador");
-    expect(p).toContain("el issue, la rama y el worktree del task");
+    expect(p).toContain("crea el issue, la rama y el worktree");
+    expect(p).toContain("nexa task edit <número>");
+    expect(p).not.toContain("nexa task open");
+    expect(p).not.toContain("pregúntale si lo abre");
     expect(p).not.toContain("/exit");
   });
 
@@ -75,9 +77,8 @@ describe("prompts reales", () => {
   it("con profile: product, el chat cuenta la spec sin tecnicismos y abrirlo es crear el issue", () => {
     const closing = chatClosing("/repo/e.md", "filtro", "filtro", "product");
     expect(closing).toContain("en palabras sencillas y sin tecnicismos");
-    expect(closing).toContain("para que lo tome quien programa");
-    expect(closing).toContain("nexa task open filtro");
-    expect(closing).not.toContain("worktree");
+    expect(closing).toContain("crea el issue y sube la rama con la spec, para que lo tome quien programa");
+    expect(closing).toContain("quien programa lo corre con `nexa task run <número>`");
   });
 
   it("spec-writer incluye el formato generado desde las reglas de check-spec", () => {
@@ -166,8 +167,8 @@ describe("reglas de la spec: criterios, pruebas y supuestos", () => {
   });
 });
 
-describe("el comando que escribe la spec en el chat", () => {
+describe("el comando que escribe la spec y abre el task, en el chat", () => {
   it("lleva el nombre del borrador y la idea entre comillas", () => {
-    expect(drawCommand("filtro", "filtrar por fecha")).toBe("nexa task new --slug filtro --reuse-interview --no-open 'filtrar por fecha'");
+    expect(drawCommand("filtro", "filtrar por fecha")).toBe("nexa task new --slug filtro --reuse-interview 'filtrar por fecha'");
   });
 });

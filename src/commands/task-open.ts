@@ -31,7 +31,8 @@ import { runSetup } from "../tasks/setup.js";
 
 const ok = (msg: string) => console.log(`  ✓ ${msg}`);
 
-export function runTaskOpen(slug: string): void {
+// Devuelve el número del task abierto.
+export function runTaskOpen(slug: string): number {
   // ---------- A. Revisar todo antes de tocar GitHub ----------
   console.log("Revisando antes de empezar...");
   const root = findRepoRoot();
@@ -109,7 +110,7 @@ export function runTaskOpen(slug: string): void {
     console.log(`  Issue: ${issueUrl}`);
     console.log(`  Rama:  ${names.branch}, con la spec (el worktree se crea en la máquina de quien lo programe)`);
     console.log(`  Siguiente: quien programa lo corre con nexa task run ${number}`);
-    return;
+    return number;
   }
 
   // ---------- G. Preparar el worktree ----------
@@ -130,9 +131,10 @@ export function runTaskOpen(slug: string): void {
     console.log(`  Arregla lo que falló y, dentro del worktree, corre: nexa task setup`);
     console.log(`  Después: nexa task run ${number}`);
     process.exitCode = 1;
-    return;
+    return number;
   }
   console.log(`  Siguiente: nexa task run ${number}   (la IA programa, nexa revisa y abre el PR)`);
+  return number;
 }
 
 // ---------- C y D: rama, worktree y la spec archivada en un commit ----------

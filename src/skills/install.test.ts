@@ -7,8 +7,8 @@ import { BUNDLED_DIR, bundledSkills, installedIn, installSkills, knownHomes, rem
 describe("las skills que trae nexa", () => {
   const skills = bundledSkills("9.9.9");
 
-  it("son new, open, run y check", () => {
-    expect(skills.map((s) => s.name)).toEqual(["nexa-check", "nexa-new", "nexa-open", "nexa-run"]);
+  it("son new, run y check", () => {
+    expect(skills.map((s) => s.name)).toEqual(["nexa-check", "nexa-new", "nexa-run"]);
   });
 
   it("siguen el formato de Agent Skills: name igual a la carpeta y una descripción corta", () => {
@@ -31,13 +31,12 @@ describe("las skills que trae nexa", () => {
   it("cada una dice qué comando de nexa corre", () => {
     const text = (name: string) => skills.find((s) => s.name === name)!.text;
     expect(text("nexa-run")).toContain("nexa task run <número>");
-    expect(text("nexa-open")).toContain("nexa task open <nombre>");
     expect(text("nexa-check")).toContain("nexa task check <número> --json");
     expect(text("nexa-new")).toContain('nexa task new "<idea>" --chat');
   });
 
   it("vienen de la carpeta skills/ de nexa", () => {
-    expect(readdirSync(BUNDLED_DIR).sort()).toEqual(["nexa-check", "nexa-new", "nexa-open", "nexa-run"]);
+    expect(readdirSync(BUNDLED_DIR).sort()).toEqual(["nexa-check", "nexa-new", "nexa-run"]);
   });
 });
 
@@ -54,9 +53,9 @@ describe("instalar y quitar", () => {
   afterEach(() => rmSync(join(dir, ".."), { recursive: true, force: true }));
 
   it("crea la carpeta y copia cada skill", () => {
-    expect(installSkills(dir, [skill("nexa-run"), skill("nexa-open")])).toEqual({ installed: ["nexa-run", "nexa-open"], skipped: [], removed: [] });
+    expect(installSkills(dir, [skill("nexa-run"), skill("nexa-new")])).toEqual({ installed: ["nexa-run", "nexa-new"], skipped: [], removed: [] });
     expect(readFileSync(join(dir, "nexa-run", "SKILL.md"), "utf8")).toContain("nexa:skill v1.0.0");
-    expect(installedIn(dir)).toEqual(["nexa-open", "nexa-run"]);
+    expect(installedIn(dir)).toEqual(["nexa-new", "nexa-run"]);
   });
 
   it("al reinstalar cambia la versión y quita la que ya no viene", () => {
@@ -69,9 +68,9 @@ describe("instalar y quitar", () => {
   it("nunca pisa ni quita una skill que no es de nexa, aunque se llame igual", () => {
     foreign("nexa-run");
     foreign("mi-skill");
-    expect(installSkills(dir, [skill("nexa-run"), skill("nexa-open")])).toEqual({ installed: ["nexa-open"], skipped: ["nexa-run"], removed: [] });
+    expect(installSkills(dir, [skill("nexa-run"), skill("nexa-new")])).toEqual({ installed: ["nexa-new"], skipped: ["nexa-run"], removed: [] });
     expect(readFileSync(join(dir, "nexa-run", "SKILL.md"), "utf8")).toContain("otra");
-    expect(removeSkills(dir)).toEqual(["nexa-open"]);
+    expect(removeSkills(dir)).toEqual(["nexa-new"]);
     expect(readdirSync(dir).sort()).toEqual(["mi-skill", "nexa-run"]);
   });
 

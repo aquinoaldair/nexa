@@ -5,16 +5,15 @@
 //   3. redactor    spec_writer, HEADLESS: lee la entrevista y escribe spec.md
 //   4. formato      check-spec; si rechaza, el redactor corrige (máx. MAX_CORRECTIONS veces)
 //   5. resumen
-//   6. abrirlo       pregunta si corre `nexa task open` de una vez (--open / --no-open para no preguntar)
+//   6. abrirlo       corre `nexa task open` (con --no-open solo deja el borrador). No pregunta: si la
+//                    spec necesita un ajuste, se hace después con `nexa task edit <número>`
 //
 // La IA solo aparece en 2 y 3. Todo lo demás es código de nexa, siempre igual.
 
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { runAgent } from "../agents/run.js";
-import { confirm } from "../ask.js";
 import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
-import type { Profile } from "../config/schema.js";
 import { NexaError } from "../errors.js";
 import { renderPrompt } from "../prompts/render.js";
 import { checkSpec, type CheckResult, type Finding } from "../spec/check.js";
@@ -34,7 +33,7 @@ interface TaskNewOptions {
   slug?: string;
   reuseInterview?: boolean;
   force?: boolean;
-  open?: boolean; // true: abrirlo sin preguntar · false: no abrirlo ni preguntar · sin valor: preguntar
+  open: boolean; // false con --no-open: solo dejar el borrador
   chat?: boolean; // la entrevista la hace el agente del chat: se imprime su guía y nada más
 }
 
@@ -86,33 +85,24 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
   // --- 3 y 4. Redactor + check-spec, con correcciones ---
   const result = await drawSpec(config, root, draft);
 
-  // --- 5. Resumen ---
-  printSummary(draft, result);
-
-  // --- 6. ¿Abrirlo ya? ---
-  await offerOpen(draft, result, opts.open, config.profile);
+  // --- 5 y 6. Resumen y abrirlo ---
+  finishDraft(draft, result, opts.open);
 }
 
-// Es la última oportunidad de revisar la spec antes de que llegue a GitHub: por eso se pregunta.
-// Si check-spec dejó advertencias, Enter es "no", para que las revises primero.
-// Con profile: product, abrirlo es crear el issue y la rama con la spec: el worktree lo crea quien programa.
-export async function offerOpen(draft: DraftPaths, result: CheckResult, choice: boolean | undefined, profile: Profile): Promise<void> {
-  const next = `nexa task open ${draft.slug}`;
-  const what = profile === "product" ? "el issue con la spec, para quien programa" : "issue, rama y worktree";
-  let open = choice;
-  if (open === undefined) {
-    if (!process.stdin.isTTY) {
-      console.log(`  Siguiente: ${next}   (${what})`);
-      return;
-    }
-    open = await confirm(`\n¿Lo abro ya (${what})?`, result.warnings.length === 0);
-  }
+// Con la spec aprobada, el task se abre solo: si hace falta un ajuste, se hace con task edit, que la
+// cambia en su rama y en el issue. --no-open deja solo el borrador, para revisarlo antes de abrirlo.
+export function finishDraft(draft: DraftPaths, result: CheckResult, open: boolean): void {
+  printPlan(draft, result);
   if (!open) {
-    console.log(`  Cuando quieras: ${next}`);
+    printDraftFooter(draft);
+    console.log(`  Cuando quieras abrirlo: nexa task open ${draft.slug}`);
     return;
   }
   console.log("");
-  runTaskOpen(draft.slug);
+  const number = runTaskOpen(draft.slug);
+  if (result.warnings.length) {
+    console.log(`\n  Las advertencias de check-spec no impiden abrirlo. Para ajustar la spec: nexa task edit ${number}`);
+  }
 }
 
 function hasContent(file: string): boolean {
@@ -238,12 +228,7 @@ function warnIfTouched(baseline: Set<string>, now: Set<string>, warned: Set<stri
 }
 
 // La spec de un vistazo: título, criterios con su nombre, revisión manual y advertencias.
-export function printSummary(draft: DraftPaths, result: CheckResult, opts: { footer?: boolean } = {}) {
-  printPlan(draft, result);
-  if (opts.footer !== false) printDraftFooter(draft);
-}
-
-function printPlan(draft: DraftPaths, result: CheckResult) {
+export function printPlan(draft: DraftPaths, result: CheckResult) {
   console.log(`\n✓ Spec aprobada: ${result.title}`);
   const parsed = parseSpec(readFileSync(draft.spec, "utf8"));
   console.log("  Criterios:");

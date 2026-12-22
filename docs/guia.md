@@ -123,13 +123,13 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 
 | Comando | Qué hace | ¿Usa IA? |
 |---|---|:---:|
-| `nexa task new "<idea>" [--slug <nombre>]` | Entrevista interactiva; luego el redactor escribe la spec y `check-spec` la revisa (con hasta 2 correcciones automáticas). Deja un borrador en `.nexa/drafts/<nombre>/`. | ✅ |
+| `nexa task new "<idea>" [--slug <nombre>]` | Entrevista interactiva; luego el redactor escribe la spec y `check-spec` la revisa (con hasta 2 correcciones automáticas). En cuanto la spec queda aprobada, abre el task (`task open`), sin preguntar: si hace falta un ajuste, `task edit`. Si check-spec deja advertencias, las muestra y lo abre igual. | ✅ |
 | `nexa task new … --reuse-interview` | Rehace la spec a partir de una entrevista ya guardada, sin repetirla. | ✅ |
 | `nexa task new … --force` | Reemplaza un borrador que ya existe con ese nombre. | ✅ |
 | `nexa task new … --chat` | La entrevista la hace el agente de tu chat: nexa prepara el borrador e imprime la guía, sin abrir otra sesión. Lo usa la skill `/nexa-new`. | — |
-| `nexa task new … --open` / `--no-open` | Al final, `task new` muestra los criterios y pregunta "¿Lo abro ya?": Enter corre `task open` en el momento. `--open` lo abre sin preguntar; `--no-open` solo deja el borrador. Si check-spec dejó advertencias, Enter es "no". | ✅ |
-| `nexa task edit <nombre \| n>` | Cambia una spec sin empezar de cero. El entrevistador retoma la plática (solo sobre lo que cambia), el redactor rehace la spec y check-spec la revisa. Si es un borrador, pregunta si lo abres; si el task ya está abierto, hace commit de la spec nueva en su rama, la sube y actualiza el issue, y el siguiente `task run` ajusta el código. Con el PR unido o cerrado no se edita. `--sin-entrevista` solo rehace la spec. | ✅ |
-| `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub o GitLab. Después crea el issue, la rama `task/<n>-<nombre>` y el worktree, archiva la spec en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara el worktree con `commands.setup`. Con [`profile: product`](#producto), solo crea el issue y la rama con la spec. | — |
+| `nexa task new … --no-open` | Solo deja el borrador en `.nexa/drafts/<nombre>/`, sin abrir el task: para revisar o editar la spec a mano antes. Después: `nexa task open <nombre>`. | ✅ |
+| `nexa task edit <nombre \| n>` | Cambia una spec sin empezar de cero. El entrevistador retoma la plática (solo sobre lo que cambia), el redactor rehace la spec y check-spec la revisa. Si es un borrador, lo abre al aprobarse la spec (con `--no-open`, no); si el task ya está abierto, hace commit de la spec nueva en su rama, la sube y actualiza el issue, y el siguiente `task run` ajusta el código. Con el PR unido o cerrado no se edita. `--sin-entrevista` solo rehace la spec. | ✅ |
+| `nexa task open <nombre>` | Lo corre `task new` al aprobarse la spec; a mano, sirve para un borrador que dejaste con `--no-open`. Revisa todo **antes** de tocar GitHub o GitLab. Después crea el issue, la rama `task/<n>-<nombre>` y el worktree, archiva la spec en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara el worktree con `commands.setup`. Con [`profile: product`](#producto), solo crea el issue y la rama con la spec. | — |
 | `nexa task setup` | Corre `commands.setup` a mano dentro del worktree, para un worktree creado antes de configurarlo o para repararlo. | — |
 | `nexa task check [<n>] [--json]` | Control de calidad de un task. Sin número, revisa el worktree donde estás; con número, el de ese task, desde el repo o desde cualquier worktree. Rápido; córrelo las veces que quieras. | — |
 | `nexa task submit` | `task check`, luego el revisor y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). | ✅ |
@@ -155,7 +155,7 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 
 ### 💬 Desde el chat de tu agente: skills
 
-Si trabajas platicando con un agente (Claude Code, Codex…), no tienes que salir del chat para usar nexa. Las skills son instrucciones que le dicen a tu agente qué comando de nexa correr y cómo contarte el resultado. Con ellas haces todo el ciclo desde el chat: `/nexa-new` → `/nexa-open` → `/nexa-run`.
+Si trabajas platicando con un agente (Claude Code, Codex…), no tienes que salir del chat para usar nexa. Las skills son instrucciones que le dicen a tu agente qué comando de nexa correr y cómo contarte el resultado. Con ellas haces todo el ciclo desde el chat: `/nexa-new` → `/nexa-run`.
 
 ```
 nexa skills install
@@ -165,8 +165,7 @@ Las instala en cada agente que tengas: Claude Code (`~/.claude/skills`) y Codex 
 
 | En el chat | Lo que hace tu agente |
 |---|---|
-| `/nexa-new agregar filtro por fecha` | Te entrevista ahí mismo, en el chat, con la guía de nexa, y aprovecha lo que ya platicaron. Después nexa escribe y revisa la spec, y el agente te pregunta si lo abre. |
-| `/nexa-open filtro-por-fecha` | Corre `nexa task open` y te da el issue y el worktree. Si no dices el nombre, busca los borradores y te pregunta. |
+| `/nexa-new agregar filtro por fecha` | Te entrevista ahí mismo, en el chat, con la guía de nexa, y aprovecha lo que ya platicaron. Después nexa escribe y revisa la spec y abre el task, y el agente te da su número. |
 | `/nexa-run 12` | Corre `nexa task run 12` en segundo plano y te avisa al terminar, con el link del PR o con lo que falló. Nunca une el PR. |
 | `/nexa-check 12` | Corre `nexa task check 12 --json` y te dice qué pasa y qué falla, en pocas líneas. |
 
@@ -245,7 +244,7 @@ Con eso cambian dos cosas, solo en su máquina:
 
 El flujo:
 
-1. **Producto**, en el chat de su agente: `/nexa-new agregar filtro por fecha`, contesta la entrevista y, a "¿Lo abro ya?", dice que sí. Queda el issue #12 con la spec.
+1. **Producto**, en el chat de su agente: `/nexa-new agregar filtro por fecha` y contesta la entrevista. En cuanto la spec queda aprobada, se crea el issue #12 con la spec.
 2. **Quien programa** lee el issue y corre `nexa task run 12` (o `/nexa-run 12`). Como en su máquina el task no tiene worktree, nexa lo crea desde la rama, corre el setup y empieza. Si la spec necesita un ajuste: `nexa task edit 12`.
 3. **Quien programa** revisa el PR y lo une.
 

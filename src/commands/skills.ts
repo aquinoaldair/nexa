@@ -1,5 +1,5 @@
 // `nexa skills install` / `nexa skills remove`: pone (o quita) las skills de nexa en los agentes que
-// tienes instalados, para usar nexa desde el chat: /nexa-open, /nexa-run y /nexa-check.
+// tienes instalados, para usar nexa desde el chat: /nexa-new, /nexa-run y /nexa-check.
 
 import { homedir } from "node:os";
 import { createRequire } from "node:module";
@@ -33,8 +33,7 @@ export function runSkillsInstall(opts: { dir?: string; refresh?: boolean }): voi
   }
   if (opts.refresh) return;
   console.log("\nÚsalas desde tu agente, dentro de un proyecto con nexa (en Claude Code, con /):");
-  console.log("  /nexa-new <idea>        te entrevista en el chat y nexa escribe la spec");
-  console.log("  /nexa-open <borrador>   abre el task de una spec aprobada: issue, rama y worktree");
+  console.log("  /nexa-new <idea>        te entrevista en el chat; nexa escribe la spec y abre el task");
   console.log("  /nexa-run <número>      el coder programa, nexa revisa y abre el PR (corre en segundo plano)");
   console.log("  /nexa-check <número>    el control de calidad sin IA");
   console.log('  O pídelo con tus palabras: "corre el task 12 con nexa".');

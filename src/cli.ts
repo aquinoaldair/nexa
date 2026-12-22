@@ -62,13 +62,12 @@ const task = program.command("task").description("Planear y ejecutar tasks");
 
 task
   .command("new")
-  .description("De una idea a una spec aprobada: entrevista, redactor y revisión de formato")
+  .description("De una idea a un task abierto: entrevista, redactor, revisión de formato y task open")
   .argument("<idea>", 'lo que quieres hacer, entre comillas. Ej: "agregar el marcador"')
   .option("--slug <nombre>", "nombre del borrador (por defecto, sale de la idea)")
   .option("--reuse-interview", "reutiliza la entrevista existente y solo vuelve a escribir la spec")
   .option("-f, --force", "borra el borrador existente y empieza de cero")
-  .option("--open", "al aprobarse la spec, abre el task sin preguntar")
-  .option("--no-open", "no abrir el task ni preguntar: solo dejar el borrador")
+  .option("--no-open", "no abrir el task: solo dejar el borrador (después: nexa task open <nombre>)")
   .option("--chat", "la entrevista la hace el agente de tu chat: imprime su guía y no abre otra sesión (lo usa la skill /nexa-new)")
   .action((idea, opts) => runTaskNew(idea, opts));
 
@@ -76,7 +75,9 @@ task
   .command("open")
   .description("Abre el task de una spec aprobada: issue en GitHub o GitLab, rama, worktree y spec archivada")
   .argument("<nombre>", "nombre del borrador (la carpeta dentro de .nexa/drafts/)")
-  .action((slug) => runTaskOpen(slug));
+  .action((slug) => {
+    runTaskOpen(slug);
+  });
 
 task
   .command("setup")
@@ -112,8 +113,7 @@ task
   .description("Cambia la spec de un task: retoma la entrevista, rehace la spec y, si el task ya está abierto, la actualiza en su rama y en el issue")
   .argument("<nombre|numero>", "el nombre de un borrador, o el número de un task ya abierto")
   .option("--sin-entrevista", "no volver a platicar: solo rehacer la spec (por ejemplo, si editaste entrevista.md a mano)")
-  .option("--open", "si es un borrador, abrirlo sin preguntar al aprobarse la spec")
-  .option("--no-open", "si es un borrador, no abrirlo ni preguntar")
+  .option("--no-open", "si es un borrador, no abrirlo al aprobarse la spec")
   .action((target, opts) => runTaskEdit(target, opts));
 
 task
@@ -124,7 +124,7 @@ task
   .action((n, opts) => runTaskClean(n, opts));
 
 // Subcomandos agrupados: nexa agents list | preview | test
-const skills = program.command("skills").description("Usar nexa desde el chat de tu agente: /nexa-new, /nexa-open, /nexa-run y /nexa-check");
+const skills = program.command("skills").description("Usar nexa desde el chat de tu agente: /nexa-new, /nexa-run y /nexa-check");
 
 skills
   .command("install")

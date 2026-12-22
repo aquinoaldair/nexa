@@ -4,7 +4,7 @@
 //                   reescribe el resumen (con --sin-entrevista se salta: por ejemplo, si lo editaste a mano)
 //   2. redactor    rehace la spec y check-spec la revisa, como en task new
 //   3. según dónde esté el task:
-//        borrador (nombre)            pregunta si lo abres, como task new
+//        borrador (nombre)            lo abre, como task new (con --no-open, no)
 //        abierto (número), sin PR     commit de la spec nueva en su rama, push y el issue actualizado
 //        abierto, con PR abierto      lo mismo; el siguiente task run ajusta el código y actualiza el PR
 //        PR unido o cerrado           no se edita: te dice qué hacer
@@ -28,11 +28,11 @@ import { issueBody } from "../tasks/names.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { createTaskWorktree } from "../tasks/find-worktree.js";
 import { profileSection } from "../tasks/interview.js";
-import { drawSpec, offerOpen, printSummary } from "./task-new.js";
+import { drawSpec, finishDraft, printPlan } from "./task-new.js";
 
 interface Options {
   sinEntrevista?: boolean;
-  open?: boolean;
+  open: boolean; // false con --no-open: un borrador se queda sin abrir
 }
 
 type Config = ReturnType<typeof loadConfig>;
@@ -69,8 +69,7 @@ async function editDraft(config: Config, root: string, slug: string, opts: Optio
   }
 
   const result = await drawSpec(config, root, draft);
-  printSummary(draft, result);
-  await offerOpen(draft, result, opts.open, config.profile);
+  finishDraft(draft, result, opts.open);
 }
 
 // ---------- Un task ya abierto (por número) ----------
@@ -138,7 +137,7 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
   }
 
   const result = await drawSpec(config, table, draft);
-  printSummary(draft, result, { footer: false });
+  printPlan(draft, result);
   if (!changesIn(table, specsDir)) {
     console.log("\nLa spec quedó igual que antes: no hay nada que subir.");
     return;
