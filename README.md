@@ -37,18 +37,22 @@ Escribir código es solo una parte del desarrollo de software. nexa coordina tod
 
 ## 🧩 Tu proyecto, tu stack
 
-**nexa no está ligado a un lenguaje o framework.** El flujo usa Git y los comandos configurados en `.nexa.yml`; no necesitas adoptar una herramienta de pruebas específica. `nexa init` detecta varios stacks y propone comandos cuando reconoce las herramientas del proyecto. También puedes escribirlos o ajustarlos a mano.
+**nexa se adapta a tu proyecto, independientemente del lenguaje o framework.** Utiliza Git y los comandos definidos en `.nexa.yml`, sin requerir herramientas de pruebas específicas.
 
-| Stack | Soporte actual |
-|---|---|
-| JavaScript / TypeScript | Detecta proyectos y scripts; probado de punta a punta con Node y Vue. |
-| PHP / Laravel | Detecta dependencias y herramientas de prueba; probado de punta a punta, incluso con Docker Compose en configuraciones compatibles. |
-| Python | Detecta herramientas y propone comandos; setup, pruebas y lint probados en proyectos reales. |
-| Flutter / Dart | Detecta comandos de preparación, análisis y pruebas; cubierto por las pruebas de nexa, sin validar aún en un proyecto real. |
-| Go, Rust y Ruby | Detecta dependencias para reinstalarlas cuando cambian; configura los comandos del proyecto a mano. |
-| Otros stacks | Configura los comandos en `.nexa.yml`; la detección automática depende de las recetas disponibles. |
+`nexa init` detecta las tecnologías de tu proyecto y propone una configuración inicial que puedes personalizar en cualquier momento.
 
-El soporte y las pruebas varían según la herramienta y la configuración. Consulta la [matriz de compatibilidad](docs/guia.md#compatibilidad) y los [detalles por stack](docs/guia.md#detalles-stacks).
+| Stack | Detección automática | Nivel de validación |
+|---|---|---|
+| JavaScript / TypeScript | Proyectos y scripts | ✅ Ciclo completo con Node.js y Vue |
+| PHP / Laravel | Dependencias y herramientas de pruebas | ✅ Ciclo completo, incluido Docker Compose en configuraciones compatibles |
+| Python | Herramientas y comandos | 🟡 Setup, lint y pruebas en proyectos reales; falta un ciclo completo |
+| Flutter / Dart | Preparación, análisis y pruebas | 🟡 Pruebas internas de nexa; falta validarlo en un proyecto real |
+| Go, Rust y Ruby | Solo dependencias (las reinstala cuando cambian) | ⚪ Los comandos los defines tú |
+| Otros stacks | Ninguna | ⚪ Los comandos los defines tú en `.nexa.yml` |
+
+✅ probado en proyectos reales · 🟡 probado en parte · ⚪ sin detección de comandos
+
+El nivel de soporte puede variar según las herramientas y la configuración del proyecto. Consulta la [matriz de compatibilidad](docs/guia.md#compatibilidad) y los [detalles por stack](docs/guia.md#detalles-stacks).
 
 <a id="como-funciona"></a>
 
