@@ -2,6 +2,26 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.24.0 — 2026-12-22
+
+### Nuevo
+
+- **profile:** las decisiones técnicas sin confirmar llegan a Supuestos (1704e56)
+
+  Antes: con profile: product, el entrevistador tomaba solo las
+  decisiones técnicas y las anotaba en el resumen como su
+  recomendación. Pero el redactor no tenía una regla para ellas: podían
+  quedar en la spec como si alguien las hubiera aprobado, y quien
+  programa no sabía cuáles revisar.
+
+  Ahora el entrevistador marca cada decisión técnica que tomó solo con
+  "(sin confirmar)", y el redactor las pone todas en "Supuestos" de la
+  spec. Quien programa las ve en el issue antes de correr el task. Lo que
+  decidió la persona (qué debe pasar, para quién, qué queda fuera) no va
+  ahí, porque ya está acordado. Los dos textos usan la misma marca.
+
+  Con profile: dev, la entrevista y el redactor quedan igual que antes.
+
 ## v0.23.0 — 2026-12-22
 
 ### Nuevo
