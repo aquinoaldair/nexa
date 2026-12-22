@@ -13,19 +13,30 @@ const OBSERVABLE =
 
 const WHAT_IT_DOES = "abren la app en un navegador real, hacen clic y comprueban lo que aparece en la página";
 
+// Cuándo hace falta una revisión manual: solo si el cambio toca cómo se ve algo. Poner un dato dentro de
+// algo que ya existe y ya se ve bien (una X en una casilla que ya está) lo comprueba una prueba: que una
+// persona lo mire no agrega nada, y le quita autonomía al ciclo.
+export const ONLY_NEW_LOOK =
+  "Solo hace falta cuando el cambio crea o modifica cómo se ve algo (un diseño, un estilo, una posición nueva). " +
+  "Si solo cambia qué datos aparecen dentro de algo que ya existe y ya se ve bien (por ejemplo, una X en una casilla " +
+  "que ya está en el documento, o un texto en un campo que ya está en la pantalla), no hay revisión manual: basta con " +
+  "que una prueba compruebe el dato.";
+
 // Para el entrevistador (planner y planner-edit), dentro de "Cómo sabremos que funciona".
 export function plannerBrowserRule(e2e?: string): string {
   if (!e2e) {
     return (
-      "Si algo solo se puede comprobar viéndolo (cómo se ve en el navegador, una animación), anótalo aparte como " +
-      "**revisión manual**: la hará la persona al revisar el PR, porque ni las pruebas ni el revisor abren un navegador."
+      "Si algo solo se puede comprobar viéndolo (cómo se ve en el navegador o en un PDF, una animación), anótalo aparte como " +
+      "**revisión manual**: la hará la persona al revisar el PR, porque ni las pruebas ni el revisor abren un navegador. " +
+      ONLY_NEW_LOOK
     );
   }
   return (
     `Este proyecto tiene **pruebas de navegador** (\`${e2e}\`): ${WHAT_IT_DOES}. Así que lo que una persona ` +
     `vería o haría en la página (${OBSERVABLE}) también lo comprueba una prueba: anótalo como un resultado ` +
     "esperado más, no como revisión manual. Solo un juicio de gusto que nadie puede medir (si un color o un tamaño " +
-    'se ve bien) va aparte como **revisión manual**, y casi nunca hace falta.'
+    "se ve bien) va aparte como **revisión manual**, y casi nunca hace falta. " +
+    ONLY_NEW_LOOK
   );
 }
 
@@ -38,6 +49,7 @@ export function specWriterBrowserRules(e2e?: string): string {
         "la consola, ver una animación), busca el comportamiento que una prueba sí puede comprobar (por ejemplo: " +
         '"`GET /inertia` responde con el componente `InertiaPrueba` y la prop `mensaje`") y escríbelo como criterio; ' +
         'la verificación visual va en "## Revisión manual", para que la persona la haga al revisar el PR.',
+      `- "## Revisión manual": ${ONLY_NEW_LOOK} Si el resumen trae una así, no la pongas y dilo en una línea en "Supuestos".`,
     ].join("\n");
   }
   return [
@@ -47,7 +59,7 @@ export function specWriterBrowserRules(e2e?: string): string {
       'botón del menú, Entonces aparece el enlace Inicio". Si el resumen lo puso como revisión manual, pásalo a criterio. ' +
       "Si algo pasa igual en escritorio y en celular, es un solo criterio.",
     '- "## Revisión manual" es solo para un juicio de gusto que ninguna prueba puede medir (si un color o un tamaño ' +
-      "se ve bien). Casi siempre se omite.",
+      `se ve bien). Casi siempre se omite. ${ONLY_NEW_LOOK} Si el resumen trae una así, no la pongas y dilo en una línea en "Supuestos".`,
   ].join("\n");
 }
 
@@ -66,14 +78,17 @@ export function formatManualBullet(manualSection: string, e2e?: string): string 
   if (!e2e) {
     return (
       `- Opcional: "${manualSection}", una viñeta por cada cosa que solo una persona puede comprobar (cómo se ve\n` +
-      "  en el navegador, la consola del navegador, una animación). No son criterios: van al PR como pendientes\n" +
-      "  para la persona. Úsala solo para eso; si algo se puede comprobar con una prueba, es un criterio."
+      "  en el navegador o en un PDF, la consola del navegador, una animación). No son criterios: van al PR como\n" +
+      "  pendientes para la persona. Úsala solo para eso; si algo se puede comprobar con una prueba, es un criterio.\n" +
+      "  Y solo cuando el cambio crea o modifica cómo se ve algo: si solo cambia qué datos aparecen en algo que ya\n" +
+      "  se ve bien, no va."
     );
   }
   return (
     `- Opcional: "${manualSection}", solo para un juicio de gusto que ninguna prueba puede medir (si un color o un\n` +
     "  tamaño se ve bien). No son criterios: van al PR como pendientes para la persona. Lo que se ve o se hace en la\n" +
-    "  página es un criterio: este proyecto tiene pruebas de navegador."
+    "  página es un criterio: este proyecto tiene pruebas de navegador. Y solo cuando el cambio crea o modifica cómo\n" +
+    "  se ve algo: si solo cambia qué datos aparecen en algo que ya se ve bien, no va."
   );
 }
 

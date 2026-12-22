@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fillTemplate, renderPrompt } from "./render.js";
-import { coderBrowserRule, plannerBrowserRule, specWriterBrowserRules } from "../spec/browser.js";
+import { coderBrowserRule, ONLY_NEW_LOOK, plannerBrowserRule, specWriterBrowserRules } from "../spec/browser.js";
 import { chatClosing, drawCommand, terminalClosing } from "../tasks/interview.js";
 import { profileSection, specWriterProfileRule, UNCONFIRMED } from "../tasks/profile.js";
 import { specFormatDescription } from "../spec/format.js";
@@ -195,5 +195,17 @@ describe("reglas de la spec: criterios, pruebas y supuestos", () => {
 describe("el comando que escribe la spec y abre el task, en el chat", () => {
   it("lleva el nombre del borrador y la idea entre comillas", () => {
     expect(drawCommand("filtro", "filtrar por fecha")).toBe("nexa task new --slug filtro --reuse-interview 'filtrar por fecha'");
+  });
+});
+
+describe("revisión manual: solo cuando el cambio toca cómo se ve algo", () => {
+  it("el entrevistador, el redactor y el formato de la spec lo dicen igual, con y sin pruebas de navegador", () => {
+    for (const e2e of [undefined, "npm run e2e"]) {
+      expect(plannerBrowserRule(e2e)).toContain(ONLY_NEW_LOOK);
+      expect(specWriterBrowserRules(e2e)).toContain(ONLY_NEW_LOOK);
+      expect(specFormatDescription(e2e).replace(/\s+/g, " ")).toContain("si solo cambia qué datos aparecen en algo que ya se ve bien, no va");
+    }
+    expect(ONLY_NEW_LOOK).toContain("una X en una casilla que ya está en el documento");
+    expect(specWriterBrowserRules()).toContain('Si el resumen trae una así, no la pongas y dilo en una línea en "Supuestos".');
   });
 });
