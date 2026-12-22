@@ -31,13 +31,14 @@ description: Corre un task de nexa de punta a punta. El coder programa, nexa rev
    - No toques el worktree del task (`<proyecto>-tasks/<número>-…`): ahí trabaja el coder.
    - Dile al usuario que quedó corriendo y que le avisas al terminar.
 4. **Al terminar**, lee el final de la salida y cuéntale al usuario en pocas líneas qué pasó:
-   - **`✓ ENTREGADO en N intentos · <link>`:** dale el link del PR y cuántos intentos usó. El usuario lo revisa y lo une.
+   - **`✓ ENTREGADO en N intentos · <link>`:** dale el link del PR y cuántos intentos usó. El usuario lo revisa y lo une. Ahí terminas: no esperes el pipeline.
    - **`✗ Se agotaron los 5 intentos`:** dile qué falló al final y lo que nexa propone. Lo que falló está en `.nexa/run/ultimo-reporte.md`, dentro del worktree.
    - **Un error antes de empezar** (no encuentra el worktree, falló setup…): dale el mensaje de nexa tal cual, con la solución que trae.
 
 ## Reglas
 
 - Nunca unas (merge) ni apruebes el PR: eso lo decide el usuario.
+- Tu trabajo termina cuando nexa termina. No esperes, vigiles ni consultes el pipeline (CI/CD) del PR, ni dejes comandos en segundo plano para eso. El resultado del pipeline lo ve el usuario en el PR.
 - No arregles tú el código ni la spec del task. Si falló, explícale al usuario lo que nexa propone y deja que él decida. Las opciones son:
   - cambiar la spec con `nexa task edit <número>`;
   - corregir a mano y entregar con `nexa task submit` dentro del worktree.
