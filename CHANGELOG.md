@@ -2,6 +2,46 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.26.0 — 2026-12-22
+
+### Nuevo
+
+- **commander:** mueve la tarea a En progreso, Revisión y Hecho (e19b670)
+
+  Antes: nexa creaba la tarea en commander al abrir el task y ahí se quedaba,
+  en Backlog, aunque el task se corriera, se abriera el MR o se uniera.
+
+  Ahora: nexa mueve la tarea según avanza el task. Pasa a En progreso al
+  empezar task run, a Revisión al abrir o actualizar el PR (con un comentario
+  con su link) y a Hecho al limpiar con task clean un task con el PR unido.
+  Encuentra la tarea por la línea "📋 Tarea en commander" del issue, así que
+  funciona aunque el task lo haya abierto otra persona. Antes de moverla
+  confirma que la tarea tenga vinculada la rama del task. Si commander falla,
+  el task sigue igual y nexa solo avisa.
+
+### Arreglos
+
+- **commander:** reconoce la columna aunque commander escriba el estado con acentos (ec84fc2)
+
+  Antes: commander devuelve el estado como "REVISIóN" y nexa lo comparaba
+  con "REVISION": no se daba cuenta de que la tarea ya estaba en Revisión.
+  Y si había comentario, la movía aunque ya estuviera en esa columna, así
+  que task clean repetía el comentario de "PR unido".
+
+  Ahora: nexa quita acentos y espacios antes de comparar. Si la tarea ya
+  está en esa columna, no la toca ni la comenta otra vez.
+
+- **commander:** task edit ya no borra la línea de la tarea en el issue (cd71315)
+
+  Antes: task edit reescribía el issue con la spec nueva y borraba la línea
+  "📋 Tarea en commander". Sin ella, nexa no encontraba la tarea y no la
+  movía de columna. Además, si commander no devolvía la tarea, nexa la daba
+  por buena.
+
+  Ahora: task edit conserva la línea. Si aun así falta (alguien editó el
+  issue), nexa busca la tarea entre las pendientes del proyecto que creó
+  nexa. Solo mueve una tarea que tenga vinculada la rama del task.
+
 ## v0.25.0 — 2026-12-22
 
 ### Nuevo
