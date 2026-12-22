@@ -2,6 +2,26 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.25.0 — 2026-12-22
+
+### Nuevo
+
+- **commander:** crea la tarea en commander al abrir el task (bbc006e)
+
+  Antes: después de abrir un task, la tarea en commander se creaba a mano,
+  copiando el título, el alcance y los criterios de la spec.
+
+  Ahora: los proyectos que lo piden (commander: en .nexa.yml, con el ID del
+  proyecto y de quien lo programa) crean la tarea en commander al abrir cada
+  task. El título, la descripción, el alcance y los criterios salen de la
+  spec. nexa vincula la rama a la tarea y agrega al issue el link a la tarea.
+  No usa IA: nexa le habla directo al servidor MCP de commander.
+
+  La URL del servidor lleva la llave de cada persona: va en la config
+  personal (~/.config/nexa/config.yml), en .nexa.yml se rechaza y nexa
+  config la muestra oculta. Si commander falla o alguien no tiene la URL,
+  el task queda abierto igual y nexa solo avisa.
+
 ## v0.24.1 — 2026-12-22
 
 ### Arreglos
