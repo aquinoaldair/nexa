@@ -14,7 +14,8 @@
 //   se abre o se actualiza el PR         → Revisión (con el link del PR al abrirlo)
 //   task clean de un task con el PR unido → Hecho
 // Para encontrarla lee el número de la línea "📋 Tarea en commander" del issue (así funciona aunque
-// el task lo haya abierto otra persona) y confirma en commander que su rama sea la del task.
+// el task lo haya abierto otra persona). Si la línea no está (alguien editó el issue), la busca entre
+// las tareas pendientes que creó nexa. En los dos casos solo mueve una tarea con la rama del task vinculada.
 
 import type { Forge } from "../forge/types.js";
 import { normalizeHeading, type ParsedSpec } from "../spec/parse.js";
@@ -138,24 +139,56 @@ const STATE_LABEL: Record<CommanderState, string> = { EN_PROGRESO: "En progreso"
 const DETAIL = "get-proyecto-tarea-detalle-tool";
 
 // El número de la tarea, de la línea que task open agrega al issue: "📋 Tarea en commander: [#9104](…)".
+const LINE = /Tarea en commander:\s*\[?#(\d+)/;
 export function commanderTaskId(issueBody: string): number | null {
-  const m = /Tarea en commander:\s*\[?#(\d+)/.exec(issueBody);
+  const m = LINE.exec(issueBody);
   return m ? Number(m[1]) : null;
 }
 
-// Mueve una tarea ya identificada. Antes confirma que su rama sea la del task: si alguien editó el
-// issue y el número apunta a otra tarea, no la toca. Lanza si commander falla.
+// La línea completa, para conservarla cuando nexa reescribe el issue (task edit).
+export function commanderLine(issueBody: string): string | null {
+  return issueBody.split(/\r?\n/).find((l) => LINE.test(l))?.trim() ?? null;
+}
+
+type TaskDetail = { git_branch?: unknown; estado?: unknown };
+const detailOf = (reply: unknown): TaskDetail => {
+  const r = (reply ?? {}) as Record<string, unknown>;
+  return ((r.tarea && typeof r.tarea === "object" ? r.tarea : r) ?? {}) as TaskDetail;
+};
+
+const LIST = "get-proyecto-tareas-tool";
+const MAX_CANDIDATES = 20;
+
+// Plan B: entre las tareas pendientes del proyecto que creó nexa (su descripción trae "Issue:"),
+// la que tiene vinculada esta rama. Lanza si commander falla.
+export async function findTaskByBranch(client: McpClient, where: CommanderProject, branch: string): Promise<number | null> {
+  const project = asId(where.project);
+  const reply = (await client.call(LIST, {
+    ...(project !== null ? { proyecto_id: project } : { proyecto_uuid: where.project }),
+    solo_pendientes: true,
+    busqueda: "Issue:",
+    limit: MAX_CANDIDATES,
+  })) as { tareas?: { id?: unknown }[] } | null;
+  for (const t of reply?.tareas ?? []) {
+    if (typeof t.id !== "number") continue;
+    if (detailOf(await client.call(DETAIL, { tarea_id: t.id })).git_branch === branch) return t.id;
+  }
+  return null;
+}
+
+// Mueve una tarea ya identificada. Antes confirma que tenga vinculada la rama del task: si el número
+// apunta a otra tarea (alguien editó el issue), no la toca. Lanza si commander falla.
 export async function moveTask(
   client: McpClient,
   id: number,
   branch: string,
   state: CommanderState,
   comment?: string,
-): Promise<{ result: "moved" | "already" | "other-branch"; note?: string }> {
-  const reply = (await client.call(DETAIL, { tarea_id: id })) as Record<string, unknown> | null;
-  const task = (reply?.tarea ?? reply ?? {}) as { git_branch?: unknown; estado?: unknown };
-  if (typeof task.git_branch === "string" && task.git_branch !== "" && task.git_branch !== branch) {
-    return { result: "other-branch", note: `La tarea #${id} de commander es de otra rama (${task.git_branch}): no la moví.` };
+): Promise<{ result: "moved" | "already" | "skipped"; note?: string }> {
+  const task = detailOf(await client.call(DETAIL, { tarea_id: id }));
+  if (task.git_branch !== branch) {
+    const why = typeof task.git_branch === "string" && task.git_branch !== "" ? `es de otra rama (${task.git_branch})` : `no tiene vinculada la rama ${branch}`;
+    return { result: "skipped", note: `La tarea #${id} de commander ${why}: no la moví.` };
   }
   const current = typeof task.estado === "string" ? task.estado.toUpperCase().replace(/\s+/g, "_") : "";
   if (current === state && !comment) return { result: "already", note: `Tarea en commander #${id}: ya estaba en ${STATE_LABEL[state]}` };
@@ -181,17 +214,17 @@ export async function moveCommanderTask(
     return;
   }
   const body = forge.issueBody(issue);
-  const id = body === null ? null : commanderTaskId(body);
-  if (id === null) {
-    const why = body === null ? `no pude leer el issue #${issue}` : `el issue #${issue} no tiene la línea de su tarea en commander`;
-    log(`  ⚠ No moví la tarea de commander a ${label}: ${why}.`);
-    return;
-  }
+  let id = body === null ? null : commanderTaskId(body);
   try {
     const client = await connectMcp(settings.url, clientVersion);
+    id ??= await findTaskByBranch(client, settings, branch);
+    if (id === null) {
+      log(`  ⚠ No moví la tarea de commander a ${label}: no la encontré (ni en el issue #${issue} ni con la rama ${branch} vinculada).`);
+      return;
+    }
     const { result, note } = await moveTask(client, id, branch, state, comment);
     log(result === "moved" ? `  ✓ Tarea en commander #${id} → ${label}` : result === "already" ? `  ✓ ${note}` : `  ⚠ ${note}`);
   } catch (e) {
-    log(`  ⚠ No pude mover la tarea #${id} de commander a ${label}: ${(e as Error).message}`);
+    log(`  ⚠ No pude mover la tarea${id === null ? "" : ` #${id}`} de commander a ${label}: ${(e as Error).message}`);
   }
 }

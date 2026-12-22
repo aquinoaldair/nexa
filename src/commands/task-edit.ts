@@ -25,6 +25,7 @@ import { pickPr, parseWorktrees, taskBranches } from "../tasks/clean.js";
 import { draftPaths, slugify, type DraftPaths } from "../tasks/drafts.js";
 import { changesOutside, editBlocker } from "../tasks/edit.js";
 import { issueBody } from "../tasks/names.js";
+import { commanderLine } from "../commander/task.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { createTaskWorktree } from "../tasks/find-worktree.js";
 import { profileSection } from "../tasks/profile.js";
@@ -156,7 +157,9 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
   console.log(`\n  ✓ Spec nueva guardada en ${draft.rel.spec} y subido`);
 
   const specUrl = forge.fileUrl(forge.repoUrl(), task.branch, draft.rel.spec);
-  forge.editIssue(number, { title: result.title!, body: issueBody(readFileSync(draft.spec, "utf8"), specUrl) });
+  // La línea de la tarea en commander se conserva: con ella nexa la encuentra para moverla de columna.
+  const keep = commanderLine(forge.issueBody(number) ?? "");
+  forge.editIssue(number, { title: result.title!, body: issueBody(readFileSync(draft.spec, "utf8"), specUrl, keep) });
   console.log(`  ✓ Issue #${number} actualizado con la spec nueva`);
 
   if (pr) {

@@ -3,7 +3,17 @@ import { describe, expect, it } from "vitest";
 import { parseSpec } from "../spec/parse.js";
 import type { McpClient } from "./mcp.js";
 import type { Forge } from "../forge/types.js";
-import { commanderTaskId, createCommanderTask, createdTask, moveCommanderTask, moveTask, openCommanderTask, taskArguments } from "./task.js";
+import {
+  commanderLine,
+  commanderTaskId,
+  createCommanderTask,
+  createdTask,
+  findTaskByBranch,
+  moveCommanderTask,
+  moveTask,
+  openCommanderTask,
+  taskArguments,
+} from "./task.js";
 
 const spec = parseSpec(readFileSync(new URL("../../examples/spec-marcador.md", import.meta.url), "utf8"));
 const ISSUE = "https://gitlab.example.test/grupo/app/-/issues/12";
@@ -40,8 +50,9 @@ describe("createdTask", () => {
   });
 });
 
-// Un commander de mentira que anota las llamadas.
-function fakeClient(replies: Record<string, unknown | Error>): McpClient & { calls: [string, Record<string, unknown>][] } {
+// Un commander de mentira que anota las llamadas. Una respuesta puede depender de los argumentos.
+type Reply = unknown | Error | ((args: Record<string, unknown>) => unknown);
+function fakeClient(replies: Record<string, Reply>): McpClient & { calls: [string, Record<string, unknown>][] } {
   const calls: [string, Record<string, unknown>][] = [];
   return {
     calls,
@@ -49,7 +60,7 @@ function fakeClient(replies: Record<string, unknown | Error>): McpClient & { cal
       calls.push([tool, args]);
       const r = replies[tool];
       if (r instanceof Error) throw r;
-      return r;
+      return typeof r === "function" ? (r as (a: Record<string, unknown>) => unknown)(args) : r;
     },
   };
 }
@@ -94,6 +105,24 @@ describe("commanderTaskId", () => {
     expect(commanderTaskId("📋 Tarea en commander: #77")).toBe(77);
     expect(commanderTaskId("# Spec sin commander\n_Creado con nexa._")).toBeNull();
   });
+
+  it("commanderLine da la línea completa, para conservarla al reescribir el issue", () => {
+    expect(commanderLine("spec\n---\n📋 Tarea en commander: [#9104](https://c.test/t)\n\n_Creado con nexa._")).toBe("📋 Tarea en commander: [#9104](https://c.test/t)");
+    expect(commanderLine("spec sin línea")).toBeNull();
+  });
+});
+
+describe("findTaskByBranch", () => {
+  it("entre las tareas pendientes de nexa, la que tiene vinculada la rama", async () => {
+    const branches: Record<number, string> = { 9123: "task/4-otra", 9104: "task/3-x" };
+    const client = fakeClient({
+      "get-proyecto-tareas-tool": { tareas: [{ id: 9123 }, { id: 9104 }] },
+      "get-proyecto-tarea-detalle-tool": (a) => ({ tarea: { id: a.tarea_id, git_branch: branches[a.tarea_id as number] } }),
+    });
+    expect(await findTaskByBranch(client, { project: 12 }, "task/3-x")).toBe(9104);
+    expect(client.calls[0]).toEqual(["get-proyecto-tareas-tool", { proyecto_id: 12, solo_pendientes: true, busqueda: "Issue:", limit: 20 }]);
+    expect(await findTaskByBranch(client, { project: 12 }, "task/9-nadie")).toBeNull();
+  });
 });
 
 describe("moveTask", () => {
@@ -105,12 +134,15 @@ describe("moveTask", () => {
     expect(client.calls[1]).toEqual(["update-proyecto-tarea-estado-tool", { tarea_id: 9104, estado: "REVISION", comentario: "MR abierto: https://vcs.test/mr/5" }]);
   });
 
-  it("si la tarea es de otra rama, no la toca", async () => {
-    const client = fakeClient({ "get-proyecto-tarea-detalle-tool": detail("task/8-otra") });
-    const r = await moveTask(client, 9104, "task/3-x", "EN_PROGRESO");
-    expect(r.result).toBe("other-branch");
-    expect(r.note).toContain("es de otra rama (task/8-otra)");
-    expect(client.calls).toHaveLength(1);
+  it("si la tarea es de otra rama, o no tiene rama vinculada, no la toca", async () => {
+    const other = fakeClient({ "get-proyecto-tarea-detalle-tool": detail("task/8-otra") });
+    const r = await moveTask(other, 9104, "task/3-x", "EN_PROGRESO");
+    expect(r).toEqual({ result: "skipped", note: "La tarea #9104 de commander es de otra rama (task/8-otra): no la moví." });
+    expect(other.calls).toHaveLength(1);
+
+    const none = fakeClient({ "get-proyecto-tarea-detalle-tool": { mensaje: "no encontrada" } });
+    expect((await moveTask(none, 9104, "task/3-x", "REVISION")).note).toContain("no tiene vinculada la rama task/3-x");
+    expect(none.calls).toHaveLength(1);
   });
 
   it("si ya está en esa columna y no hay comentario, no hace nada", async () => {
@@ -137,12 +169,10 @@ describe("moveCommanderTask", () => {
     const a = capture();
     await moveCommanderTask({ project: 12 }, forge("x"), 3, "task/3-x", "EN_PROGRESO", undefined, a.log);
     expect(a.lines.join("\n")).toContain("No moví la tarea de commander a En progreso: tu config personal no tiene commander.url");
+    // Sin la línea (o sin poder leer el issue) intenta el plan B en commander; aquí no responde.
     const b = capture();
     await moveCommanderTask({ project: 12, url: "http://127.0.0.1:1/llave/mcp" }, forge("# sin línea"), 3, "task/3-x", "REVISION", undefined, b.log);
-    expect(b.lines.join("\n")).toContain("el issue #3 no tiene la línea de su tarea en commander");
-    const c = capture();
-    await moveCommanderTask({ project: 12, url: "http://127.0.0.1:1/llave/mcp" }, forge(null), 3, "task/3-x", "HECHO", undefined, c.log);
-    expect(c.lines.join("\n")).toContain("no pude leer el issue #3");
+    expect(b.lines.join("\n")).toContain("No pude mover la tarea de commander a Revisión: no pude conectar");
   });
 
   it("si commander no responde, avisa y no lanza (ni muestra la llave)", async () => {
