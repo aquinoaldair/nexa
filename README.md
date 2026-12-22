@@ -203,6 +203,8 @@ Después de unirlo, `nexa task clean` quita su worktree y sus ramas.
 
 ¿En tu equipo alguien no programa? Con [`profile: product`](docs/guia.md#producto) puede crear tasks desde el chat, con una entrevista sin tecnicismos, y tú los corres con `nexa task run`.
 
+¿Llevan las tareas en commander? Con [`commander:`](docs/guia.md#commander) en `.nexa.yml`, nexa crea la tarea en el tablero al abrir cada task, asignada a quien la programa.
+
 La [guía completa](docs/guia.md) incluye todos los comandos, configuración de roles y agentes, Docker, formato de specs, requisitos por stack y cómo contribuir. Las versiones están en el [changelog](CHANGELOG.md).
 
 ## Seguridad y límites

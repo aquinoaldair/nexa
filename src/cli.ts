@@ -75,8 +75,8 @@ task
   .command("open")
   .description("Abre el task de una spec aprobada: issue en GitHub o GitLab, rama, worktree y spec archivada")
   .argument("<nombre>", "nombre del borrador (la carpeta dentro de .nexa/drafts/)")
-  .action((slug) => {
-    runTaskOpen(slug);
+  .action(async (slug) => {
+    await runTaskOpen(slug);
   });
 
 task

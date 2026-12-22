@@ -4,7 +4,7 @@
 //   B. Crear el issue                                    (el primer cambio en GitHub: de aquí sale el número)
 //   C. Rama y worktree desde origin/<base>
 //   D. Archivar la spec en specs/<n>-<nombre>/, commit y push
-//   E. Poner en el issue el link a la spec archivada
+//   E. Poner en el issue el link a la spec archivada (antes, si el proyecto usa commander, crear su tarea)
 //   F. Tirar el borrador: el task ya está abierto
 //   G. Preparar el worktree con commands.setup (si está configurado)
 //
@@ -22,7 +22,10 @@ import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
 import { run, tryRun } from "../exec.js";
+import { openCommanderTask } from "../commander/task.js";
 import { checkSpec } from "../spec/check.js";
+import { parseSpec } from "../spec/parse.js";
+import { nexaVersion } from "../tasks/history.js";
 import { draftPaths, NEXA_DIR, type DraftPaths } from "../tasks/drafts.js";
 import { openForge } from "../forge/index.js";
 import { issueBody, taskNames, worksRoot, type TaskNames } from "../tasks/names.js";
@@ -32,7 +35,7 @@ import { runSetup } from "../tasks/setup.js";
 const ok = (msg: string) => console.log(`  ✓ ${msg}`);
 
 // Devuelve el número del task abierto.
-export function runTaskOpen(slug: string): number {
+export async function runTaskOpen(slug: string): Promise<number> {
   // ---------- A. Revisar todo antes de tocar GitHub ----------
   console.log("Revisando antes de empezar...");
   const root = findRepoRoot();
@@ -84,9 +87,14 @@ export function runTaskOpen(slug: string): number {
     if (product) archiveWithoutWorktree(root, base, names, draft, commitMessage);
     else archiveInWorktree(root, base, names, draft, commitMessage);
 
+    // ---------- La tarea en commander, si el proyecto la pide (nunca lanza) ----------
+    const commanderNote = config.commander
+      ? await openCommanderTask(config.commander, parseSpec(specText), issueUrl, names.branch, nexaVersion())
+      : null;
+
     // ---------- E. Link a la spec en el issue ----------
     const specUrl = forge.fileUrl(repoUrl, names.branch, `${names.specsDir}/spec.md`);
-    forge.editIssue(number, { body: issueBody(specText, specUrl) });
+    forge.editIssue(number, { body: issueBody(specText, specUrl, commanderNote) });
     ok("Issue actualizado con el link a la spec");
   } catch (e) {
     throw new NexaError(

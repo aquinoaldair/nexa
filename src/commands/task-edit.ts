@@ -69,7 +69,7 @@ async function editDraft(config: Config, root: string, slug: string, opts: Optio
   }
 
   const result = await drawSpec(config, root, draft);
-  finishDraft(draft, result, opts.open);
+  await finishDraft(draft, result, opts.open);
 }
 
 // ---------- Un task ya abierto (por número) ----------

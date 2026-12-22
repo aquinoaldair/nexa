@@ -75,6 +75,8 @@ export type Profile = (typeof PROFILES)[number];
 export const GlobalConfigSchema = z
   .object({
     profile: z.enum(PROFILES).optional(),
+    // commander (gestor de proyectos con servidor MCP): la URL lleva tu llave, por eso solo va aquí.
+    commander: z.object({ url: z.string().url("la URL del servidor MCP de commander") }).strict().optional(),
     agents: z.record(z.string(), AgentSchema.partial()).optional(),
     roles: PartialRolesSchema.optional(),
   })
@@ -89,6 +91,18 @@ export const ProjectConfigSchema = z
       .never({ errorMap: () => ({ message: "el perfil es de cada persona: va en tu config personal (~/.config/nexa/config.yml), no en .nexa.yml" }) })
       .optional(),
     base_branch: z.string().min(1).optional(),
+    // commander: si está, task open crea una tarea en este proyecto de commander. Sin esto, nada.
+    commander: z
+      .object({
+        project: z.union([z.number().int().positive(), z.string().min(1)]),
+        board: z.union([z.number().int().positive(), z.string().min(1)]).optional(),
+        assignee: z.union([z.number().int().positive(), z.string().min(1)]).optional(),
+        url: z
+          .never({ errorMap: () => ({ message: "la URL de commander lleva tu llave: va en tu config personal (~/.config/nexa/config.yml), no en .nexa.yml" }) })
+          .optional(),
+      })
+      .strict()
+      .optional(),
     // Dónde viven los issues y los PRs. Si falta, nexa lo deduce del remoto origin.
     forge: z.enum(["github", "gitlab"]).optional(),
     // La imagen donde corren los comandos con {docker} (ver project/docker-run.ts). Los valores van a
@@ -134,6 +148,8 @@ export interface ResolvedConfig {
   agents: Record<string, Agent>;
   roles: Record<RoleName, Role>;
   base_branch: string;
+  // Solo si el proyecto lo pide; url sale de la config personal (puede faltar).
+  commander?: { project: number | string; board?: number | string; assignee?: number | string; url?: string };
   forge?: "github" | "gitlab";
   docker?: { image: string; workdir: string; network?: string; entrypoint?: boolean; services?: string[]; databases?: string[] };
   commands: { setup?: string; build?: string; lint?: string; test?: string; e2e?: string };

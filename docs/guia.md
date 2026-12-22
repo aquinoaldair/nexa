@@ -256,6 +256,47 @@ Lo que necesita quien es de producto: el repo clonado (sin instalar dependencias
 
 ---
 
+<a id="commander"></a>
+
+## 📋 Tareas en commander
+
+Si el equipo lleva sus tareas en commander, nexa puede crear la tarea en el tablero al abrir cada task. Es por proyecto: solo lo hacen los proyectos que lo piden.
+
+**En el proyecto** (`.nexa.yml`, va en git):
+
+```yaml
+commander:
+  project: 12       # ID o UUID del proyecto en commander
+  assignee: 34     # quién la programa: ID o nombre (sin esto, se asigna a quien abre el task)
+  # board: 5       # ID o nombre del tablero; solo si el proyecto tiene más de uno
+```
+
+**En tu máquina** (`~/.config/nexa/config.yml`, no va en git), la URL de su servidor MCP:
+
+```yaml
+commander:
+  url: https://<tu-commander>/<tu-llave>/mcp
+```
+
+La URL lleva tu llave, por eso nunca va en `.nexa.yml`: ahí se rechaza. `nexa config` la muestra oculta.
+
+Al abrir el task, nexa crea la tarea con lo que ya trae la spec:
+
+| En commander | Sale de |
+|---|---|
+| Título | El título de la spec |
+| Descripción | "Problema" y el link al issue |
+| Alcance | "Qué debe hacer" y "Fuera de alcance" |
+| Criterio de aceptación | Los criterios CA-1, CA-2… |
+
+Después vincula la rama del task a la tarea y agrega al issue una línea con el link a la tarea. La tarea entra en la columna que commander usa por defecto (Backlog).
+
+- **Sin IA:** nexa le habla directo al servidor MCP de commander, como a GitHub o GitLab.
+- **Si commander falla, el task queda abierto igual** (issue y rama). nexa avisa y la tarea se crea a mano.
+- **Si alguien no tiene la URL en su config**, abre el task igual y nexa le avisa que no creó la tarea.
+
+---
+
 <a id="configuracion"></a>
 
 ## ⚙️ Configuración
@@ -264,8 +305,8 @@ Hay dos archivos, y el del proyecto gana sobre el global:
 
 | Archivo | Dónde | ¿Va en git? | Para qué |
 |---|---|:---:|---|
-| Global | `~/.config/nexa/config.yml` | No | Cómo invocar cada agente, qué agente usa cada rol en tu máquina y tu [perfil](#producto) |
-| Proyecto | `.nexa.yml` en la raíz del repo | Sí | Rama base, comandos del proyecto, límites y roles solo para ese proyecto |
+| Global | `~/.config/nexa/config.yml` | No | Cómo invocar cada agente, qué agente usa cada rol en tu máquina, tu [perfil](#producto) y tu llave de [commander](#commander) |
+| Proyecto | `.nexa.yml` en la raíz del repo | Sí | Rama base, comandos del proyecto, límites, roles solo para ese proyecto y su proyecto en [commander](#commander) |
 
 ### Roles
 
@@ -314,6 +355,11 @@ limits:
 # Solo en este proyecto (cada rol se reemplaza completo):
 # roles:
 #   coder: { agent: claude, model: opus, effort: xhigh }
+
+# Crear la tarea en commander al abrir cada task (ver "Tareas en commander"):
+# commander:
+#   project: 12
+#   assignee: 34
 ```
 
 <details>

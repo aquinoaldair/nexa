@@ -41,9 +41,9 @@ export function issueNumberFromUrl(url: string): number {
 }
 
 // El cuerpo del issue: la spec completa, más una nota de dónde quedó archivada.
-export function issueBody(specText: string, specUrl?: string): string {
+export function issueBody(specText: string, specUrl?: string, extra?: string | null): string {
   const where = specUrl
     ? `📐 Spec archivada en [${specUrl.split("/blob/")[1] ?? specUrl}](${specUrl}).`
     : "📐 La spec se está archivando en su rama…";
-  return `${specText.trim()}\n\n---\n${where}\n\n_Creado con nexa._\n`;
+  return `${specText.trim()}\n\n---\n${where}\n${extra ? `\n${extra}\n` : ""}\n_Creado con nexa._\n`;
 }

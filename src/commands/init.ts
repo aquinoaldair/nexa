@@ -171,6 +171,11 @@ const GLOBAL_TEMPLATE = `# Configuración global de nexa (de TU máquina; no va 
 #            crea el issue y la rama con la spec; quien programa lo corre después con nexa task run
 # profile: product
 
+# commander: si un proyecto lo pide (commander: en su .nexa.yml), task open crea ahí la tarea.
+# La URL de su servidor MCP lleva tu llave: va aquí, nunca en .nexa.yml.
+# commander:
+#   url: https://<tu-commander>/<tu-llave>/mcp
+
 # Cómo invocar cada CLI de IA. Placeholders:
 #   {prompt}           instrucciones que nexa genera
 #   {model_flag}       se reemplaza por model_flag (con {model}) o desaparece si no hay modelo

@@ -82,6 +82,7 @@ export function loadConfig(cwd: string = process.cwd()): ResolvedConfig {
     agents,
     roles,
     base_branch: project?.base_branch ?? DEFAULT_BASE_BRANCH,
+    commander: project?.commander ? { ...project.commander, url: global?.commander?.url } : undefined,
     forge: project?.forge,
     docker: project?.docker,
     commands: project?.commands ?? {},

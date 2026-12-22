@@ -42,3 +42,16 @@ describe("profile", () => {
     expect(r.error!.issues[0].message).toContain("va en tu config personal (~/.config/nexa/config.yml)");
   });
 });
+
+describe("commander", () => {
+  it("el proyecto va en .nexa.yml; la URL con la llave, solo en la config personal", () => {
+    expect(ProjectConfigSchema.safeParse({ commander: { project: 12, assignee: 34 } }).success).toBe(true);
+    expect(ProjectConfigSchema.safeParse({ commander: { project: "0f6c2d1e-1111-4a2b-9c3d-123456789abc", board: "Principal" } }).success).toBe(true);
+    expect(ProjectConfigSchema.safeParse({ commander: { board: 5 } }).success).toBe(false);
+    const leaked = ProjectConfigSchema.safeParse({ commander: { project: 12, url: "https://c.test/llave/mcp" } });
+    expect(leaked.success).toBe(false);
+    expect(leaked.error!.issues[0].message).toContain("lleva tu llave: va en tu config personal");
+    expect(GlobalConfigSchema.safeParse({ commander: { url: "https://c.test/llave/mcp" } }).success).toBe(true);
+    expect(GlobalConfigSchema.safeParse({ commander: { url: "no es url" } }).success).toBe(false);
+  });
+});

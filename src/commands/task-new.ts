@@ -87,12 +87,12 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
   const result = await drawSpec(config, root, draft);
 
   // --- 5 y 6. Resumen y abrirlo ---
-  finishDraft(draft, result, opts.open);
+  await finishDraft(draft, result, opts.open);
 }
 
 // Con la spec aprobada, el task se abre solo: si hace falta un ajuste, se hace con task edit, que la
 // cambia en su rama y en el issue. --no-open deja solo el borrador, para revisarlo antes de abrirlo.
-export function finishDraft(draft: DraftPaths, result: CheckResult, open: boolean): void {
+export async function finishDraft(draft: DraftPaths, result: CheckResult, open: boolean): Promise<void> {
   printPlan(draft, result);
   if (!open) {
     printDraftFooter(draft);
@@ -100,7 +100,7 @@ export function finishDraft(draft: DraftPaths, result: CheckResult, open: boolea
     return;
   }
   console.log("");
-  const number = runTaskOpen(draft.slug);
+  const number = await runTaskOpen(draft.slug);
   if (result.warnings.length) {
     console.log(`\n  Las advertencias de check-spec no impiden abrirlo. Para ajustar la spec: nexa task edit ${number}`);
   }
