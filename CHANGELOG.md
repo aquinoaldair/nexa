@@ -2,6 +2,69 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.22.0 — 2026-12-22
+
+### Nuevo
+
+- **profile:** perfil para quien no programa, con entrevista sin tecnicismos (3fda351)
+
+  Antes: nexa suponía que quien crea el task también lo programa. La
+  entrevista podía hablar de tablas, rutas o login y pedir decisiones
+  técnicas, y task open preparaba el worktree y corría el setup en la
+  máquina de quien lo abría. Para un PM eso era agobiante y, sin el
+  proyecto instalado, el setup fallaba.
+
+  Ahora, con `profile: product` en la config personal
+  (~/.config/nexa/config.yml):
+  - La entrevista (task new, /nexa-new y task edit) habla de la tarea
+    con las palabras de quien usa la app: pantallas, botones, mensajes.
+    No pide decisiones técnicas: el entrevistador las toma con lo que ve
+    en el código y las deja anotadas para quien programa.
+  - task open crea el issue y sube la rama con la spec, sin worktree ni
+    setup. No hace falta tener el proyecto instalado.
+  - Quien programa corre `nexa task run 12` como siempre: si en su
+    máquina el task no tiene worktree, nexa lo crea desde la rama y corre
+    el setup. task edit también lo crea si hace falta.
+
+  El perfil es de cada persona: en .nexa.yml se rechaza con un mensaje
+  que dice dónde va. Sin el perfil (o con `profile: dev`), la entrevista
+  y task open quedan exactamente igual que antes. La guía explica el
+  flujo en docs/guia.md#producto.
+
+### Mejoras
+
+- **terms:** términos de ingeniería en lugar de la metáfora de obra (e9f9c20)
+
+  Antes: nexa explicaba todo con una obra de construcción. El plano era la
+  spec, el dibujante quien la escribe, la mesa de trabajo el worktree, el
+  inspector el revisor y "encaja con la obra" la revisión de conflictos.
+  Un dev tenía que traducir cada término, también en los errores ("No
+  encuentro la mesa de trabajo del task #3"), y los textos no coincidían
+  con los nombres reales: spec.md, specs/, check-spec, spec_writer,
+  reviewer, git worktree.
+
+  Ahora nexa usa los términos que un dev ya conoce, en sus mensajes, el
+  README, los prompts de los agentes y las skills:
+  - plano → spec
+  - dibujante / dibujar el plano → redactor / escribir la spec
+  - mesa de trabajo → worktree
+  - inspector → revisor
+  - "Encaja con la obra" → "Sin conflictos" (y choques → conflictos)
+  - "Mesa ordenada" → "Worktree limpio"
+  - hacer oficial un plano → abrir el task
+  Se quedan igual entrevista, borrador, coder y task.
+
+  La tabla de "Cómo funciona" del README describe los pasos reales
+  (entrevista, spec, revisión de formato, abrir el task, implementación,
+  verificación, code review, PR y merge), sin la obra. Los commits que
+  nexa crea dicen "docs(spec): spec del task #N".
+
+  En los prompts solo cambian palabras: las reglas y el formato de la spec
+  son los mismos. El hueco {{archivo_plano}} ahora es {{archivo_spec}}.
+  El historial guarda los nombres nuevos de las revisiones desde ahora;
+  las corridas viejas conservan los anteriores. Los comentarios del
+  .nexa.yml de un proyecto se actualizan con nexa init --force.
+
 ## v0.21.0 — 2026-12-17
 
 ### Nuevo
