@@ -8,7 +8,7 @@ La idea es:
 
 Revisa el proyecto en el que estás: su README, su estructura de carpetas y los archivos que probablemente toca esta idea. Nunca preguntes algo que puedes responder leyendo el código. Si el proyecto está vacío o casi vacío, dilo y sigue.
 
-## Cómo entrevistar
+{{perfil}}## Cómo entrevistar
 
 - Haz una o dos preguntas a la vez, nunca una lista larga.
 - En cada turno di: qué encontraste en el código (si aplica), qué está en juego, tu recomendación con su razón, y la pregunta.

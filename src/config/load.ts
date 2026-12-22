@@ -78,6 +78,7 @@ export function loadConfig(cwd: string = process.cwd()): ResolvedConfig {
   }
 
   return {
+    profile: global?.profile ?? "dev",
     agents,
     roles,
     base_branch: project?.base_branch ?? DEFAULT_BASE_BRANCH,

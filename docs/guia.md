@@ -129,11 +129,11 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 | `nexa task new … --chat` | La entrevista la hace el agente de tu chat: nexa prepara el borrador e imprime la guía, sin abrir otra sesión. Lo usa la skill `/nexa-new`. | — |
 | `nexa task new … --open` / `--no-open` | Al final, `task new` muestra los criterios y pregunta "¿Lo abro ya?": Enter corre `task open` en el momento. `--open` lo abre sin preguntar; `--no-open` solo deja el borrador. Si check-spec dejó advertencias, Enter es "no". | ✅ |
 | `nexa task edit <nombre \| n>` | Cambia una spec sin empezar de cero. El entrevistador retoma la plática (solo sobre lo que cambia), el redactor rehace la spec y check-spec la revisa. Si es un borrador, pregunta si lo abres; si el task ya está abierto, hace commit de la spec nueva en su rama, la sube y actualiza el issue, y el siguiente `task run` ajusta el código. Con el PR unido o cerrado no se edita. `--sin-entrevista` solo rehace la spec. | ✅ |
-| `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub o GitLab. Después crea el issue, la rama `task/<n>-<nombre>` y el worktree, archiva la spec en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara el worktree con `commands.setup`. | — |
+| `nexa task open <nombre>` | Revisa todo **antes** de tocar GitHub o GitLab. Después crea el issue, la rama `task/<n>-<nombre>` y el worktree, archiva la spec en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara el worktree con `commands.setup`. Con [`profile: product`](#producto), solo crea el issue y la rama con la spec. | — |
 | `nexa task setup` | Corre `commands.setup` a mano dentro del worktree, para un worktree creado antes de configurarlo o para repararlo. | — |
 | `nexa task check [<n>] [--json]` | Control de calidad de un task. Sin número, revisa el worktree donde estás; con número, el de ese task, desde el repo o desde cualquier worktree. Rápido; córrelo las veces que quieras. | — |
 | `nexa task submit` | `task check`, luego el revisor y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). | ✅ |
-| `nexa task run <n>` | Todo el ciclo: coder → check → revisor → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier worktree. | ✅ |
+| `nexa task run <n>` | Todo el ciclo: coder → check → revisor → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier worktree. Si el task no tiene worktree en tu máquina (lo abrió alguien con [`profile: product`](#producto)), lo crea desde su rama. | ✅ |
 | `nexa task history [--json]` | Resumen del historial de `task run` en este repo. | — |
 | `nexa task clean [<n>] [--yes]` | Quita los tasks terminados: worktree, rama local y rama en el remoto. Sin número, solo los que tienen su PR unido; con número, también uno cerrado sin unir o sin PR. No toca un PR abierto, cambios sin commit ni commits que no estén en el PR; pregunta antes, salvo que uses `--yes`. | — |
 
@@ -224,6 +224,39 @@ Cada línea guarda el task, el número de intento, el coder (agente, modelo y es
 
 ---
 
+<a id="producto"></a>
+
+## 👥 Para quien no programa: `profile: product`
+
+Alguien de producto (un PM, quien lleva el proyecto) puede crear los tasks, y quien programa los corre. La entrevista la contesta quien sabe qué se necesita; el código lo escribe el coder y lo revisa quien programa.
+
+Va en la config personal de esa persona (`~/.config/nexa/config.yml`):
+
+```yaml
+profile: product
+```
+
+Con eso cambian dos cosas, solo en su máquina:
+
+| | `dev` (por defecto) | `product` |
+|---|---|---|
+| La entrevista | Puede hablar de código y pedirte decisiones técnicas | Habla de la tarea con las palabras de quien usa la app: pantallas, botones, mensajes. Las decisiones técnicas las toma el entrevistador y quedan anotadas para quien programa |
+| `task open` | Issue, rama, worktree y setup | Issue y rama con la spec. Sin worktree ni setup: no hace falta tener el proyecto instalado |
+
+El flujo:
+
+1. **Producto**, en el chat de su agente: `/nexa-new agregar filtro por fecha`, contesta la entrevista y, a "¿Lo abro ya?", dice que sí. Queda el issue #12 con la spec.
+2. **Quien programa** lee el issue y corre `nexa task run 12` (o `/nexa-run 12`). Como en su máquina el task no tiene worktree, nexa lo crea desde la rama, corre el setup y empieza. Si la spec necesita un ajuste: `nexa task edit 12`.
+3. **Quien programa** revisa el PR y lo une.
+
+Lo que necesita quien es de producto: el repo clonado (sin instalar dependencias), nexa con sus skills (`nexa skills install`), su agente (por ejemplo, Claude Code) y sesión en GitHub o GitLab con permiso de escritura en el repo, para crear el issue y subir la rama con la spec.
+
+- **El perfil es de cada persona:** en `.nexa.yml` se rechaza, porque lo heredaría todo el equipo.
+- **La spec viaja en git:** quien programa corre lo que está en la rama del task, no el texto del issue, que cualquiera con acceso puede editar.
+- **La spec sigue siendo técnica donde hace falta:** el redactor la escribe para el coder. Lo que cambia es la plática.
+
+---
+
 <a id="configuracion"></a>
 
 ## ⚙️ Configuración
@@ -232,7 +265,7 @@ Hay dos archivos, y el del proyecto gana sobre el global:
 
 | Archivo | Dónde | ¿Va en git? | Para qué |
 |---|---|:---:|---|
-| Global | `~/.config/nexa/config.yml` | No | Cómo invocar cada agente y qué agente usa cada rol en tu máquina |
+| Global | `~/.config/nexa/config.yml` | No | Cómo invocar cada agente, qué agente usa cada rol en tu máquina y tu [perfil](#producto) |
 | Proyecto | `.nexa.yml` en la raíz del repo | Sí | Rama base, comandos del proyecto, límites y roles solo para ese proyecto |
 
 ### Roles

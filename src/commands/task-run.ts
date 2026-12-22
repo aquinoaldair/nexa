@@ -25,7 +25,7 @@ import { NEXA_DIR } from "../tasks/drafts.js";
 import { coderBrowserRule } from "../spec/browser.js";
 import { feedbackFromCheck, feedbackFromReview, feedbackFromTimeout } from "../tasks/feedback.js";
 import { nexaVersion, parseNumstat, recordAttempt, type AttemptEntry, type DiffStats } from "../tasks/history.js";
-import { findWorktree, taskNumber } from "../tasks/find-worktree.js";
+import { ensureWorktree, taskNumber } from "../tasks/find-worktree.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { runSetup, setupReason } from "../tasks/setup.js";
 import { checkTask, printLine, PROJECT_CHECKS } from "./task-check.js";
@@ -36,7 +36,8 @@ export const MAX_ATTEMPTS = 5;
 export async function runTaskRun(numberArg: string): Promise<void> {
   const number = taskNumber(numberArg, "nexa task run 3");
 
-  const root = findWorktree(number);
+  // Si lo abrió alguien con profile: product, todavía no tiene worktree: se crea aquí, desde su rama.
+  const root = ensureWorktree(number);
   const ctx = taskContext(root);
   const { config } = ctx;
   const minutes = config.limits.coder_minutes;
@@ -44,8 +45,8 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   const coderEffort = appliedEffort(coder, "headless");
 
   console.log(`Task #${number}: ${ctx.spec.title}`);
-  console.log(`  Worktree:   ${root}`);
-  console.log(`  Coder:  ${roleLabel(config, "coder", "headless")} (hasta ${minutes} min por intento, máximo ${MAX_ATTEMPTS} intentos)`);
+  console.log(`  Worktree: ${root}`);
+  console.log(`  Coder:    ${roleLabel(config, "coder", "headless")} (hasta ${minutes} min por intento, máximo ${MAX_ATTEMPTS} intentos)`);
 
   // Antes del primer intento: el worktree debe tener sus dependencias, o el coder no puede ni correr las pruebas.
   const setupCmd = config.commands.setup;

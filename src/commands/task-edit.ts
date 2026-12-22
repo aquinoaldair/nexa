@@ -26,6 +26,8 @@ import { draftPaths, slugify, type DraftPaths } from "../tasks/drafts.js";
 import { changesOutside, editBlocker } from "../tasks/edit.js";
 import { issueBody } from "../tasks/names.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
+import { createTaskWorktree } from "../tasks/find-worktree.js";
+import { profileSection } from "../tasks/interview.js";
 import { drawSpec, offerOpen, printSummary } from "./task-new.js";
 
 interface Options {
@@ -68,7 +70,7 @@ async function editDraft(config: Config, root: string, slug: string, opts: Optio
 
   const result = await drawSpec(config, root, draft);
   printSummary(draft, result);
-  await offerOpen(draft, result, opts.open);
+  await offerOpen(draft, result, opts.open, config.profile);
 }
 
 // ---------- Un task ya abierto (por número) ----------
@@ -93,10 +95,12 @@ async function editOpenTask(config: Config, root: string, number: number, opts: 
 
   const forge = openForge(root, config.forge);
   const { byBranch } = parseWorktrees(git("worktree", "list", "--porcelain"));
-  const table = byBranch.get(task.branch);
-  if (!table || !existsSync(table)) {
-    throw new NexaError(`No encuentro el worktree del task #${number} (rama ${task.branch}). Sin el worktree no puedo editarlo.`);
+  const known = byBranch.get(task.branch);
+  if (known && !existsSync(known)) {
+    throw new NexaError(`El worktree del task #${number} ya no existe en ${known}. Quítalo de git con: git worktree prune`);
   }
+  // Sin worktree (lo abrió alguien con profile: product): se crea desde su rama.
+  const table = known ?? createTaskWorktree(root, number);
 
   // ¿Su PR sigue vivo?
   const pr = pickPr(forge.prs([task.branch]));
@@ -181,6 +185,7 @@ async function editInterview(config: Config, cwd: string, draft: DraftPaths): Pr
   const prompt = renderPrompt("planner-edit", {
     archivo_entrevista: draft.rel.interview,
     archivo_spec: draft.rel.spec,
+    perfil: profileSection(config.profile),
     regla_navegador: plannerBrowserRule(config.commands.e2e),
   });
   await runAgent(config, "planner", prompt, { mode: "interactive", cwd });

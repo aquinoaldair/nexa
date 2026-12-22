@@ -7,6 +7,7 @@ import { NexaError } from "./errors.js";
 export interface ExecOptions {
   cwd?: string;
   input?: string; // texto que se le pasa al programa por su entrada estándar
+  env?: Record<string, string>; // variables que se agregan a las del proceso
 }
 
 // Ejecuta y devuelve la salida (sin espacios al final). Si falla, lanza un NexaError con el motivo.
@@ -15,6 +16,7 @@ export function run(program: string, args: string[], opts: ExecOptions = {}): st
     return execFileSync(program, args, {
       cwd: opts.cwd,
       input: opts.input,
+      env: opts.env ? { ...process.env, ...opts.env } : undefined,
       encoding: "utf8",
       stdio: ["pipe", "pipe", "pipe"],
     }).trim();

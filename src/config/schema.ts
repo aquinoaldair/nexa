@@ -64,9 +64,17 @@ const PartialRolesSchema = z
   })
   .strict();
 
+// Quién usa nexa en esta máquina. Es de cada persona, por eso solo va en la config personal.
+//   dev      programa: la entrevista puede hablar de código y task open prepara el worktree
+//   product  no programa (PM, producto): entrevista sin tecnicismos; task open crea el issue y la rama
+//            con la spec, sin worktree, y quien programa lo corre después con task run
+export const PROFILES = ["dev", "product"] as const;
+export type Profile = (typeof PROFILES)[number];
+
 // ~/.config/nexa/config.yml — datos de TU máquina.
 export const GlobalConfigSchema = z
   .object({
+    profile: z.enum(PROFILES).optional(),
     agents: z.record(z.string(), AgentSchema.partial()).optional(),
     roles: PartialRolesSchema.optional(),
   })
@@ -76,6 +84,10 @@ export type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
 // .nexa.yml — datos de ESTE proyecto (se versiona en git: nunca secretos aquí).
 export const ProjectConfigSchema = z
   .object({
+    // El perfil es de cada persona: en el proyecto lo heredaría todo el equipo.
+    profile: z
+      .never({ errorMap: () => ({ message: "el perfil es de cada persona: va en tu config personal (~/.config/nexa/config.yml), no en .nexa.yml" }) })
+      .optional(),
     base_branch: z.string().min(1).optional(),
     // Dónde viven los issues y los PRs. Si falta, nexa lo deduce del remoto origin.
     forge: z.enum(["github", "gitlab"]).optional(),
@@ -118,6 +130,7 @@ export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
 
 // La configuración final, ya combinada: aquí todo rol existe y todo agente está completo.
 export interface ResolvedConfig {
+  profile: Profile;
   agents: Record<string, Agent>;
   roles: Record<RoleName, Role>;
   base_branch: string;

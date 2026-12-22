@@ -14,6 +14,7 @@ import { runAgent } from "../agents/run.js";
 import { confirm } from "../ask.js";
 import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
+import type { Profile } from "../config/schema.js";
 import { NexaError } from "../errors.js";
 import { renderPrompt } from "../prompts/render.js";
 import { checkSpec, type CheckResult, type Finding } from "../spec/check.js";
@@ -23,7 +24,7 @@ import { criteriaOverview, manualChecks, parseSpec } from "../spec/parse.js";
 import { draftPaths, ensureGitignored, slugify, type DraftPaths } from "../tasks/drafts.js";
 import { porcelainPath } from "../tasks/edit.js";
 import { gitChanges } from "../tasks/git.js";
-import { CHAT_PREFACE, chatClosing, terminalClosing } from "../tasks/interview.js";
+import { CHAT_PREFACE, chatClosing, profileSection, terminalClosing } from "../tasks/interview.js";
 import { runTaskOpen } from "./task-open.js";
 
 const MAX_CORRECTIONS = 2; // 1 intento + 2 correcciones = 3 en total
@@ -89,20 +90,22 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
   printSummary(draft, result);
 
   // --- 6. ¿Abrirlo ya? ---
-  await offerOpen(draft, result, opts.open);
+  await offerOpen(draft, result, opts.open, config.profile);
 }
 
 // Es la última oportunidad de revisar la spec antes de que llegue a GitHub: por eso se pregunta.
 // Si check-spec dejó advertencias, Enter es "no", para que las revises primero.
-export async function offerOpen(draft: DraftPaths, result: CheckResult, choice: boolean | undefined): Promise<void> {
+// Con profile: product, abrirlo es crear el issue y la rama con la spec: el worktree lo crea quien programa.
+export async function offerOpen(draft: DraftPaths, result: CheckResult, choice: boolean | undefined, profile: Profile): Promise<void> {
   const next = `nexa task open ${draft.slug}`;
+  const what = profile === "product" ? "el issue con la spec, para quien programa" : "issue, rama y worktree";
   let open = choice;
   if (open === undefined) {
     if (!process.stdin.isTTY) {
-      console.log(`  Siguiente: ${next}   (issue, rama y worktree)`);
+      console.log(`  Siguiente: ${next}   (${what})`);
       return;
     }
-    open = await confirm("\n¿Lo abro ya (issue, rama y worktree)?", result.warnings.length === 0);
+    open = await confirm(`\n¿Lo abro ya (${what})?`, result.warnings.length === 0);
   }
   if (!open) {
     console.log(`  Cuando quieras: ${next}`);
@@ -122,8 +125,9 @@ function printChatGuide(config: ReturnType<typeof loadConfig>, root: string, ide
   const guide = renderPrompt("planner", {
     idea,
     archivo_entrevista: draft.interview,
+    perfil: profileSection(config.profile),
     regla_navegador: plannerBrowserRule(config.commands.e2e),
-    cierre: chatClosing(draft.interview, draft.slug, idea),
+    cierre: chatClosing(draft.interview, draft.slug, idea, config.profile),
   });
   console.log(`${CHAT_PREFACE}\n\n---\n\n${guide}`);
 }
@@ -138,6 +142,7 @@ async function interview(config: ReturnType<typeof loadConfig>, root: string, id
   const prompt = renderPrompt("planner", {
     idea,
     archivo_entrevista: draft.rel.interview,
+    perfil: profileSection(config.profile),
     regla_navegador: plannerBrowserRule(config.commands.e2e),
     cierre: terminalClosing(draft.rel.interview),
   });

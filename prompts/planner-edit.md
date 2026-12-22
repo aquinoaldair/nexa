@@ -12,7 +12,7 @@ Y la spec que salió de ahí, si existe, está en:
 
 Lee los dos archivos completos y los archivos del proyecto que mencionan. Si ya hay código hecho para este encargo, revísalo también: lo que cambie ahora puede afectarlo. Nunca preguntes algo que puedes responder leyendo.
 
-## Cómo platicar
+{{perfil}}## Cómo platicar
 
 - Empieza con un resumen de dos o tres líneas de lo acordado, y pregunta qué quiere cambiar.
 - Platica solo sobre los cambios. No repitas la entrevista completa ni vuelvas a preguntar lo que ya se decidió y no cambia.

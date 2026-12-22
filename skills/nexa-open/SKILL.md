@@ -11,6 +11,8 @@ description: Abre un task de nexa a partir de una spec aprobada. Crea el issue e
 - la rama `task/<número>-<nombre>`;
 - el worktree, al lado del proyecto, con sus dependencias instaladas.
 
+Si nexa está configurado para alguien que no programa (`profile: product`), crea el issue y la rama con la spec, y nada más: el worktree lo crea quien programa, al correr el task.
+
 ## Pasos
 
 1. **El nombre del borrador.** Viene en lo que pidió el usuario.
@@ -25,6 +27,7 @@ description: Abre un task de nexa a partir de una spec aprobada. Crea el issue e
    - Si instala dependencias (setup), puede tardar unos minutos: dale tiempo de sobra, o córrelo en segundo plano.
 3. **Cuéntale** al usuario el resultado en pocas líneas: el número y el link del issue, y dónde quedó el worktree.
    - El siguiente paso es `/nexa-run <número>` (o `nexa task run <número>`).
+   - **Si nexa dice que el worktree se crea en la máquina de quien lo programe** (`profile: product`): dile, sin tecnicismos, que la tarea ya quedó lista para el equipo, con su número y su link.
    - **Si setup falló:** el task ya quedó abierto. Dile qué falló, y que cuando esté arreglado se corre `nexa task setup` dentro del worktree.
    - **Si nexa se niega** (por ejemplo, la spec no pasa la revisión de formato): dale el mensaje tal cual, con la solución que trae.
 

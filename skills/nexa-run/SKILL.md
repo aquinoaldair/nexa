@@ -17,6 +17,7 @@ description: Corre un task de nexa de punta a punta. El coder programa, nexa rev
 1. **El número del task.** Es el número del issue, y viene en lo que pidió el usuario (`/nexa-run 12` → 12).
    - Si no lo dio, corre `git worktree list`: cada task abierto tiene una rama `task/<número>-<nombre>`.
    - Si hay un solo task abierto, usa ese. Si hay varios, pregunta cuál.
+   - Un task que abrió alguien de producto todavía no tiene worktree: nexa lo crea al empezar, desde su rama.
 2. **Córrelo** desde la carpeta del proyecto o desde el worktree del task:
    ```
    nexa task run <número>

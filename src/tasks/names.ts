@@ -2,9 +2,9 @@
 // así no hace falta guardar estado aparte: `nexa task run 1` podrá encontrar su rama y su worktree
 // con solo el número.
 //
-//   rama        task/1-mostrar-quien-va-ganando
-//   worktree        ~/personal/marcador-demo-tasks/1-mostrar-quien-va-ganando/
-//   spec       specs/1-mostrar-quien-va-ganando/spec.md   (dentro de la rama)
+//   rama      task/1-mostrar-quien-va-ganando
+//   worktree  ~/personal/marcador-demo-tasks/1-mostrar-quien-va-ganando/
+//   spec      specs/1-mostrar-quien-va-ganando/spec.md   (dentro de la rama)
 
 import { basename, dirname, join } from "node:path";
 

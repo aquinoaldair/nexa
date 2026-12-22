@@ -10,6 +10,10 @@
 //
 // setup va al final a propósito: si falla, el task ya está abierto y no hay que deshacer nada en
 // GitHub; solo arreglas lo que falló y corres `nexa task setup` dentro del worktree.
+//
+// Con `profile: product` (quien no programa) no hay worktree ni setup: C y D se vuelven un commit
+// hecho sin checkout que se sube a la rama del task. El worktree lo crea task run en la máquina de
+// quien programa.
 // No usa IA: todo es git, la CLI de la forja (gh o glab) y código de nexa.
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -19,9 +23,10 @@ import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
 import { run, tryRun } from "../exec.js";
 import { checkSpec } from "../spec/check.js";
-import { draftPaths, NEXA_DIR } from "../tasks/drafts.js";
+import { draftPaths, NEXA_DIR, type DraftPaths } from "../tasks/drafts.js";
 import { openForge } from "../forge/index.js";
-import { issueBody, taskNames, worksRoot } from "../tasks/names.js";
+import { issueBody, taskNames, worksRoot, type TaskNames } from "../tasks/names.js";
+import { commitFiles } from "../tasks/remote-commit.js";
 import { runSetup } from "../tasks/setup.js";
 
 const ok = (msg: string) => console.log(`  ✓ ${msg}`);
@@ -71,24 +76,12 @@ export function runTaskOpen(slug: string): void {
   ok(`Issue #${number} creado: ${issueUrl}`);
 
   // Desde aquí ya existe algo en la forja. Si algo falla, decimos exactamente qué quedó hecho.
+  const product = config.profile === "product";
+  // Conventional Commits: encabezado corto "tipo(scope): descripción"; el título completo va en el cuerpo.
+  const commitMessage = [`docs(spec): spec del task #${number}`, check.title!];
   try {
-    // ---------- C. Rama y worktree ----------
-    mkdirSync(worksRoot(root), { recursive: true });
-    run("git", ["worktree", "add", "--quiet", "-b", names.branch, names.worktree, `origin/${base}`], { cwd: root });
-    ok(`Worktree: ${names.worktree} (rama ${names.branch})`);
-
-    // ---------- D. Archivar la spec ----------
-    const target = join(names.worktree, names.specsDir);
-    mkdirSync(target, { recursive: true });
-    copyFileSync(draft.spec, join(target, "spec.md"));
-    if (existsSync(draft.interview)) copyFileSync(draft.interview, join(target, "entrevista.md"));
-    run("git", ["add", names.specsDir], { cwd: names.worktree });
-    // Conventional Commits: encabezado corto "tipo(scope): descripción"; el título completo va en el cuerpo.
-    run("git", ["commit", "--quiet", "-m", `docs(spec): spec del task #${number}`, "-m", check.title!], {
-      cwd: names.worktree,
-    });
-    run("git", ["push", "--quiet", "-u", "origin", names.branch], { cwd: names.worktree });
-    ok(`Spec archivada en ${names.specsDir}/ y subido`);
+    if (product) archiveWithoutWorktree(root, base, names, draft, commitMessage);
+    else archiveInWorktree(root, base, names, draft, commitMessage);
 
     // ---------- E. Link a la spec en el issue ----------
     const specUrl = forge.fileUrl(repoUrl, names.branch, `${names.specsDir}/spec.md`);
@@ -100,14 +93,24 @@ export function runTaskOpen(slug: string): void {
         `  ⚠ El issue #${number} YA existe en ${forge.name}, pero el task quedó a medias.\n` +
         `  Para deshacerlo y volver a intentar:\n` +
         `    ${forge.closeIssueHint(number)}\n` +
-        `    git worktree remove --force ${names.worktree}   (si se creó)\n` +
-        `    git branch -D ${names.branch}                    (si se creó)`,
+        (product
+          ? `    git push origin --delete ${names.branch}   (si se subió)`
+          : `    git worktree remove --force ${names.worktree}   (si se creó)\n` +
+            `    git branch -D ${names.branch}                    (si se creó)`),
     );
   }
 
   // ---------- F. Tirar el borrador ----------
   rmSync(draft.dir, { recursive: true, force: true });
   ok("Borrador eliminado (el task ya está abierto)");
+
+  if (product) {
+    console.log(`\n✓ Task #${number} abierto: ${check.title}`);
+    console.log(`  Issue: ${issueUrl}`);
+    console.log(`  Rama:  ${names.branch}, con la spec (el worktree se crea en la máquina de quien lo programe)`);
+    console.log(`  Siguiente: quien programa lo corre con nexa task run ${number}`);
+    return;
+  }
 
   // ---------- G. Preparar el worktree ----------
   const setupCmd = config.commands.setup;
@@ -120,8 +123,8 @@ export function runTaskOpen(slug: string): void {
   }
 
   console.log(`\n✓ Task #${number} abierto: ${check.title}`);
-  console.log(`  Issue: ${issueUrl}`);
-  console.log(`  Worktree:  ${names.worktree}`);
+  console.log(`  Issue:    ${issueUrl}`);
+  console.log(`  Worktree: ${names.worktree}`);
   if (setupFailed) {
     console.log(`\n⚠ El worktree no quedó listo: setup falló.`);
     console.log(`  Arregla lo que falló y, dentro del worktree, corre: nexa task setup`);
@@ -130,6 +133,31 @@ export function runTaskOpen(slug: string): void {
     return;
   }
   console.log(`  Siguiente: nexa task run ${number}   (la IA programa, nexa revisa y abre el PR)`);
+}
+
+// ---------- C y D: rama, worktree y la spec archivada en un commit ----------
+function archiveInWorktree(root: string, base: string, names: TaskNames, draft: DraftPaths, message: string[]): void {
+  mkdirSync(worksRoot(root), { recursive: true });
+  run("git", ["worktree", "add", "--quiet", "-b", names.branch, names.worktree, `origin/${base}`], { cwd: root });
+  ok(`Worktree: ${names.worktree} (rama ${names.branch})`);
+
+  const target = join(names.worktree, names.specsDir);
+  mkdirSync(target, { recursive: true });
+  copyFileSync(draft.spec, join(target, "spec.md"));
+  if (existsSync(draft.interview)) copyFileSync(draft.interview, join(target, "entrevista.md"));
+  run("git", ["add", names.specsDir], { cwd: names.worktree });
+  run("git", ["commit", "--quiet", ...message.flatMap((m) => ["-m", m])], { cwd: names.worktree });
+  run("git", ["push", "--quiet", "-u", "origin", names.branch], { cwd: names.worktree });
+  ok(`Spec archivada en ${names.specsDir}/ y subida`);
+}
+
+// ---------- C y D con profile: product: la spec va directo a la rama, sin worktree ----------
+function archiveWithoutWorktree(root: string, base: string, names: TaskNames, draft: DraftPaths, message: string[]): void {
+  const files = [{ path: `${names.specsDir}/spec.md`, source: draft.spec }];
+  if (existsSync(draft.interview)) files.push({ path: `${names.specsDir}/entrevista.md`, source: draft.interview });
+  const sha = commitFiles(root, `origin/${base}`, files, message);
+  run("git", ["push", "--quiet", "origin", `${sha}:refs/heads/${names.branch}`], { cwd: root });
+  ok(`Spec archivada en ${names.specsDir}/ y subida a la rama ${names.branch}`);
 }
 
 function listDrafts(root: string): string[] {

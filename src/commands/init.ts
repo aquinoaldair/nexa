@@ -165,6 +165,12 @@ ${commandLine("e2e", d.e2e)}
 const GLOBAL_TEMPLATE = `# Configuración global de nexa (de TU máquina; no va en git).
 # Todo lo que no definas aquí sale de los valores por defecto de nexa.
 
+# Quién usa nexa en esta máquina:
+#   dev      (por defecto) programas: la entrevista puede hablar de código y task open prepara el worktree
+#   product  no programas (PM, producto): la entrevista habla de la tarea, sin tecnicismos, y task open
+#            crea el issue y la rama con la spec; quien programa lo corre después con nexa task run
+# profile: product
+
 # Cómo invocar cada CLI de IA. Placeholders:
 #   {prompt}           instrucciones que nexa genera
 #   {model_flag}       se reemplaza por model_flag (con {model}) o desaparece si no hay modelo

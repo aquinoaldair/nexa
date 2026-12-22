@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ProjectConfigSchema, RoleSchema } from "./schema.js";
+import { GlobalConfigSchema, ProjectConfigSchema, RoleSchema } from "./schema.js";
 
 describe("RoleSchema: esfuerzo", () => {
   it("acepta los niveles conocidos", () => {
@@ -27,5 +27,18 @@ describe("docker.services y docker.databases", () => {
     expect(ProjectConfigSchema.safeParse({ docker: ok }).success).toBe(true);
     expect(ProjectConfigSchema.safeParse({ docker: { ...ok, databases: ["x`; drop"] } }).success).toBe(false);
     expect(ProjectConfigSchema.safeParse({ docker: { ...ok, services: [] } }).success).toBe(false);
+  });
+});
+
+describe("profile", () => {
+  it("va en la config personal: dev o product", () => {
+    expect(GlobalConfigSchema.safeParse({ profile: "product" }).success).toBe(true);
+    expect(GlobalConfigSchema.safeParse({ profile: "dev" }).success).toBe(true);
+    expect(GlobalConfigSchema.safeParse({ profile: "pm" }).success).toBe(false);
+  });
+  it("en .nexa.yml se rechaza con un mensaje que dice dónde va", () => {
+    const r = ProjectConfigSchema.safeParse({ profile: "product" });
+    expect(r.success).toBe(false);
+    expect(r.error!.issues[0].message).toContain("va en tu config personal (~/.config/nexa/config.yml)");
   });
 });
