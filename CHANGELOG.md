@@ -2,6 +2,29 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.31.0 — 2026-12-23
+
+### Nuevo
+
+- **tasks:** dividir trabajos grandes, respetar dependencias y partir de lo último de main (a6d64b4)
+
+  Antes: si una idea era muy grande, el entrevistador proponía partirla, pero solo
+  abría la primera parte: las demás se perdían en el chat. Un task podía correr
+  aunque necesitara un PR que todavía no se unía. Y se programaba sobre el main que
+  había al abrir el task, no sobre el de hoy.
+
+  Ahora: con una sola entrevista, nexa abre un task por parte, en orden y con sus
+  dependencias. Primero escribe y revisa todas las specs; si algo falla, el mismo
+  comando sigue donde se quedó. Un cambio normal sigue siendo un solo task.
+
+  La spec puede decir "Depende de": otro task, o un PR o MR de cualquiera. Se ve en
+  el issue, en el PR y en commander, y task run no empieza hasta que esté unido a la
+  rama base: dice cuál falta y qué hacer, sin quedarse esperando.
+
+  Antes de la entrevista, nexa baja lo último de main a tu carpeta, sin tocar tus
+  cambios. Antes de programar, lo une a la rama del task; si hay conflictos, los
+  resuelve el coder, y si no pudo bajarlo, no empieza.
+
 ## v0.30.0 — 2026-12-23
 
 ### Nuevo
