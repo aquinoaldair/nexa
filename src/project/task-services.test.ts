@@ -3,16 +3,16 @@ import { parse } from "yaml";
 import type { ComposeConfig } from "./docker-tests.js";
 import { composeFiles, createDatabaseScript, engineOf, overrideYaml, readyScript, servicesNetwork, servicesProject } from "./task-services.js";
 
-// Como ficein: MySQL con nombre fijo, puerto publicado, sus datos en un volumen y un script de inicio.
-const ficein: ComposeConfig = {
-  name: "ficein-v2",
+// Como tienda: MySQL con nombre fijo, puerto publicado, sus datos en un volumen y un script de inicio.
+const tienda: ComposeConfig = {
+  name: "tienda-v2",
   services: {
     mysql: {
       image: "mysql:8.0.36",
-      container_name: "ficein-mysql",
+      container_name: "tienda-mysql",
       volumes: [
         { type: "volume", source: "mysql_data", target: "/var/lib/mysql" },
-        { type: "bind", source: "/home/x/ficein/docker/mysql/init", target: "/docker-entrypoint-initdb.d", read_only: true },
+        { type: "bind", source: "/home/x/tienda/docker/mysql/init", target: "/docker-entrypoint-initdb.d", read_only: true },
       ],
       networks: { default: { aliases: ["base"] } } as Record<string, unknown>,
     },
@@ -34,22 +34,22 @@ describe("la copia de los servicios de cada task", () => {
   });
 
   it("le quita lo que chocaría con tu entorno: puertos, nombre fijo y los datos", () => {
-    const y = overrideYaml(ficein, ["mysql"]);
+    const y = overrideYaml(tienda, ["mysql"]);
     expect(y).toContain("ports: !reset []");
     expect(y).toContain("container_name: !reset null");
     const m = read(y).services.mysql;
-    expect(m.volumes).toEqual([{ type: "bind", source: "/home/x/ficein/docker/mysql/init", target: "/docker-entrypoint-initdb.d", read_only: true }]);
+    expect(m.volumes).toEqual([{ type: "bind", source: "/home/x/tienda/docker/mysql/init", target: "/docker-entrypoint-initdb.d", read_only: true }]);
   });
 
   it("un bind mount de los datos nunca pasa: la copia abriría los archivos de tu base de desarrollo", () => {
-    const y = overrideYaml(ficein, ["pg"]);
+    const y = overrideYaml(tienda, ["pg"]);
     expect(y).toContain("volumes: !reset []");
     expect(y).not.toContain("/home/x/datos");
   });
 
   it("solo en la red del task, y la encuentran con sus mismos nombres (container_name y alias)", () => {
-    const doc = read(overrideYaml(ficein, ["mysql"]));
-    expect(doc.services.mysql.networks).toEqual({ nexa: { aliases: ["ficein-mysql", "base"] } });
+    const doc = read(overrideYaml(tienda, ["mysql"]));
+    expect(doc.services.mysql.networks).toEqual({ nexa: { aliases: ["tienda-mysql", "base"] } });
     expect(doc.networks).toEqual({ nexa: {} });
   });
 
@@ -70,9 +70,9 @@ describe("la copia de los servicios de cada task", () => {
     const pg = createDatabaseScript("postgres", "binnitaxi_test");
     expect(pg).toContain("createdb -U \"${POSTGRES_USER:-postgres}\" binnitaxi_test");
     expect(pg).toContain("grep -q 1 ||"); // si ya existe, no falla
-    const my = createDatabaseScript("mysql", "ficein_test");
-    expect(my).toContain("CREATE DATABASE IF NOT EXISTS \\`ficein_test\\`");
-    expect(my).toContain("GRANT ALL ON \\`ficein_test\\`.* TO '$user'@'%'");
+    const my = createDatabaseScript("mysql", "tienda_test");
+    expect(my).toContain("CREATE DATABASE IF NOT EXISTS \\`tienda_test\\`");
+    expect(my).toContain("GRANT ALL ON \\`tienda_test\\`.* TO '$user'@'%'");
     expect(my).not.toMatch(/secret|password=/i);
   });
 

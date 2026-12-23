@@ -18,7 +18,7 @@ describe("remoto: de qué forja es", () => {
   it.each([
     ["git@github.com:aquinoaldair/nexa.git", "github.com", "aquinoaldair/nexa"],
     ["https://github.com/aquinoaldair/nexa", "github.com", "aquinoaldair/nexa"],
-    ["git@vcs.789.com.mx:aldair.antonio/ficein-v2.git", "vcs.789.com.mx", "aldair.antonio/ficein-v2"],
+    ["git@git.example.com:equipo/tienda-v2.git", "git.example.com", "equipo/tienda-v2"],
     ["ssh://git@gitlab.empresa.com:2222/grupo/sub/app.git", "gitlab.empresa.com", "grupo/sub/app"],
     ["https://oauth2:token@gitlab.com/grupo/app.git", "gitlab.com", "grupo/app"],
   ])("%s", (url, host, path) => {
@@ -34,7 +34,7 @@ describe("remoto: de qué forja es", () => {
     expect(forgeFromHost("gitlab.com")).toBe("gitlab");
     expect(forgeFromHost("gitlab.empresa.com")).toBe("gitlab");
     expect(forgeFromHost("git-gitlab.empresa.com")).toBe("gitlab");
-    expect(forgeFromHost("vcs.789.com.mx")).toBeNull();
+    expect(forgeFromHost("git.example.com")).toBeNull();
     expect(forgeFromHost("notgitlabby.com")).toBeNull();
   });
 });
@@ -90,19 +90,19 @@ describe("GitHub (gh)", () => {
 });
 
 describe("GitLab (glab api)", () => {
-  const remote = { host: "vcs.789.com.mx", path: "aldair.antonio/ficein-v2" };
-  const project = "projects/aldair.antonio%2Fficein-v2";
+  const remote = { host: "git.example.com", path: "equipo/tienda-v2" };
+  const project = "projects/equipo%2Ftienda-v2";
 
   it("cada llamada va al host y al proyecto del remoto, no a lo que glab adivine", () => {
-    const { cli, calls } = fakeCli(() => JSON.stringify({ web_url: "https://vcs.789.com.mx/aldair.antonio/ficein-v2" }));
-    expect(gitlab(cli, remote).repoUrl()).toBe("https://vcs.789.com.mx/aldair.antonio/ficein-v2");
-    expect(calls[0]!.args).toEqual(["api", "--hostname", "vcs.789.com.mx", "-X", "GET", project]);
+    const { cli, calls } = fakeCli(() => JSON.stringify({ web_url: "https://git.example.com/equipo/tienda-v2" }));
+    expect(gitlab(cli, remote).repoUrl()).toBe("https://git.example.com/equipo/tienda-v2");
+    expect(calls[0]!.args).toEqual(["api", "--hostname", "git.example.com", "-X", "GET", project]);
   });
 
   it("crea el issue: el número es el iid (el que se ve en la página)", () => {
     const { cli, calls } = fakeCli(() => JSON.stringify({ id: 99881, iid: 14, web_url: "https://vcs/x/-/issues/14" }));
     expect(gitlab(cli, remote).createIssue("Título", "cuerpo")).toEqual({ number: 14, url: "https://vcs/x/-/issues/14" });
-    expect(calls[0]!.args).toEqual(["api", "--hostname", "vcs.789.com.mx", "-X", "POST", `${project}/issues`, "--input", "-"]);
+    expect(calls[0]!.args).toEqual(["api", "--hostname", "git.example.com", "-X", "POST", `${project}/issues`, "--input", "-"]);
     expect(JSON.parse(calls[0]!.input!)).toEqual({ title: "Título", description: "cuerpo" });
   });
 
@@ -167,7 +167,7 @@ describe("GitLab (glab api)", () => {
     const { cli } = fakeCli(() => {
       throw new Error("401 Unauthorized");
     });
-    expect(() => gitlab(cli, remote).repoUrl()).toThrow(/glab auth status --hostname vcs\.789\.com\.mx/);
+    expect(() => gitlab(cli, remote).repoUrl()).toThrow(/glab auth status --hostname git\.example\.com/);
   });
 });
 

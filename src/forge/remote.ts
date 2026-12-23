@@ -3,7 +3,7 @@
 import type { ForgeKind } from "./types.js";
 
 export interface Remote {
-  host: string; // "github.com", "vcs.789.com.mx"
+  host: string; // "github.com", "git.example.com"
   path: string; // "grupo/sub/proyecto", sin .git
 }
 

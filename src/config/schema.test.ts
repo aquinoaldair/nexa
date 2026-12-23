@@ -14,7 +14,7 @@ describe("RoleSchema: esfuerzo", () => {
 
 describe("docker en .nexa.yml", () => {
   it("acepta imagen, carpeta y red; rechaza lo que rompería el comando de terminal", () => {
-    expect(ProjectConfigSchema.safeParse({ docker: { image: "ficein-app:php8.3.14", workdir: "/var/www", network: "ficein_default" } }).success).toBe(true);
+    expect(ProjectConfigSchema.safeParse({ docker: { image: "tienda-app:php8.3.14", workdir: "/var/www", network: "tienda_default" } }).success).toBe(true);
     expect(ProjectConfigSchema.safeParse({ docker: { image: "app; rm -rf /", workdir: "/var/www" } }).success).toBe(false);
     expect(ProjectConfigSchema.safeParse({ docker: { image: "app", workdir: "var/www" } }).success).toBe(false);
     expect(ProjectConfigSchema.safeParse({ docker: { image: "app" } }).success).toBe(false);

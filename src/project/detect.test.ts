@@ -220,14 +220,14 @@ describe("detectProject: PHP en Docker", () => {
     expect(d.warnings.join("\n")).toContain("usarían tu base de desarrollo (binnitaxi)");
   });
 
-  it("como ficein: pruebas con SQLite en memoria → en la imagen, sin red; nginx también monta la carpeta pero no corre PHP", () => {
+  it("como tienda: pruebas con SQLite en memoria → en la imagen, sin red; nginx también monta la carpeta pero no corre PHP", () => {
     const d = withCompose(
       (root) => ({
-        name: "ficein-v2",
+        name: "tienda-v2",
         services: {
           app: {
             build: { context: root },
-            image: "ficein-app:php8.3.14",
+            image: "tienda-app:php8.3.14",
             working_dir: "/var/www",
             volumes: [{ type: "bind", source: root, target: "/var/www" }],
             environment: { DB_CONNECTION: "mysql", DB_HOST: "mysql", DB_PASSWORD: "secret" },
@@ -238,7 +238,7 @@ describe("detectProject: PHP en Docker", () => {
       }),
       { ...binniFiles, "phpunit.xml": '<env name="DB_CONNECTION" value="sqlite" force="true"/><env name="DB_DATABASE" value=":memory:" force="true"/>' },
     );
-    expect(d.docker).toEqual({ image: "ficein-app:php8.3.14", workdir: "/var/www" });
+    expect(d.docker).toEqual({ image: "tienda-app:php8.3.14", workdir: "/var/www" });
     expect(d.test).toBe("{docker} php artisan test -d memory_limit=-1");
     expect(d.stacks).toContain("PHP en Docker (app)");
   });

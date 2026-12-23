@@ -54,9 +54,9 @@ describe("usesDocker", () => {
   });
 
   it("con la sección docker:, composer va con su docker run listo para copiar; npm sigue en tu máquina", () => {
-    const docker = { image: "ficein-app:php8.3.14", workdir: "/var/www" };
+    const docker = { image: "tienda-app:php8.3.14", workdir: "/var/www" };
     const n = dependencyNotice(["composer.lock", "package-lock.json"], only("composer.lock", "package-lock.json"), true, docker)!;
-    expect(n).toContain("ficein-app:php8.3.14 composer install`");
+    expect(n).toContain("tienda-app:php8.3.14 composer install`");
     expect(n).toContain("`npm ci`");
     expect(n).not.toContain("docker compose exec");
   });

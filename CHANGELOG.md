@@ -454,7 +454,7 @@ Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a p
   cada uno con su copia de PostgreSQL: pruebas de PHP, de Vitest y de
   navegador en verde en los dos. Al terminar no quedaron contenedores,
   redes ni volúmenes, y la base de desarrollo no se tocó. Con MySQL (el de
-  ficein) la copia arrancó en 16 s junto al MySQL de desarrollo encendido,
+  tienda) la copia arrancó en 16 s junto al MySQL de desarrollo encendido,
   sin chocar por nombre ni puerto.
 
 ## v0.17.0 — 2026-12-16
@@ -533,7 +533,7 @@ Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a p
   - El aviso de dependencias del PR trae el composer install con su docker
     run, listo para copiar.
 
-  Probado en una copia de ficein-v2 (PHP 8.3.14 en la imagen, 8.4 en la
+  Probado en una copia de tienda-v2 (PHP 8.3.14 en la imagen, 8.4 en la
   máquina): setup en 6 s y 63 pruebas en verde dentro de la imagen. En
   BinniTaxi, con PostgreSQL en la red de compose: 13 pruebas de PHP y 8 de
   Vitest.
@@ -583,7 +583,7 @@ Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a p
 - **init:** comprobar también build y lint, no solo las pruebas (82a8227)
 
   Antes, `nexa init` solo corría las pruebas para comprobarlas. Si el lint ya
-  fallaba en tu carpeta (en ficein-v2, Pint marcaba 39 archivos viejos), nadie
+  fallaba en tu carpeta (en tienda-v2, Pint marcaba 39 archivos viejos), nadie
   se enteraba hasta el primer task: cada intento del coder fallaba por
   archivos que ni tocó.
 
