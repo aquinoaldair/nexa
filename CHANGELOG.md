@@ -2,6 +2,25 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.27.0 — 2026-12-22
+
+### Nuevo
+
+- **capturas:** el PR muestra cómo se ve un cambio visual (a44e7a2)
+
+  Antes: en un cambio de diseño, quien revisaba el PR tenía que bajar la rama
+  y levantar la app para ver cómo quedó. Las capturas solo aparecían si el
+  agente del chat decidía tomarlas, y se quedaban en la conversación.
+
+  Ahora: si el proyecto tiene pruebas de navegador (e2e) y el cambio se ve,
+  la spec trae una sección "Capturas" con las pantallas a mostrar. El coder
+  las toma al final de cada intento, en computadora y celular, con la app y
+  los datos de prueba. nexa revisa que sean imágenes de verdad y las pone
+  arriba del PR, en "📸 Así se ve". En GitLab las sube al proyecto; GitHub no
+  permite subirlas por API, así que el PR dice dónde quedaron. El comentario
+  de commander dice cuántas trae el MR. Si faltan o se tomaron antes del
+  último commit, el PR lo avisa; nunca bloquean.
+
 ## v0.26.1 — 2026-12-22
 
 ### Arreglos
