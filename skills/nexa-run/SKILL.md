@@ -23,7 +23,7 @@ description: Corre un task de nexa de punta a punta. El coder programa, nexa rev
    nexa task run <número>
    ```
    - nexa necesita red (GitHub o GitLab) y escribe fuera de esta carpeta: el worktree del task vive al lado del proyecto. Si tus comandos corren en un sandbox, corre este fuera, pidiendo el permiso si hace falta. Dentro del sandbox falla con errores como `Falló: git rev-parse`.
-   - Tarda hasta 15 minutos por intento del coder, y son hasta 5 intentos.
+   - Puede tardar: son hasta 5 intentos del coder, más las pruebas y la revisión de cada uno. El límite de minutos por intento lo imprime nexa al empezar.
    - Córrelo en segundo plano si puedes (en Claude Code, Bash con `run_in_background`) y espera el aviso de que terminó.
    - Nunca lo corras con un límite de tiempo corto: cortarlo deja el intento a medias.
    - No lo lances dos veces. Si nexa dice que el task ya se está ejecutando, no es un error que arreglar: díselo al usuario y no insistas.
@@ -31,9 +31,11 @@ description: Corre un task de nexa de punta a punta. El coder programa, nexa rev
    - No toques el worktree del task (`<proyecto>-tasks/<número>-…`): ahí trabaja el coder.
    - Dile al usuario que quedó corriendo y que le avisas al terminar.
 4. **Al terminar**, lee el final de la salida y cuéntale al usuario en pocas líneas qué pasó:
-   - **`✓ ENTREGADO en N intentos · <link>`:** dale el link del PR y cuántos intentos usó. El usuario lo revisa y lo une. Ahí terminas: no esperes el pipeline.
+   - **`✓ ENTREGADO en N intentos · <link>`:** dale el link del PR y cuántos intentos usó. Cuéntale también las notas que siguen (si se actualizó un PR que ya existía, qué no se comprobó, si faltan capturas, qué le toca revisar): no digas que todo pasó si algo no se comprobó. El usuario lo revisa y lo une. Ahí terminas: no esperes el pipeline.
    - **`✗ Se agotaron los 5 intentos`:** dile qué falló al final y lo que nexa propone. Lo que falló está en `.nexa/run/ultimo-reporte.md`, dentro del worktree.
    - **Cambios sin commit en el worktree, o una rama que no es la del task:** nexa no empezó. Dile qué archivos o qué rama son y deja que él decida: no hagas commit, no los muevas, no los descartes ni cambies de rama por tu cuenta.
+   - **El código está revisado y subido, pero no se pudo abrir el PR:** no vuelvas a correr el task. Dale el comando `nexa task submit` que imprime nexa.
+   - **El PR del task ya se unió o se cerró:** nexa no empezó. Si quiere otro cambio, es un task nuevo (`/nexa-new`).
    - **Un error antes de empezar** (no encuentra el worktree, falló setup…): dale el mensaje de nexa tal cual, con la solución que trae.
 
 ## Reglas

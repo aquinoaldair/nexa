@@ -34,7 +34,7 @@ import { lockTask } from "../tasks/lock.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { runSetup, setupReason } from "../tasks/setup.js";
 import { checkTask, printLine, PROJECT_CHECKS } from "./task-check.js";
-import { printReview, publishWork, reviewerLabel, reviewWork, taskContext, type TaskContext } from "./task-submit.js";
+import { ensurePrAlive, printReview, publishWork, reviewerLabel, reviewWork, taskContext, type TaskContext } from "./task-submit.js";
 
 export const MAX_ATTEMPTS = 5;
 
@@ -72,6 +72,8 @@ async function runLocked(number: number, onClose: (fn: () => void) => void): Pro
   // Si lo abrió alguien con profile: product, todavía no tiene worktree: se crea aquí, desde su rama.
   const root = ensureWorktree(number);
   const ctx = taskContext(root);
+  // ¿El task sigue vivo? Con su PR unido o cerrado, correrlo abriría otro que nadie pidió.
+  const openPr = ensurePrAlive(ctx);
   // Antes de tocar nada: lo que no tiene commit, ¿es tuyo o lo dejó el coder en una corrida anterior?
   const leftovers = checkLeftovers(root, number);
   onClose(() => noteLeftovers(root)); // desde aquí, lo que quede sin commit lo dejó esta corrida
@@ -83,6 +85,7 @@ async function runLocked(number: number, onClose: (fn: () => void) => void): Pro
   console.log(`Task #${number}: ${ctx.spec.title}`);
   console.log(`  Worktree: ${root}`);
   console.log(`  Coder:    ${roleLabel(config, "coder", "headless")} (hasta ${minutes} min por intento, máximo ${MAX_ATTEMPTS} intentos)`);
+  if (openPr) console.log(`  · Ya tiene el ${prLabel(root, config.forge)} #${openPr.number} abierto: la entrega lo actualiza`);
   if (leftovers.length) {
     console.log(`  · Retomo ${leftovers.length} archivo${leftovers.length === 1 ? "" : "s"} sin commit que dejó el coder en la corrida anterior`);
   }
@@ -104,6 +107,17 @@ async function runLocked(number: number, onClose: (fn: () => void) => void): Pro
   // La foto de la spec: si cambia, el coder tocó el contrato.
   const specPath = join(root, ctx.specRel);
   const specOriginal = readFileSync(specPath, "utf8");
+  // Lo que el coder no puede hacer: cambiar de rama o tocar la spec. nexa se detiene en el acto.
+  const stopIfOutOfBounds = () => {
+    const moved = branchProblem(run("git", ["branch", "--show-current"], { cwd: root }), number);
+    if (moved) throw new NexaError(`El coder cambió de rama, así que nexa se detiene sin publicar nada.\n  ${root} ${moved}`);
+    if (!existsSync(specPath) || readFileSync(specPath, "utf8") !== specOriginal) {
+      throw new NexaError(
+        `El coder modificó la spec (${ctx.specRel}). El contrato solo lo cambias tú, así que nexa se detiene.\n` +
+          `  Revisa qué hizo con git diff y git log en ${root}, descarta ese cambio y vuelve a correr: nexa task run ${number}`,
+      );
+    }
+  };
   // Capturas para el PR: solo si la spec las pide y hay pruebas de navegador con qué tomarlas.
   const wantsCaptures = captureRequests(parseSpec(specOriginal)).length > 0 && Boolean(config.commands.e2e);
   const logDir = join(root, NEXA_DIR, "run");
@@ -169,6 +183,7 @@ async function runLocked(number: number, onClose: (fn: () => void) => void): Pro
           if (e instanceof AgentError && /timeout/.test(e.message)) {
             console.log(`  ✗ Se acabó el tiempo (${minutes} min). Lo que tenga commit se conserva.`);
             coderSec = secondsSince(started);
+            stopIfOutOfBounds(); // antes de darle otro intento
             record(attempt, "tiempo", seg());
             feedback = feedbackFromTimeout(minutes);
             continue;
@@ -187,15 +202,7 @@ async function runLocked(number: number, onClose: (fn: () => void) => void): Pro
         }
 
         // ---------- 2. ¿Sigue en su rama? ¿Tocó la spec? ----------
-        const moved = branchProblem(run("git", ["branch", "--show-current"], { cwd: root }), number);
-        if (moved) throw new NexaError(`El coder cambió de rama, así que nexa se detiene sin publicar nada.\n  ${root} ${moved}`);
-        if (!existsSync(specPath) || readFileSync(specPath, "utf8") !== specOriginal) {
-          throw new NexaError(
-            `El coder modificó la spec (${ctx.specRel}). El contrato solo lo cambias tú, así que nexa se detiene.\n` +
-              `  Revisa qué hizo con git diff y git log en ${root}, descarta ese cambio y vuelve a correr: nexa task run ${number}`,
-          );
-        }
-
+        stopIfOutOfBounds();
         if (wantsCaptures) {
           const shots = markCaptures(root, run("git", ["rev-parse", "HEAD"], { cwd: root }));
           console.log(
@@ -235,9 +242,10 @@ async function runLocked(number: number, onClose: (fn: () => void) => void): Pro
 
         // ---------- 5. Publicar ----------
         console.log("  Publicar");
-        const prUrl = await publishWork(ctx, check, evaluation);
-        record(attempt, "entregado", seg(), { ...reviewFacts, pr: prUrl });
-        console.log(`\n✓ ENTREGADO en ${attempt} intento${attempt === 1 ? "" : "s"} · ${prUrl}`);
+        const delivery = await publishWork(ctx, check, evaluation);
+        record(attempt, "entregado", seg(), { ...reviewFacts, pr: delivery.url });
+        console.log(`\n✓ ENTREGADO en ${attempt} intento${attempt === 1 ? "" : "s"} · ${delivery.url}`);
+        delivery.notes.forEach((n) => console.log(`  · ${n}`));
         console.log(`  Revisa el ${prLabel(root, ctx.config.forge)} y únelo tú cuando te convenza: al unirlo se cierra el issue #${number}.`);
         return;
       } catch (e) {

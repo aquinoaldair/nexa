@@ -17,18 +17,21 @@ import type { ResolvedConfig } from "../config/schema.js";
 import { NexaError } from "../errors.js";
 import { moveCommanderTask } from "../commander/task.js";
 import { openForge, prLabel } from "../forge/index.js";
-import type { Forge } from "../forge/types.js";
+import type { Forge, ForgePr } from "../forge/types.js";
 import { run } from "../exec.js";
 import { renderPrompt } from "../prompts/render.js";
 import { evaluateReview, type Evaluation, type Finding } from "../review/review.js";
 import { checkSpec, type CheckResult } from "../spec/check.js";
 import { captureRequests, manualChecks, parseSpec } from "../spec/parse.js";
 import { parseTaskBranch } from "../tasks/checks.js";
+import { pickPr } from "../tasks/clean.js";
+import { editBlocker } from "../tasks/edit.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
 import { gitChanges, newChanges } from "../tasks/git.js";
 import { dependencyNotice, usesDocker } from "../tasks/deps-notice.js";
 import { CAPTURES_DIR, readCaptures } from "../tasks/captures.js";
 import { prBody, prTitle, type PrCaptures } from "../tasks/pr.js";
+import { shellQuote } from "../project/coverage.js";
 import { checkTask, printLine, type CheckVerdict } from "./task-check.js";
 
 const REVIEWER_TIMEOUT_MS = 10 * 60 * 1000;
@@ -62,6 +65,7 @@ export function taskContext(root: string): TaskContext {
 export async function runTaskSubmit(): Promise<void> {
   const root = findRepoRoot();
   if (!root) throw new NexaError("No estás dentro de un repo git. Corre esto dentro del worktree de un task.");
+  ensurePrAlive(taskContext(root));
 
   console.log("1. Control de calidad (task check)");
   const check = checkTask(root, printLine);
@@ -84,10 +88,21 @@ export async function runTaskSubmit(): Promise<void> {
   console.log(`\n✓ PASA · commit ${check.sha.slice(0, 7)} revisado por el revisor`);
 
   console.log("\n3. Publicar");
-  const prUrl = await publishWork(ctx, check, evaluation);
-  console.log(`\n✓ ENTREGADO · ${prUrl}`);
+  const delivery = await publishWork(ctx, check, evaluation);
+  console.log(`\n✓ ENTREGADO · ${delivery.url}`);
+  delivery.notes.forEach((n) => console.log(`  · ${n}`));
   const pr = prLabel(ctx.root, ctx.config.forge);
   console.log(`  Revisa el ${pr} y únelo tú cuando te convenza: al unirlo se cierra el issue #${ctx.number}.`);
+}
+
+// Un task cuyo PR ya se unió o se cerró terminó: seguir abriría otro PR que nadie pidió. Devuelve el PR
+// abierto que se va a actualizar, si hay.
+export function ensurePrAlive(ctx: TaskContext): ForgePr | null {
+  const forge = openForge(ctx.root, ctx.config.forge);
+  const pr = pickPr(forge.prs([ctx.branch])) as ForgePr | null;
+  const blocker = editBlocker(ctx.number, pr, forge.pr);
+  if (blocker) throw new NexaError(blocker);
+  return pr;
 }
 
 export function reviewerLabel(ctx: TaskContext): string {
@@ -155,9 +170,14 @@ export async function reviewWork(ctx: TaskContext, sha: string): Promise<PassedE
 }
 
 // ---------- 3. Publicar ----------
-// Sube exactamente el commit revisado y abre o actualiza el PR. Devuelve la URL del PR.
-export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluation: PassedEvaluation): Promise<string> {
-  const { root, config, branch, number, specRel, spec } = ctx;
+export interface Delivery {
+  url: string;
+  notes: string[]; // lo que conviene decir al terminar: si se actualizó, qué no se comprobó, qué te toca
+}
+
+// Sube exactamente el commit revisado y abre o actualiza el PR.
+export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluation: PassedEvaluation): Promise<Delivery> {
+  const { root, branch } = ctx;
   const sha = check.sha;
   const git = (...args: string[]) => run("git", args, { cwd: root });
 
@@ -183,6 +203,22 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
   }
   console.log(`  ✓ Rama subida: ${branch} @ ${sha.slice(0, 7)}`);
 
+  try {
+    return await publishPr(ctx, check, evaluation);
+  } catch (e) {
+    // El código ya pasó y está arriba: volver a correr el task pondría al coder a trabajar de nuevo.
+    throw new NexaError(
+      `El código ya está revisado y subido (${sha.slice(0, 7)}), pero no pude abrir o actualizar el ${prLabel(root, ctx.config.forge)}.\n` +
+        `  ${(e as Error).message}\n` +
+        `  No hace falta programarlo otra vez. Cuando se arregle, entrégalo con:\n    cd ${shellQuote(root)} && nexa task submit`,
+    );
+  }
+}
+
+async function publishPr(ctx: TaskContext, check: CheckVerdict, evaluation: PassedEvaluation): Promise<Delivery> {
+  const { root, config, branch, number, specRel, spec } = ctx;
+  const sha = check.sha;
+  const git = (...args: string[]) => run("git", args, { cwd: root });
   const forge = openForge(root, config.forge);
   const repoUrl = forge.repoUrl();
   const subjects = git("log", "--no-merges", "--format=%s", `origin/${config.base_branch}..${sha}`).split("\n").filter(Boolean);
@@ -204,6 +240,8 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
     captures,
   });
 
+  const notes = deliveryNotes(check, manual.length, captures);
+
   // ¿Ya hay un PR abierto para esta rama? (pasa al volver a entregar después de corregir)
   const open = forge.prs([branch]).find((p) => p.state === "OPEN");
 
@@ -212,14 +250,25 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
     forge.updatePr(open.number, title, body);
     console.log(`  ✓ ${forge.pr} #${open.number} actualizado con el nuevo reporte`);
     await moveCommanderTask(config.commander, forge, number, branch, "REVISION");
-    return open.url;
+    return { url: open.url, notes: [`Se actualizó el ${forge.pr} #${open.number} que ya estaba abierto`, ...notes] };
   }
   const url = forge.createPr(config.base_branch, branch, title, body);
   console.log(`  ✓ ${forge.pr} creado: ${title}`);
   const shots = captures?.images.length ?? 0;
   const withShots = shots ? ` con ${shots} captura${shots === 1 ? "" : "s"}` : "";
   await moveCommanderTask(config.commander, forge, number, branch, "REVISION", `${forge.pr} abierto${withShots}: ${url}`);
-  return url;
+  return { url, notes };
+}
+
+// Lo que "ENTREGADO" no dice por sí solo.
+export function deliveryNotes(check: Pick<CheckVerdict, "checks">, manual: number, captures?: PrCaptures): string[] {
+  const skipped = check.checks.filter((c) => c.skipped && c.ok).map((c) => c.name);
+  const notes: string[] = [];
+  if (skipped.length) notes.push(`No se comprobó: ${skipped.join(", ")} (sin configurar en .nexa.yml)`);
+  if (captures && !captures.images.length) notes.push("La spec pedía capturas y no hay ninguna a la vista");
+  else if (captures?.failed) notes.push(`${captures.failed} captura${captures.failed === 1 ? " no se pudo" : "s no se pudieron"} subir`);
+  if (manual) notes.push(`Te toca revisar a mano ${manual} punto${manual === 1 ? "" : "s"}: están en la descripción`);
+  return notes;
 }
 
 // Sube las capturas que dejó el coder. Si una falla, se avisa y se sigue: son para mirar, no bloquean el PR.

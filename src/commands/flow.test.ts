@@ -19,6 +19,11 @@ beforeAll(() => {
   mkdirSync(BUILD, { recursive: true });
   for (const f of ["prompts", "package.json"]) symlinkSync(join(REPO, f), join(BUILD, f));
   execFileSync(process.execPath, [join(REPO, "node_modules/typescript/bin/tsc"), "--outDir", join(BUILD, "dist")], { cwd: REPO });
+  // El límite del coder se pide en minutos (mínimo 1): aquí la prueba dice cuánto dura uno.
+  const file = join(BUILD, "dist/commands/task-run.js");
+  const code = readFileSync(file, "utf8");
+  expect(code).toContain("minutes * 60_000");
+  writeFileSync(file, code.replace("minutes * 60_000", "minutes * Number(process.env.MINUTO ?? 60_000)"));
 }, T);
 
 const spec = (title: string) => `# ${title}
@@ -65,8 +70,9 @@ case "$1 $2" in
   "repo view") echo https://github.com/yo/obra;;
   "issue create") cat >/dev/null; echo https://github.com/yo/obra/issues/22;;
   "issue edit") cat >/dev/null; [ -f "${dir}/falla-edit" ] && { echo "HTTP 502" >&2; exit 1; }; true;;
-  "pr list") echo '[]';;
-  "pr create") cat >/dev/null; echo https://github.com/yo/obra/pull/30;;
+  "pr list") [ -f "${dir}/prs.json" ] && cat "${dir}/prs.json" || echo '[]';;
+  "pr create") [ -f "${dir}/falla-pr" ] && { echo "HTTP 502" >&2; exit 1; }; cat >/dev/null; echo https://github.com/yo/obra/pull/30;;
+  "api -X") cat >/dev/null; echo '{}';;
   *) exit 1;;
 esac`,
   );
@@ -79,7 +85,7 @@ esac`,
     join(dir, "cfg/nexa/config.yml"),
     `agents:\n${["redactor", "coder", "revisor"].map(agent).join("\n")}\nroles:\n  planner: { agent: redactor }\n  spec_writer: { agent: redactor }\n  coder: { agent: coder }\n  reviewer: { agent: revisor }\n`,
   );
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     PATH: `${bin}:${process.env.PATH}`,
     XDG_CONFIG_HOME: join(dir, "cfg"),
@@ -99,8 +105,9 @@ esac`,
   git(repo, "push", "-q", "-u", "origin", "main");
 
   const args = (a: string[]) => [CLI, ...a];
-  const start = (...a: string[]) => {
-    const child = spawn(process.execPath, args(a), { cwd: repo, env });
+  const start = (...a: string[]) => startIn(repo, ...a);
+  const startIn = (cwd: string, ...a: string[]) => {
+    const child = spawn(process.execPath, args(a), { cwd, env });
     let out = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
@@ -125,7 +132,7 @@ esac`,
     return wt;
   };
   const remoteTasks = () => git(repo, "ls-remote", "--heads", "origin", "refs/heads/task/*");
-  return { dir, repo, git, nexa, start, calls, behave, draft, task, remoteTasks };
+  return { env, dir, repo, git, nexa, start, startIn, calls, behave, draft, task, remoteTasks };
 }
 
 const WORKS = 'echo hecho >> a.txt; git add a.txt; git commit -qm "feat(a): agregar algo"';
@@ -163,6 +170,68 @@ describe.concurrent("task new", () => {
 
     w.behave("redactor", `cat > .nexa/drafts/csv/spec.md <<'S'\n${spec("Marcador")}S`);
     expect((await w.nexa("task", "new", "csv", "--slug", "csv", "--reuse-interview", "--no-open")).code).toBe(0);
+  }, T);
+});
+
+describe.concurrent("task new: la spec contra la entrevista", () => {
+  const args = ["task", "new", "borrar", "--slug", "borrar", "--reuse-interview"];
+  const setup = () => {
+    const w = world();
+    w.draft("borrar", { "entrevista.md": "# solo un admin puede borrar" });
+    // Agrega los permisos solo cuando se lo piden.
+    w.behave(
+      "redactor",
+      `cat > .nexa/drafts/borrar/spec.md <<'S'\n${spec("Borrar")}S
+grep -q 'solo un admin' <<<"$PROMPT" && [ ! -f "${w.dir}/terco" ] && echo '- Solo un admin puede borrar.' >> .nexa/drafts/borrar/spec.md; true`,
+    );
+    w.behave(
+      "revisor",
+      `form=.nexa/review/spec-borrar.json; grep -q 'admin' .nexa/drafts/borrar/spec.md && e=cubierto || e=falta
+echo "{\\"acuerdos\\":[{\\"acuerdo\\":\\"solo un admin borra\\",\\"estado\\":\\"$e\\",\\"detalle\\":\\"solo un admin\\"}],\\"agregados\\":[]}" > $form`,
+    );
+    return w;
+  };
+
+  it("si falta un acuerdo, el redactor lo corrige y el task se abre", async () => {
+    const w = setup();
+    const r = await w.nexa(...args);
+    expect(r.out).toContain("Falta: solo un admin borra");
+    expect(r.out).toContain("dice lo que se acordó (1 punto)");
+    expect(r.out).toContain("Task #22 abierto");
+    expect(w.calls("redactor")).toHaveLength(2);
+  }, T);
+
+  it("si no lo corrige, no se publica nada y dice cómo seguir", async () => {
+    const w = setup();
+    writeFileSync(join(w.dir, "terco"), "");
+    const r = await w.nexa(...args);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("no recoge todo lo acordado");
+    expect(r.out).toContain("nexa task open borrar");
+    expect(w.calls("redactor")).toHaveLength(3);
+    expect(w.calls("gh")).toEqual([]);
+    expect(existsSync(join(w.repo, ".nexa/drafts/borrar/spec.md"))).toBe(true);
+  }, T);
+
+  it("si la comparación falla o toca la spec, avisa, la restaura y sigue", async () => {
+    const w = setup();
+    w.behave("revisor", "echo basura > .nexa/drafts/borrar/spec.md");
+    const r = await w.nexa(...args, "--no-open");
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("No pude comparar la spec");
+    expect(readFileSync(join(w.repo, ".nexa/drafts/borrar/spec.md"), "utf8")).toBe(spec("Borrar"));
+  }, T);
+
+  it("--chat --continue da la guía para retomar, sin borrar lo acordado", async () => {
+    const w = setup();
+    const blocked = await w.nexa("task", "new", "borrar", "--chat");
+    expect(blocked.out).toContain("--chat --continue");
+    const r = await w.nexa("task", "new", "borrar", "--chat", "--continue", "--no-open");
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("dudas abiertas");
+    expect(r.out).toContain("--reuse-interview --no-open 'borrar'");
+    expect(r.out).not.toContain("/exit");
+    expect(readFileSync(join(w.repo, ".nexa/drafts/borrar/entrevista.md"), "utf8")).toContain("admin");
   }, T);
 });
 
@@ -230,6 +299,52 @@ describe.concurrent("task run", () => {
     expect(r.code).toBe(1);
     expect(r.out).toContain("El coder cambió de rama");
     expect(w.remoteTasks()).toBe("");
+  }, T);
+
+  it("con el PR ya unido no programa; con uno abierto, lo actualiza y lo dice", async () => {
+    const w = world();
+    w.task(13, "pago");
+    const pr = (state: string) =>
+      writeFileSync(join(w.dir, "prs.json"), JSON.stringify([{ number: 8, state, headRefName: "task/13-pago", headRefOid: "x", url: "https://github.com/yo/obra/pull/8" }]));
+    pr("MERGED");
+    const merged = await w.nexa("task", "run", "13");
+    expect(merged.code).toBe(1);
+    expect(merged.out).toContain("ya se unió");
+    expect(w.calls("coder")).toEqual([]);
+    pr("OPEN");
+    w.behave("coder", WORKS);
+    w.behave("revisor", APPROVES);
+    const open = await w.nexa("task", "run", "13");
+    expect(open.out).toContain("Se actualizó el PR #8");
+    expect(open.out).toContain("No se comprobó: build, lint, e2e");
+  }, T);
+
+  it("si solo falla abrir el PR, dice que se entregue con task submit, y eso no llama al coder", async () => {
+    const w = world();
+    const wt = w.task(13, "pago");
+    w.behave("coder", WORKS);
+    w.behave("revisor", APPROVES);
+    writeFileSync(join(w.dir, "falla-pr"), "");
+    const r = await w.nexa("task", "run", "13");
+    expect(r.code).toBe(1);
+    expect(r.out).toContain(`cd '${wt}' && nexa task submit`);
+    expect(w.remoteTasks()).toContain("task/13-pago");
+    rmSync(join(w.dir, "falla-pr"));
+    const again = await w.startIn(wt, "task", "submit").done;
+    expect(again.out).toContain("✓ ENTREGADO");
+    expect(w.calls("coder")).toHaveLength(1);
+  }, T);
+
+  it("si al coder se le acaba el tiempo y tocó la spec, no hay otro intento", async () => {
+    const w = world();
+    const wt = w.task(13, "pago");
+    writeFileSync(join(wt, ".nexa.yml"), "base_branch: main\nlimits:\n  coder_minutes: 1\n");
+    w.git(wt, "commit", "-qam", "chore: limite");
+    w.behave("coder", "echo '- otra cosa' >> specs/13-pago/spec.md; sleep 30");
+    w.env.MINUTO = "1500";
+    const r = await w.nexa("task", "run", "13");
+    expect(r.out).toContain("El coder modificó la spec");
+    expect(w.calls("coder")).toHaveLength(1);
   }, T);
 
   it("R2: dos corridas del mismo task lanzan un solo coder; otro task sí puede correr", async () => {
