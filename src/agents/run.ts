@@ -7,6 +7,8 @@ import { DEFAULT_EFFORT, ROLE_PERMISSIONS } from "../config/defaults.js";
 import type { Agent, PermissionLevel, ResolvedConfig, RoleName } from "../config/schema.js";
 import { buildArgv, effortProblem, resolveEffort, resolveModel, type Mode } from "./template.js";
 
+const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+
 // Linux limita cada argumento a 128 KiB. Dejamos margen y fallamos con un mensaje claro.
 // (Los prompts grandes, como un diff para el reviewer, se pasarán por archivo en un paso futuro.)
 const MAX_PROMPT_BYTES = 100_000;
@@ -102,10 +104,11 @@ export function runTarget(target: AgentTarget, prompt: string, opts: RunOptions)
       killGroup("SIGTERM");
       process.exit(130);
     };
-    if (headless) process.on("SIGINT", onSigint);
+    // Lo mismo si se cierra la terminal o alguien termina nexa: el agente no debe quedar trabajando solo.
+    if (headless) for (const s of STOP_SIGNALS) process.on(s, onSigint);
     const restore = () => {
       process.off("SIGINT", ignoreSigint);
-      process.off("SIGINT", onSigint);
+      for (const s of STOP_SIGNALS) process.off(s, onSigint);
     };
 
     let stdout = "";

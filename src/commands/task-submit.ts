@@ -167,6 +167,11 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
     throw new NexaError(`Hubo commits después de la revisión (revisado ${sha.slice(0, 7)}, ahora ${head.slice(0, 7)}). Vuelve a entregar.`);
   }
 
+  const current = git("branch", "--show-current");
+  if (current !== branch) {
+    throw new NexaError(`La rama activa cambió durante la revisión (era ${branch}, ahora ${current || "ninguna"}). No subí nada: regresa a su rama y vuelve a entregar.`);
+  }
+
   // Subir exactamente ese commit. Sin --force: si el remoto tiene algo que tú no, nexa se detiene.
   try {
     run("git", ["push", "--quiet", "origin", `${sha}:refs/heads/${branch}`], { cwd: root });

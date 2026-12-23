@@ -1,11 +1,12 @@
 // El worktree de un task por su número: <repo>-tasks/<n>-<nombre>/. Funciona desde el repo o desde
 // cualquier worktree, sin guardar estado aparte (todo sale del número).
 
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
-import { run } from "../exec.js";
+import { run, tryRun } from "../exec.js";
+import { parseTaskBranch } from "./checks.js";
 import { taskBranches } from "./clean.js";
 import { taskNames, worksRoot } from "./names.js";
 import { mainRepoRoot } from "./project-command.js";
@@ -18,16 +19,40 @@ export function taskNumber(arg: string, example: string): number {
 }
 
 // El repo principal, aunque estés dentro de un worktree (--git-common-dir apunta a su .git).
-function mainRoot(cwd?: string): string {
+export function mainRoot(cwd?: string): string {
   const here = findRepoRoot(cwd);
   if (!here) throw new NexaError("No estás dentro de un repo git.");
   return mainRepoRoot(here);
 }
 
+// La carpeta del task, solo si de verdad es de ese task: un worktree de este repo con su rama activa. El
+// nombre de la carpeta no basta: alguien pudo cambiar de rama dentro, y nexa correría otro task.
 function existingWorktree(main: string, number: number): string | null {
   const dir = worksRoot(main);
-  const entry = existsSync(dir) ? readdirSync(dir).find((d) => d.startsWith(`${number}-`)) : undefined;
-  return entry ? join(dir, entry) : null;
+  const entries = existsSync(dir) ? readdirSync(dir).filter((d) => d.startsWith(`${number}-`)) : [];
+  const found = entries.map((d) => ({ path: join(dir, d), problem: worktreeProblem(main, join(dir, d), number) }));
+  const good = found.filter((f) => !f.problem);
+  if (good.length === 1) return good[0]!.path;
+  if (!found.length) return null;
+  if (good.length > 1) {
+    throw new NexaError(`Hay más de un worktree para el task #${number}; deja solo uno:\n  ${good.map((f) => f.path).join("\n  ")}`);
+  }
+  throw new NexaError(`${found.map((f) => `${f.path} ${f.problem}`).join("\n  ")}\n  No hice nada con el task #${number}.`);
+}
+
+function worktreeProblem(main: string, path: string, number: number): string | null {
+  const top = tryRun("git", ["rev-parse", "--show-toplevel"], { cwd: path });
+  if (!top || realpathSync(top) !== realpathSync(path) || realpathSync(mainRepoRoot(path)) !== realpathSync(main)) {
+    return "no es un worktree de este repo. Si es una carpeta que sobró, muévela o bórrala.";
+  }
+  return branchProblem(run("git", ["branch", "--show-current"], { cwd: path }), number);
+}
+
+// ¿La rama activa es la del task? Devuelve qué está mal y cómo arreglarlo, o null.
+export function branchProblem(branch: string, number: number): string | null {
+  if (parseTaskBranch(branch)?.number === number) return null;
+  const what = branch ? `tiene activa la rama ${branch}, que no es la del task #${number}` : "no tiene ninguna rama activa (¿un rebase a medias?)";
+  return `${what}. Regresa a la suya con git switch task/${number}-… y vuelve a correr.`;
 }
 
 export function findWorktree(number: number, cwd?: string): string {

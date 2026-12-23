@@ -26,9 +26,11 @@ import { NEXA_DIR } from "../tasks/drafts.js";
 import { coderBrowserRule, coderCapturesRule } from "../spec/browser.js";
 import { captureRequests, parseSpec } from "../spec/parse.js";
 import { markCaptures, resetCaptures } from "../tasks/captures.js";
-import { feedbackFromCheck, feedbackFromReview, feedbackFromTimeout } from "../tasks/feedback.js";
+import { feedbackFromCheck, feedbackFromLeftovers, feedbackFromReview, feedbackFromTimeout } from "../tasks/feedback.js";
 import { nexaVersion, parseNumstat, recordAttempt, type AttemptEntry, type DiffStats } from "../tasks/history.js";
-import { ensureWorktree, taskNumber } from "../tasks/find-worktree.js";
+import { branchProblem, ensureWorktree, mainRoot, taskNumber } from "../tasks/find-worktree.js";
+import { checkLeftovers, noteLeftovers } from "../tasks/leftovers.js";
+import { lockTask } from "../tasks/lock.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { runSetup, setupReason } from "../tasks/setup.js";
 import { checkTask, printLine, PROJECT_CHECKS } from "./task-check.js";
@@ -39,9 +41,40 @@ export const MAX_ATTEMPTS = 5;
 export async function runTaskRun(numberArg: string): Promise<void> {
   const number = taskNumber(numberArg, "nexa task run 3");
 
+  // Una corrida por task: dos coders en el mismo worktree se pisarían.
+  const unlock = lockTask(mainRoot(), number);
+  // Lo que hay que dejar en orden pase lo que pase: también con Ctrl+C o si se cierra la terminal.
+  let closing: (() => void) | null = () => {};
+  const close = () => {
+    const last = closing;
+    closing = null;
+    try {
+      last?.();
+    } finally {
+      unlock();
+    }
+  };
+  // En el siguiente turno: antes, quien tenga algo corriendo (el agente, los servicios) lo apaga.
+  const onSignal = () => void setImmediate(() => process.exit(130));
+  const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+  process.on("exit", close);
+  for (const s of signals) process.on(s, onSignal);
+  try {
+    await runLocked(number, (fn) => (closing = fn));
+  } finally {
+    process.off("exit", close);
+    for (const s of signals) process.off(s, onSignal);
+    close();
+  }
+}
+
+async function runLocked(number: number, onClose: (fn: () => void) => void): Promise<void> {
   // Si lo abrió alguien con profile: product, todavía no tiene worktree: se crea aquí, desde su rama.
   const root = ensureWorktree(number);
   const ctx = taskContext(root);
+  // Antes de tocar nada: lo que no tiene commit, ¿es tuyo o lo dejó el coder en una corrida anterior?
+  const leftovers = checkLeftovers(root, number);
+  onClose(() => noteLeftovers(root)); // desde aquí, lo que quede sin commit lo dejó esta corrida
   const { config } = ctx;
   const minutes = config.limits.coder_minutes;
   const coder = resolveRole(config, "coder");
@@ -50,6 +83,9 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   console.log(`Task #${number}: ${ctx.spec.title}`);
   console.log(`  Worktree: ${root}`);
   console.log(`  Coder:    ${roleLabel(config, "coder", "headless")} (hasta ${minutes} min por intento, máximo ${MAX_ATTEMPTS} intentos)`);
+  if (leftovers.length) {
+    console.log(`  · Retomo ${leftovers.length} archivo${leftovers.length === 1 ? "" : "s"} sin commit que dejó el coder en la corrida anterior`);
+  }
   // En commander (si el proyecto lo usa), la tarea pasa a En progreso.
   if (config.commander) await moveCommanderTask(config.commander, openForge(root, config.forge), number, ctx.branch, "EN_PROGRESO");
 
@@ -101,7 +137,7 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   // se levanta antes del coder (él también corre las pruebas) y se borra al terminar.
   const docker = acquireTaskServices(root, config.docker, String(number));
   try {
-    let feedback = "";
+    let feedback = leftovers.length ? feedbackFromLeftovers(leftovers) : "";
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       console.log(`\nIntento ${attempt}/${MAX_ATTEMPTS}`);
       const attemptStarted = Date.now();
@@ -150,7 +186,9 @@ export async function runTaskRun(numberArg: string): Promise<void> {
           );
         }
 
-        // ---------- 2. ¿Tocó la spec? ----------
+        // ---------- 2. ¿Sigue en su rama? ¿Tocó la spec? ----------
+        const moved = branchProblem(run("git", ["branch", "--show-current"], { cwd: root }), number);
+        if (moved) throw new NexaError(`El coder cambió de rama, así que nexa se detiene sin publicar nada.\n  ${root} ${moved}`);
         if (!existsSync(specPath) || readFileSync(specPath, "utf8") !== specOriginal) {
           throw new NexaError(
             `El coder modificó la spec (${ctx.specRel}). El contrato solo lo cambias tú, así que nexa se detiene.\n` +

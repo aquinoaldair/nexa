@@ -54,6 +54,8 @@ export function runProjectCommand(cwd: string, name: string, cmd: string, logDir
       ...(docker?.network ? { NEXA_DOCKER_NETWORK: docker.network } : {}),
     },
   });
+  // Ctrl+C mientras corría: se corta todo, no se sigue con el siguiente comando.
+  if (r.signal === "SIGINT" || r.status === 130) process.exit(130);
   const secs = ((Date.now() - started) / 1000).toFixed(1);
   const output = stripAnsi(`${r.stdout ?? ""}${r.stderr ?? ""}`);
 

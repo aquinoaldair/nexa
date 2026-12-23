@@ -26,13 +26,14 @@ description: Corre un task de nexa de punta a punta. El coder programa, nexa rev
    - Tarda hasta 15 minutos por intento del coder, y son hasta 5 intentos.
    - Córrelo en segundo plano si puedes (en Claude Code, Bash con `run_in_background`) y espera el aviso de que terminó.
    - Nunca lo corras con un límite de tiempo corto: cortarlo deja el intento a medias.
-   - No lo lances dos veces.
+   - No lo lances dos veces. Si nexa dice que el task ya se está ejecutando, no es un error que arreglar: díselo al usuario y no insistas.
 3. **Mientras corre:**
    - No toques el worktree del task (`<proyecto>-tasks/<número>-…`): ahí trabaja el coder.
    - Dile al usuario que quedó corriendo y que le avisas al terminar.
 4. **Al terminar**, lee el final de la salida y cuéntale al usuario en pocas líneas qué pasó:
    - **`✓ ENTREGADO en N intentos · <link>`:** dale el link del PR y cuántos intentos usó. El usuario lo revisa y lo une. Ahí terminas: no esperes el pipeline.
    - **`✗ Se agotaron los 5 intentos`:** dile qué falló al final y lo que nexa propone. Lo que falló está en `.nexa/run/ultimo-reporte.md`, dentro del worktree.
+   - **Cambios sin commit en el worktree, o una rama que no es la del task:** nexa no empezó. Dile qué archivos o qué rama son y deja que él decida: no hagas commit, no los muevas, no los descartes ni cambies de rama por tu cuenta.
    - **Un error antes de empezar** (no encuentra el worktree, falló setup…): dale el mensaje de nexa tal cual, con la solución que trae.
 
 ## Reglas

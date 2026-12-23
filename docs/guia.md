@@ -127,13 +127,13 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 | `nexa task new … --reuse-interview` | Rehace la spec a partir de una entrevista ya guardada, sin repetirla. | ✅ |
 | `nexa task new … --force` | Reemplaza un borrador que ya existe con ese nombre. | ✅ |
 | `nexa task new … --chat` | La entrevista la hace el agente de tu chat: nexa prepara el borrador e imprime la guía, sin abrir otra sesión. Lo usa la skill `/nexa-new`. | — |
-| `nexa task new … --no-open` | Solo deja el borrador en `.nexa/drafts/<nombre>/`, sin abrir el task: para revisar o editar la spec a mano antes. Después: `nexa task open <nombre>`. | ✅ |
+| `nexa task new … --no-open` | Solo deja el borrador en `.nexa/drafts/<nombre>/`, sin abrir el task: para revisar o editar la spec a mano antes. Después: `nexa task open <nombre>`. En el chat, pide "solo el borrador" al usar `/nexa-new`. | ✅ |
 | `nexa task edit <nombre \| n>` | Cambia una spec sin empezar de cero. El entrevistador retoma la plática (solo sobre lo que cambia), el redactor rehace la spec y check-spec la revisa. Si es un borrador, lo abre al aprobarse la spec (con `--no-open`, no); si el task ya está abierto, hace commit de la spec nueva en su rama, la sube y actualiza el issue, y el siguiente `task run` ajusta el código. Con el PR unido o cerrado no se edita. `--sin-entrevista` solo rehace la spec. | ✅ |
-| `nexa task open <nombre>` | Lo corre `task new` al aprobarse la spec; a mano, sirve para un borrador que dejaste con `--no-open`. Revisa todo **antes** de tocar GitHub o GitLab. Después crea el issue, la rama `task/<n>-<nombre>` y el worktree, archiva la spec en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara el worktree con `commands.setup`. Con [`profile: product`](#producto), solo crea el issue y la rama con la spec. | — |
+| `nexa task open <nombre>` | Lo corre `task new` al aprobarse la spec; a mano, sirve para un borrador que dejaste con `--no-open`. Revisa todo **antes** de tocar GitHub o GitLab, también que nadie haya subido ya un task con ese nombre desde otra máquina. Después crea el issue, la rama `task/<n>-<nombre>` y el worktree, archiva la spec en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara el worktree con `commands.setup`. Con [`profile: product`](#producto), solo crea el issue y la rama con la spec. | — |
 | `nexa task setup` | Corre `commands.setup` a mano dentro del worktree, para un worktree creado antes de configurarlo o para repararlo. | — |
 | `nexa task check [<n>] [--json]` | Control de calidad de un task. Sin número, revisa el worktree donde estás; con número, el de ese task, desde el repo o desde cualquier worktree. Rápido; córrelo las veces que quieras. | — |
 | `nexa task submit` | `task check`, luego el revisor y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). | ✅ |
-| `nexa task run <n>` | Todo el ciclo: coder → check → revisor → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier worktree. Si el task no tiene worktree en tu máquina (lo abrió alguien con [`profile: product`](#producto)), lo crea desde su rama. | ✅ |
+| `nexa task run <n>` | Todo el ciclo: coder → check → revisor → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier worktree. Si el task no tiene worktree en tu máquina (lo abrió alguien con [`profile: product`](#producto)), lo crea desde su rama. Solo hay una corrida por task a la vez, y no empieza si la carpeta tiene otra rama o [cambios sin commit que pueden ser tuyos](#seguridad). | ✅ |
 | `nexa task history [--json]` | Resumen del historial de `task run` en este repo. | — |
 | `nexa task clean [<n>] [--yes]` | Quita los tasks terminados: worktree, rama local y rama en el remoto. Sin número, solo los que tienen su PR unido; con número, también uno cerrado sin unir o sin PR. No toca un PR abierto, cambios sin commit ni commits que no estén en el PR; pregunta antes, salvo que uses `--yes`. | — |
 
@@ -535,6 +535,8 @@ mi-proyecto-tasks/                  ← worktrees, AL LADO del repo
 - **Nunca une un PR.** Esa decisión es tuya.
 - **Nunca usa `--force`.** Si el remoto tiene commits que tú no, se detiene.
 - **Solo publica el commit que se revisó.** Si hubo commits durante la revisión, se detiene.
+- **No toca tu trabajo sin commit.** Si el worktree tiene cambios que pueden ser tuyos, `task run` te los muestra y no empieza. Los que dejó el coder en una corrida que se cortó los reconoce, porque siguen exactamente igual, y los retoma solo.
+- **No corre el task equivocado ni dos veces a la vez.** Comprueba que la carpeta tenga la rama del task que pediste, antes de empezar y antes de publicar. Si ese task ya se está ejecutando, no lanza otra corrida.
 - **No deja que el coder cambie la spec.** Si la modifica, `task run` se detiene en el acto.
 - **El revisor solo mira.** Si modifica un archivo o hace un commit, su revisión se anula, y nexa no deshace nada por su cuenta.
 - **Informa si la apertura queda a medias.** `task open` revisa condiciones antes de crear el issue; si algo falla después, te dice qué quedó hecho y cómo deshacerlo.

@@ -52,3 +52,15 @@ export function feedbackFromTimeout(minutes: number): string {
     "",
   ].join("\n");
 }
+
+// Una corrida anterior se cortó y el coder dejó archivos sin commit.
+export function feedbackFromLeftovers(files: string[]): string {
+  return [
+    HEADER,
+    "La corrida anterior se detuvo con cambios sin commit, hechos por el coder. Revísalos: termina y haz commit de lo que sirva, y quita lo que no:",
+    "",
+    ...files.slice(0, 30).map((f) => `- \`${f}\``),
+    ...(files.length > 30 ? [`- … y ${files.length - 30} más (\`git status\`)`] : []),
+    "",
+  ].join("\n");
+}
