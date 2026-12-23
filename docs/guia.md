@@ -123,17 +123,17 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 
 | Comando | Qué hace | ¿Usa IA? |
 |---|---|:---:|
-| `nexa task new "<idea>" [--slug <nombre>]` | Entrevista interactiva; luego el redactor escribe la spec y `check-spec` la revisa (con hasta 2 correcciones automáticas). Después [otra IA la compara con la entrevista](#fidelidad). En cuanto la spec queda aprobada, abre el task (`task open`), sin preguntar: si hace falta un ajuste, `task edit`. Si quedan advertencias, las muestra y lo abre igual. | ✅ |
+| `nexa task new "<idea>" [--slug <nombre>]` | Entrevista interactiva; luego el redactor escribe la spec y `check-spec` la revisa (con hasta 2 correcciones automáticas). Después [otra IA la compara con la entrevista](#fidelidad). En cuanto la spec queda aprobada, abre el task (`task open`), sin preguntar: si hace falta un ajuste, `task edit`. Si el trabajo es grande, propone [dividirlo](#partes) y abre un task por parte. Antes de la entrevista baja lo último de la rama base a tu carpeta. Si quedan advertencias, las muestra y lo abre igual. | ✅ |
 | `nexa task new … --reuse-interview` | Rehace la spec a partir de una entrevista ya guardada, sin repetirla. | ✅ |
 | `nexa task new … --force` | Reemplaza un borrador que ya existe con ese nombre. | ✅ |
 | `nexa task new … --chat` | La entrevista la hace el agente de tu chat: nexa prepara el borrador e imprime la guía, sin abrir otra sesión. Lo usa la skill `/nexa-new`. Con `--continue`, retoma una entrevista guardada donde se quedó (en la terminal: `nexa task edit <nombre>`). | — |
 | `nexa task new … --no-open` | Solo deja el borrador en `.nexa/drafts/<nombre>/`, sin abrir el task: para revisar o editar la spec a mano antes. Después: `nexa task open <nombre>`. En el chat, pide "solo el borrador" al usar `/nexa-new`. | ✅ |
 | `nexa task edit <nombre \| n>` | Cambia una spec sin empezar de cero. El entrevistador retoma la plática (solo sobre lo que cambia), el redactor rehace la spec y check-spec la revisa. Si es un borrador, lo abre al aprobarse la spec (con `--no-open`, no); si el task ya está abierto, hace commit de la spec nueva en su rama, la sube y actualiza el issue, y el siguiente `task run` ajusta el código. Con el PR unido o cerrado no se edita. `--sin-entrevista` solo rehace la spec. | ✅ |
-| `nexa task open <nombre>` | Lo corre `task new` al aprobarse la spec; a mano, sirve para un borrador que dejaste con `--no-open`. Revisa todo **antes** de tocar GitHub o GitLab, también que nadie haya subido ya un task con ese nombre desde otra máquina. Después crea el issue, la rama `task/<n>-<nombre>` y el worktree, archiva la spec en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara el worktree con `commands.setup`. Con [`profile: product`](#producto), solo crea el issue y la rama con la spec. | — |
+| `nexa task open <nombre>` | Lo corre `task new` al aprobarse la spec; a mano, sirve para un borrador que dejaste con `--no-open`; si se dividió en partes, las abre todas, en orden. Revisa todo **antes** de tocar GitHub o GitLab, también que nadie haya subido ya un task con ese nombre desde otra máquina. Después crea el issue, la rama `task/<n>-<nombre>` y el worktree, archiva la spec en `specs/<n>-<nombre>/`, hace push, borra el borrador y prepara el worktree con `commands.setup`. Con [`profile: product`](#producto), solo crea el issue y la rama con la spec. | — |
 | `nexa task setup` | Corre `commands.setup` a mano dentro del worktree, para un worktree creado antes de configurarlo o para repararlo. | — |
 | `nexa task check [<n>] [--json]` | Control de calidad de un task. Sin número, revisa el worktree donde estás; con número, el de ese task, desde el repo o desde cualquier worktree. Rápido; córrelo las veces que quieras. | — |
 | `nexa task submit` | `task check`, luego el revisor y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). Sirve también para entregar un trabajo que ya pasó cuando solo falló abrir el PR: no vuelve a programar. | ✅ |
-| `nexa task run <n>` | Todo el ciclo: coder → check → revisor → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier worktree. Si el task no tiene worktree en tu máquina (lo abrió alguien con [`profile: product`](#producto)), lo crea desde su rama. Solo hay una corrida por task a la vez, y no empieza si la carpeta tiene otra rama o [cambios sin commit que pueden ser tuyos](#seguridad). Con el PR unido o cerrado tampoco empieza: otro cambio es otro task. | ✅ |
+| `nexa task run <n>` | Todo el ciclo: coder → check → revisor → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier worktree. Si el task no tiene worktree en tu máquina (lo abrió alguien con [`profile: product`](#producto)), lo crea desde su rama. Antes de programar comprueba [lo que el task necesita](#dependencias) y trae [lo último de la rama base](#al-dia). Solo hay una corrida por task a la vez, y no empieza si la carpeta tiene otra rama o [cambios sin commit que pueden ser tuyos](#seguridad). Con el PR unido o cerrado tampoco empieza: otro cambio es otro task. | ✅ |
 | `nexa task history [--json]` | Resumen del historial de `task run` en este repo. | — |
 | `nexa stats [--dias <n>] [--repo] [--sin-red] [--json]` | [Estadísticas](#stats) de todos tus proyectos: entregas, tiempos, qué falla, specs corregidas y PRs unidos. Últimos 30 días; `--dias todo` para todo. | — |
 | `nexa task clean [<n>] [--yes]` | Quita los tasks terminados: worktree, rama local y rama en el remoto. Sin número, solo los que tienen su PR unido; con número, también uno cerrado sin unir o sin PR. No toca un PR abierto, cambios sin commit ni commits que no estén en el PR; pregunta antes, salvo que uses `--yes`. | — |
@@ -485,6 +485,7 @@ Es el contrato del task, con encabezados en español:
 - Entonces el marcador queda 0-0
 
 ## Fuera de alcance
+## Depende de                 (la pone nexa, si depende de otro PR)
 ## Contexto del código        (recomendada)
 ## Supuestos                  (recomendada)
 ## Revisión manual            (opcional)
@@ -492,6 +493,51 @@ Es el contrato del task, con encabezados en español:
 ```
 
 `nexa check-spec` rechaza una spec sin secciones obligatorias, sin criterios, o con un criterio sin `Dado`, `Cuando` o `Entonces`. También avisa de frases vagas en "Entonces", como "funciona correctamente". En [`examples/`](../examples/) hay una spec aprobada y uno rechazado.
+
+<a id="partes"></a>
+**🧩 Un trabajo grande se divide.** Si la idea trae varias entregas que sirven por separado, o más de unos 8 resultados que comprobar, el entrevistador propone partirla. Tú apruebas la división en la misma entrevista:
+
+```
+✓ 3 tasks de "pagos":
+  #12 Registrar pagos
+      ▶ ya se puede correr: nexa task run 12
+  #13 Recordar pagos por correo
+      ⛔ espera a que esté unido: #12
+  #14 Reporte mensual
+      ⛔ espera a que esté unido: #12
+```
+
+- **Por función, no por capa:** cada parte se puede probar y unir sola. Un cambio normal sigue siendo un solo task.
+- **Todo o nada al escribir:** primero se escriben y revisan las specs de todas las partes, y solo si todas quedan aprobadas se abren los tasks.
+- **Se puede retomar:** si algo falla a la mitad, el mismo comando sigue donde se quedó, sin repetir specs ni abrir dos veces una parte.
+- **Avisa de posibles choques:** si dos partes independientes tocan los mismos archivos, te lo dice, pero puedes correrlas a la vez.
+
+<a id="dependencias"></a>
+**⛔ Depender de otro PR.** Un task puede necesitar algo que todavía no está en la rama base: otra parte, otro task o el PR de otra persona, aunque no use nexa. Se acuerda en la entrevista y queda en la spec, en el issue y en la tarea de commander:
+
+```markdown
+## Depende de
+- Task #12 — Registrar pagos
+- MR !45
+```
+
+`task run` lo comprueba en GitHub o GitLab antes de gastar IA:
+
+| El PR del que depende | Qué hace nexa |
+|---|---|
+| Unido a la rama base | Empieza |
+| Abierto | No empieza y te da el link para unirlo |
+| No existe todavía | No empieza: corre primero ese task |
+| Cerrado sin unir, o unido a otra rama | No empieza y te toca decidir |
+| No se pudo consultar | No empieza |
+
+Pregunta una vez y termina: nexa no se queda esperando ni une nada. Si la dependencia ya no aplica, quítala con `nexa task edit <n>`.
+
+<a id="al-dia"></a>
+**🔄 Siempre sobre lo último.**
+
+- **Antes de la entrevista**, nexa baja los commits nuevos de la rama base a tu carpeta, si estás en esa rama y tus cambios no estorban. Si no se puede, no la toca y te avisa.
+- **Antes de programar**, une la rama base a la rama del task, y baja lo que otra persona haya subido a esa rama. Si hay conflictos, los resuelve el coder como primera tarea. Si no pudo bajar los cambios, no empieza.
 
 <a id="fidelidad"></a>
 **La spec dice lo que acordaste.** `check-spec` mira la forma, no el contenido: una spec puede estar completa y olvidar que "solo un administrador puede borrar". Por eso, cuando pasa la revisión de formato, el rol `reviewer`, en una sesión nueva, la compara punto por punto con la entrevista:
@@ -548,7 +594,7 @@ Si el PR cambia dependencias (`composer.lock`, `package-lock.json`…), la lista
 mi-proyecto/
 ├── .nexa.yml                       ← configuración del proyecto (en git)
 ├── .nexa/                          ← borradores, logs y veredictos (ignorado por git)
-│   ├── drafts/<nombre>/            ← entrevista.md y spec.md antes de task open
+│   ├── drafts/<nombre>/            ← entrevista.md y spec.md antes de task open (y partes/, si se dividió)
 │   ├── check/                      ← veredictos de task check y logs de las pruebas
 │   ├── setup/  setup.json          ← log de setup y la huella de las dependencias (en cada worktree)
 │   ├── review/                     ← cambios preparados y formularios del revisor

@@ -12,6 +12,7 @@ interface GitlabMr {
   iid: number;
   state: "opened" | "merged" | "closed" | "locked";
   source_branch: string;
+  target_branch?: string;
   sha: string;
   web_url: string;
 }
@@ -22,6 +23,15 @@ const MR_STATE: Record<GitlabMr["state"], ForgePr["state"]> = {
   merged: "MERGED",
   closed: "CLOSED",
 };
+
+const toPr = (mr: GitlabMr): ForgePr => ({
+  number: mr.iid,
+  state: MR_STATE[mr.state] ?? "CLOSED",
+  branch: mr.source_branch,
+  headSha: mr.sha,
+  url: mr.web_url,
+  base: mr.target_branch,
+});
 
 export function gitlab(glab: Cli, remote: Remote): Forge {
   const project = `projects/${encodeURIComponent(remote.path)}`;
@@ -79,6 +89,12 @@ export function gitlab(glab: Cli, remote: Remote): Forge {
         })),
       );
     },
+    taskPrs(task) {
+      // Los relacionados con el issue incluyen los que solo lo mencionan: cuentan los de la rama del task.
+      const related = json<GitlabMr[]>(api("GET", `/issues/${task}/related_merge_requests?per_page=100`));
+      return related.filter((mr) => mr.source_branch.startsWith(`task/${task}-`)).map(toPr);
+    },
+    pullRequest: (number) => toPr(json<GitlabMr>(api("GET", `/merge_requests/${number}`))),
     prDates(numbers) {
       const pages: number[][] = [];
       for (let i = 0; i < numbers.length; i += 100) pages.push(numbers.slice(i, i + 100));

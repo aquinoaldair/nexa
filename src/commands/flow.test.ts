@@ -68,10 +68,13 @@ function world() {
     `echo "$1 $2" >> "${dir}/gh.log"
 case "$1 $2" in
   "repo view") echo https://github.com/yo/obra;;
-  "issue create") cat >/dev/null; echo https://github.com/yo/obra/issues/22;;
+  "issue create") cat > "${dir}/issue.tmp"; n=$(cat "${dir}/numero" 2>/dev/null || echo 22); [ -f "${dir}/falla-issue-$n" ] && { echo "HTTP 502" >&2; exit 1; }
+    echo $((n+1)) > "${dir}/numero"; mv "${dir}/issue.tmp" "${dir}/issue-$n.md"; echo https://github.com/yo/obra/issues/$n;;
   "issue edit") cat >/dev/null; [ -f "${dir}/falla-edit" ] && { echo "HTTP 502" >&2; exit 1; }; true;;
   "pr list") [ -f "${dir}/prs.json" ] && cat "${dir}/prs.json" || echo '[]';;
-  "pr create") [ -f "${dir}/falla-pr" ] && { echo "HTTP 502" >&2; exit 1; }; cat >/dev/null; echo https://github.com/yo/obra/pull/30;;
+  "pr view") cat "${dir}/pr-$3.json" 2>/dev/null || { echo "no existe" >&2; exit 1; };;
+  "issue view") echo OPEN;;
+  "pr create") [ -f "${dir}/falla-pr" ] && { echo "HTTP 502" >&2; exit 1; }; cat > "${dir}/pr.md"; echo https://github.com/yo/obra/pull/30;;
   "api -X") cat >/dev/null; echo '{}';;
   *) exit 1;;
 esac`,
@@ -400,6 +403,212 @@ describe.concurrent("task run", () => {
     const r = await w.nexa("task", "run", "13");
     expect(r.out).toContain("Retomo 1 archivo sin commit");
     expect(r.out).toContain("✓ ENTREGADO");
+  }, T);
+});
+
+// Un redactor que escribe la spec del borrador que le piden, con el nombre de la parte.
+const WRITES = `d=$(grep -oE '\\.nexa/drafts/[a-z0-9-]+/spec\\.md' <<<"$PROMPT" | head -1); n=$(basename $(dirname $d)); echo $n >> "$HOJAS"
+cat > $d <<S\n${spec("Hacer $n")}S`;
+
+describe.concurrent("un trabajo dividido en partes", () => {
+  const part = (title: string, deps = "Ninguna") => `# Resumen de la entrevista: ${title}\n\n## Problema\nx\n\n## Depende de\n${deps}\n`;
+  const divided = () => {
+    const w = world();
+    w.env.HOJAS = join(w.dir, "hojas");
+    const d = w.draft("pagos", { "entrevista.md": "# general" });
+    mkdirSync(join(d, "partes"));
+    writeFileSync(join(d, "partes/1-registrar.md"), part("Registrar"));
+    writeFileSync(join(d, "partes/2-recordar.md"), part("Recordar", "- Parte 1"));
+    writeFileSync(join(d, "partes/3-reporte.md"), part("Reporte", "- Parte 1\n- PR #7"));
+    w.behave("redactor", WRITES);
+    const written = () => readFileSync(w.env.HOJAS!, "utf8").trim().split("\n");
+    return { ...w, d, written };
+  };
+  const args = ["task", "new", "pagos", "--slug", "pagos", "--reuse-interview"];
+
+  it("abre un task por parte, en orden, y cada uno dice de cuál depende", async () => {
+    const w = divided();
+    const r = await w.nexa(...args);
+    expect(r.code).toBe(0);
+    expect(w.written()).toEqual(["registrar", "recordar", "reporte"]);
+    expect(r.out).toMatch(/#22 Hacer registrar\n\s+▶ ya se puede correr: nexa task run 22/);
+    expect(r.out).toMatch(/#24 Hacer reporte\n\s+⛔ espera a que esté unido: #22, PR #7/);
+    expect(readFileSync(join(w.dir, "issue-23.md"), "utf8")).toMatch(/^> ⛔ No ejecutar hasta que .*: Task #22 — Hacer registrar\n/);
+    expect(readFileSync(join(w.dir, "issue-22.md"), "utf8")).not.toContain("⛔");
+    const archived = w.git(w.repo, "show", "task/23-recordar:specs/23-recordar/spec.md");
+    expect(archived).toContain("## Depende de\n- Task #22 — Hacer registrar\n");
+    expect(archived).toContain("Parte 2 de 3 de «pagos»");
+    expect(readdirSync(join(w.repo, ".nexa/drafts"))).toEqual([]);
+  }, T);
+
+  it("si una spec falla no publica ninguna, y al repetir sigue donde se quedó", async () => {
+    const w = divided();
+    w.behave("redactor", `grep -q 'drafts/recordar/spec' <<<"$PROMPT" && [ ! -f "${w.dir}/ya" ] && exit 0; ${WRITES}`);
+    const r = await w.nexa(...args);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("Falló la parte 2 de 3. No abrí ninguna.");
+    expect(w.calls("gh")).toEqual([]);
+    const early = await w.nexa("task", "open", "pagos");
+    expect(early.out).toContain("Faltan specs por escribir o aprobar: parte 2, parte 3");
+    writeFileSync(join(w.dir, "ya"), "");
+    expect((await w.nexa(...args)).code).toBe(0);
+    expect(w.written()).toEqual(["registrar", "recordar", "reporte"]);
+  }, T);
+
+  it("si se corta al abrir, repetir no abre dos veces la misma parte", async () => {
+    const w = divided();
+    writeFileSync(join(w.dir, "falla-issue-23"), "");
+    const r = await w.nexa(...args);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("Ya quedaron abiertos: #22. ".trim());
+    rmSync(join(w.dir, "falla-issue-23"));
+    const again = await w.nexa("task", "open", "pagos");
+    expect(again.code).toBe(0);
+    expect(w.remoteTasks().split("\n").map((l) => l.split("/task/")[1])).toEqual(["22-registrar", "23-recordar", "24-reporte"]);
+  }, T);
+
+  it("con --no-open deja las specs, sin publicar; y no pisa un borrador ajeno", async () => {
+    const w = divided();
+    const other = w.draft("reporte", { "entrevista.md": "# mío" });
+    expect((await w.nexa(...args)).out).toContain('Ya existe un borrador con el nombre "reporte"');
+    rmSync(other, { recursive: true });
+    const r = await w.nexa(...args, "--no-open");
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("nexa task open pagos");
+    expect(w.calls("gh")).toEqual([]);
+    expect((await w.nexa("task", "open", "recordar")).out).toContain("Depende del borrador registrar");
+  }, T);
+});
+
+describe.concurrent("depender de otro PR", () => {
+  const dependent = (dep: string) => {
+    const w = world();
+    const wt = w.task(13, "aviso");
+    const file = join(wt, "specs/13-aviso/spec.md");
+    writeFileSync(file, readFileSync(file, "utf8").replace("## Problema", `## Depende de\n- ${dep}\n\n## Problema`));
+    w.git(wt, "commit", "-qam", "docs(spec): depende");
+    w.behave("coder", WORKS);
+    w.behave("revisor", APPROVES);
+    const pr = (state: string, base = "main") => ({ number: 8, state, headRefName: "task/12-pago", headRefOid: "x", baseRefName: base, url: "https://github.com/yo/obra/pull/8" });
+    return { ...w, pr };
+  };
+
+  it("no empieza hasta que el PR del otro task está unido, y el PR lo dice", async () => {
+    const w = dependent("Task #12 — Pagar");
+    const blocked = async (text: string) => {
+      const r = await w.nexa("task", "run", "13");
+      expect(r.code).toBe(1);
+      expect(r.out).toContain(text);
+    };
+    await blocked("Córrelo primero: nexa task run 12");
+    writeFileSync(join(w.dir, "prs.json"), JSON.stringify([w.pr("OPEN")]));
+    await blocked("Únelo primero: https://github.com/yo/obra/pull/8");
+    writeFileSync(join(w.dir, "prs.json"), JSON.stringify([w.pr("MERGED", "develop")]));
+    await blocked("se unió a develop, no a main");
+    expect(w.calls("coder")).toEqual([]);
+    expect(w.history()[0]).toMatchObject({ tipo: "detenida", motivo: "depende de otro PR que falta unir" });
+
+    writeFileSync(join(w.dir, "prs.json"), JSON.stringify([w.pr("MERGED")]));
+    const r = await w.nexa("task", "run", "13");
+    expect(r.out).toContain("✓ ENTREGADO");
+    expect(readFileSync(join(w.dir, "pr.md"), "utf8")).toContain("🔗 Depende de: Task #12 — Pagar");
+  }, T);
+
+  it("un PR suelto también cuenta; si no se puede consultar, no empieza", async () => {
+    const w = dependent("PR #8");
+    expect((await w.nexa("task", "run", "13")).out).toMatch(/no pude comprobar si ya se unió .* no existe/);
+    writeFileSync(join(w.dir, "pr-8.json"), JSON.stringify(w.pr("MERGED")));
+    expect((await w.nexa("task", "run", "13")).code).toBe(0);
+  }, T);
+});
+
+describe.concurrent("lo último de la rama base", () => {
+  // Otra persona sube un commit a main.
+  const push = (w: ReturnType<typeof world>, file: string, text: string, branch = "main") => {
+    const other = join(w.dir, "otra");
+    if (!existsSync(other)) w.git(w.dir, "clone", "-q", "git@github.com:yo/obra.git", other);
+    w.git(other, "fetch", "-q");
+    w.git(other, "switch", "-q", branch);
+    writeFileSync(join(other, file), text);
+    w.git(other, "add", "-A");
+    w.git(other, "commit", "-qm", "feat: de otra persona");
+    w.git(other, "push", "-q");
+  };
+
+  it("task run programa sobre lo último de main", async () => {
+    const w = world();
+    w.task(13, "pago");
+    push(w, "nuevo.txt", "x");
+    w.behave("coder", `[ -f nuevo.txt ] || exit 3; ${WORKS}`);
+    w.behave("revisor", APPROVES);
+    const r = await w.nexa("task", "run", "13");
+    expect(r.out).toContain("Traje 1 commit de origin/main");
+    expect(r.out).toContain("✓ ENTREGADO");
+  }, T);
+
+  it("si choca, no deja la unión a medias: la hace el coder", async () => {
+    const w = world();
+    const wt = w.task(13, "pago");
+    writeFileSync(join(wt, "a.txt"), "mío\n");
+    w.git(wt, "add", "-A");
+    w.git(wt, "commit", "-qm", "feat: a");
+    push(w, "a.txt", "de otra persona\n");
+    w.behave("coder", `grep -q 'git merge origin/main' <<<"$PROMPT" || exit 3; [ -z "$(git status --porcelain)" ] || exit 4
+git merge -q origin/main; echo juntos > a.txt; git add -A; git commit -qm "chore: unir main"`);
+    w.behave("revisor", APPROVES);
+    const r = await w.nexa("task", "run", "13");
+    expect(r.out).toContain("los une el coder (a.txt)");
+    expect(r.out).toContain("✓ ENTREGADO en 1 intento");
+  }, T);
+
+  it("baja también lo que otra persona subió a la rama del task; si los dos avanzaron, no empieza", async () => {
+    const w = world();
+    const wt = w.task(13, "pago");
+    w.git(wt, "push", "-q", "-u", "origin", "task/13-pago");
+    push(w, "ajeno.txt", "x", "task/13-pago");
+    w.behave("coder", `[ -f ajeno.txt ] || exit 3; ${WORKS}`);
+    w.behave("revisor", APPROVES);
+    expect((await w.nexa("task", "run", "13")).out).toContain("✓ ENTREGADO");
+
+    w.git(join(w.dir, "otra"), "pull", "-q");
+    push(w, "ajeno.txt", "y", "task/13-pago");
+    w.git(wt, "commit", "-q", "--allow-empty", "-m", "chore: local");
+    const r = await w.nexa("task", "run", "13");
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("Júntalos con git pull");
+    expect(w.calls("coder")).toHaveLength(1);
+  }, T);
+
+  it("sin red no programa", async () => {
+    const w = world();
+    w.task(13, "pago");
+    writeFileSync(join(w.dir, "sin-red"), "");
+    const r = await w.nexa("task", "run", "13");
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("No pude bajar los últimos cambios de origin/main");
+    expect(w.calls("coder")).toEqual([]);
+  }, T);
+
+  it("la entrevista lee tu carpeta al día, sin tocar tu trabajo", async () => {
+    const w = world();
+    const chat = (slug: string) => w.nexa("task", "new", slug, "--chat");
+    push(w, "nuevo.txt", "x");
+    writeFileSync(join(w.repo, "mio.txt"), "mío");
+    expect((await chat("uno")).out).toContain("Bajé 1 commit de origin/main a tu carpeta");
+    expect(existsSync(join(w.repo, "nuevo.txt"))).toBe(true);
+
+    push(w, "mio.txt", "de otra persona"); // choca con tu archivo sin commit
+    const clash = await chat("dos");
+    expect(clash.code).toBe(0);
+    expect(clash.out).toContain("no los pude bajar");
+    expect(readFileSync(join(w.repo, "mio.txt"), "utf8")).toBe("mío");
+
+    w.git(w.repo, "switch", "-qc", "otra-rama");
+    expect((await chat("tres")).out).toContain("está en la rama otra-rama, 1 commit atrás de origin/main");
+    writeFileSync(join(w.dir, "sin-red"), "");
+    const offline = await chat("cuatro");
+    expect(offline.code).toBe(0);
+    expect(offline.out).toContain("puede ser viejo");
   }, T);
 });
 

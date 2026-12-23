@@ -29,7 +29,7 @@ describe("prompts reales", () => {
   it("planner se rellena con idea y archivo_entrevista", () => {
     const p = renderPrompt("planner", {
       idea: "agregar marcador",
-      archivo_entrevista: ".nexa/drafts/x/entrevista.md",
+      archivo_entrevista: ".nexa/drafts/x/entrevista.md", division: "",
       perfil: profileSection("dev"),
       regla_navegador: plannerBrowserRule(),
       cierre: terminalClosing(".nexa/drafts/x/entrevista.md"),
@@ -43,7 +43,7 @@ describe("prompts reales", () => {
     const file = "/repo/.nexa/drafts/agregar-marcador/entrevista.md";
     const p = renderPrompt("planner", {
       idea: "agregar marcador",
-      archivo_entrevista: file,
+      archivo_entrevista: file, division: "",
       perfil: profileSection("dev"),
       regla_navegador: plannerBrowserRule(),
       cierre: chatClosing(file, "agregar-marcador", "agregar marcador"),
@@ -59,7 +59,7 @@ describe("prompts reales", () => {
   });
 
   it("con profile: product, la entrevista habla de la tarea y no del código", () => {
-    const vars = (perfil: string) => ({ idea: "x", archivo_entrevista: "e.md", perfil, regla_navegador: plannerBrowserRule(), cierre: "" });
+    const vars = (perfil: string) => ({ idea: "x", archivo_entrevista: "e.md", division: "", perfil, regla_navegador: plannerBrowserRule(), cierre: "" });
     const dev = renderPrompt("planner", vars(profileSection("dev")));
     const product = renderPrompt("planner", vars(profileSection("product")));
     // dev: la guía de siempre, sin la sección ni líneas de más.
@@ -71,7 +71,7 @@ describe("prompts reales", () => {
     expect(product).toContain(`anótalo en "Decisiones tomadas" con la marca "${UNCONFIRMED}"`);
     expect(product.indexOf("## Con quién hablas")).toBeLessThan(product.indexOf("## Cómo entrevistar"));
     expect(product).toContain("ni se los menciones.\n\n## Cómo entrevistar");
-    const edit = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_spec: "s.md", perfil: profileSection("product"), regla_navegador: plannerBrowserRule(), cierre: editClosing("e.md") });
+    const edit = renderPrompt("planner-edit", { archivo_entrevista: "e.md", division: "", archivo_spec: "s.md", perfil: profileSection("product"), regla_navegador: plannerBrowserRule(), cierre: editClosing("e.md") });
     expect(edit.indexOf("## Con quién hablas")).toBeLessThan(edit.indexOf("## Cómo platicar"));
   });
 
@@ -79,7 +79,7 @@ describe("prompts reales", () => {
     const writer = (regla_perfil: string) =>
       renderPrompt("spec-writer", {
         archivo_entrevista: "e.md",
-        archivo_spec: "s.md",
+        archivo_spec: "s.md", contexto: "",
         formato_spec: specFormatDescription(),
         reglas_navegador: specWriterBrowserRules(),
         regla_perfil,
@@ -106,7 +106,7 @@ describe("prompts reales", () => {
   it("spec-writer incluye el formato generado desde las reglas de check-spec", () => {
     const p = renderPrompt("spec-writer", {
       archivo_entrevista: "e.md",
-      archivo_spec: "s.md",
+      archivo_spec: "s.md", contexto: "",
       formato_spec: specFormatDescription(),
       reglas_navegador: specWriterBrowserRules(),
       regla_perfil: "",
@@ -119,7 +119,7 @@ describe("prompts reales", () => {
   it("sin pruebas de navegador, lo visual va a revisión manual; con ellas, es un criterio", () => {
     const vars = (e2e?: string) => ({
       archivo_entrevista: "e.md",
-      archivo_spec: "s.md",
+      archivo_spec: "s.md", contexto: "",
       formato_spec: specFormatDescription(e2e),
       reglas_navegador: specWriterBrowserRules(e2e),
       regla_perfil: "",
@@ -132,7 +132,7 @@ describe("prompts reales", () => {
     expect(con).toContain("`npm run e2e`");
     expect(con).toMatch(/es un \*\*criterio\*\*/);
 
-    expect(renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", perfil: "", regla_navegador: plannerBrowserRule("npm run e2e"), cierre: "" })).toContain(
+    expect(renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", division: "", perfil: "", regla_navegador: plannerBrowserRule("npm run e2e"), cierre: "" })).toContain(
       "**pruebas de navegador**",
     );
   });
@@ -188,7 +188,7 @@ describe("prompts reales", () => {
 
 describe("prompt planner-edit", () => {
   it("se rellena con la entrevista y la spec", () => {
-    const p = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_spec: "s.md", perfil: "", regla_navegador: plannerBrowserRule(), cierre: editClosing("e.md") });
+    const p = renderPrompt("planner-edit", { archivo_entrevista: "e.md", division: "", archivo_spec: "s.md", perfil: "", regla_navegador: plannerBrowserRule(), cierre: editClosing("e.md") });
     expect(p).toContain("`e.md`");
     expect(p).toContain("`s.md`");
     expect(p).not.toMatch(/\{\{\w+\}\}/);
@@ -198,13 +198,13 @@ describe("prompt planner-edit", () => {
 describe("reglas de la spec: criterios, pruebas y supuestos", () => {
   const writer = renderPrompt("spec-writer", {
     archivo_entrevista: "e.md",
-    archivo_spec: "s.md",
+    archivo_spec: "s.md", contexto: "",
     formato_spec: specFormatDescription("npm run e2e"),
     reglas_navegador: specWriterBrowserRules("npm run e2e"),
     regla_perfil: "",
     correcciones: "",
   });
-  const planner = renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", perfil: "", regla_navegador: plannerBrowserRule(), cierre: "" });
+  const planner = renderPrompt("planner", { idea: "x", archivo_entrevista: "e.md", division: "", perfil: "", regla_navegador: plannerBrowserRule(), cierre: "" });
 
   it("el redactor: un criterio por comportamiento, en la prueba más barata", () => {
     expect(writer).toContain("**uno por cada comportamiento**");

@@ -25,13 +25,13 @@ Necesitas llegar a tener claro:
 4. **Qué NO entra**: lo que se deja fuera de este encargo.
 5. **Qué archivos se tocan**, si el proyecto ya tiene código.
 
-Si la idea es demasiado grande para un solo encargo, dilo y propón partirla; anota en el resumen cuál parte se hará ahora.
+6. **De qué depende**: si necesita algo que todavía no está en la rama principal (otro task, el PR o MR de alguien), pide su número. Solo cuenta si este encargo no puede funcionar sin eso; tocar los mismos archivos no es una dependencia. Si no hay señales de que dependa de algo, no lo preguntes.
 
-## Al terminar
+{{division}}## Al terminar
 
 Antes de cerrar, resume lo que va a hacer, sus casos especiales y lo que queda fuera. Si dos decisiones se contradicen, dilo y pregunta cuál se queda. No pongas en el resumen contraseñas, llaves ni datos personales reales: queda en git.
 
-Cuando la persona confirme que el alcance está claro, escribe el resumen en este archivo (y no modifiques ningún otro):
+Cuando la persona confirme que el alcance está claro, escribe el resumen en este archivo (y no modifiques ningún otro, salvo los de las partes si lo dividiste):
 
 `{{archivo_entrevista}}`
 
@@ -46,6 +46,8 @@ Con esta estructura:
 ## Cómo sabremos que funciona
 (resultados que una persona notaría, en sus palabras: sin archivos de prueba ni herramientas; aparte, lo que sea solo "revisión manual")
 ## Fuera de alcance
+## Depende de
+(otro trabajo que debe estar unido a la rama principal antes de programar este: "- Task #12", "- MR !45" o "- PR #45", uno por renglón; si no hay, "Ninguna")
 ## Archivos relevantes
 (ruta y por qué es relevante; "ninguno" si el proyecto no tiene código aún)
 ## Decisiones tomadas

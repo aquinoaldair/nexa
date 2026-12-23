@@ -7,6 +7,7 @@ description: Corre un task de nexa de punta a punta. El coder programa, nexa rev
 # Correr un task de nexa
 
 `nexa task run <número>` hace todo el ciclo:
+- comprueba que ya esté unido lo que el task necesita, y trae lo último de la rama principal;
 - el coder programa en el worktree del task;
 - nexa corre el control de calidad, y el revisor compara el cambio contra la spec;
 - si algo falla, corrige hasta 5 veces;
@@ -33,6 +34,7 @@ description: Corre un task de nexa de punta a punta. El coder programa, nexa rev
 4. **Al terminar**, lee el final de la salida y cuéntale al usuario en pocas líneas qué pasó:
    - **`✓ ENTREGADO en N intentos · <link>`:** dale el link del PR y cuántos intentos usó. Cuéntale también las notas que siguen (si se actualizó un PR que ya existía, qué no se comprobó, si faltan capturas, qué le toca revisar): no digas que todo pasó si algo no se comprobó. El usuario lo revisa y lo une. Ahí terminas: no esperes el pipeline.
    - **`✗ Se agotaron los 5 intentos`:** dile qué falló al final y lo que nexa propone. Lo que falló está en `.nexa/run/ultimo-reporte.md`, dentro del worktree.
+   - **`necesita algo que todavía no está en main` (⛔):** nexa no empezó, porque el task depende de otro PR. Dile cuál es, con su link, y qué falta (unirlo, o correr antes ese otro task). No esperes, no lo repitas solo, no unas ese PR, no corras el otro task sin que te lo pida, ni quites la dependencia.
    - **Cambios sin commit en el worktree, o una rama que no es la del task:** nexa no empezó. Dile qué archivos o qué rama son y deja que él decida: no hagas commit, no los muevas, no los descartes ni cambies de rama por tu cuenta.
    - **El código está revisado y subido, pero no se pudo abrir el PR:** no vuelvas a correr el task. Dale el comando `nexa task submit` que imprime nexa.
    - **El PR del task ya se unió o se cerró:** nexa no empezó. Si quiere otro cambio, es un task nuevo (`/nexa-new`).

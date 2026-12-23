@@ -1,5 +1,6 @@
 // `nexa task new "<idea>"`: de una idea a una spec aprobada por check-spec.
 //
+//   0. al día       baja lo último de la rama base a tu carpeta, si se puede sin tocar tu trabajo
 //   1. borrador     .nexa/drafts/<slug>/  (y .nexa/ en .gitignore)
 //   2. entrevista   planner, INTERACTIVO: platica contigo y escribe entrevista.md
 //   3. redactor    spec_writer, HEADLESS: lee la entrevista y escribe spec.md
@@ -9,6 +10,8 @@
 //   5. resumen
 //   6. abrirlo       corre `nexa task open` (con --no-open solo deja el borrador). No pregunta: si la
 //                    spec necesita un ajuste, se hace después con `nexa task edit <número>`
+//
+// Si en la entrevista el trabajo se dividió en partes, 3 a 6 se hacen por cada una: ver task-parts.ts.
 //
 // La IA solo aparece en 2, 3 y la comparación. Todo lo demás es código de nexa, siempre igual.
 
@@ -30,9 +33,13 @@ import { gitChanges } from "../tasks/git.js";
 import { recordEvent, type SpecLog } from "../tasks/history.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { rememberProject } from "../tasks/projects.js";
-import { CHAT_PREFACE, chatClosing, terminalClosing } from "../tasks/interview.js";
+import { CHAT_PREFACE, chatClosing, divisionGuide, terminalClosing } from "../tasks/interview.js";
 import { profileSection, specWriterProfileRule } from "../tasks/profile.js";
+import { pullBase } from "../tasks/base.js";
+import { copyDependencies, HOW_TO_WRITE, parseDependencies } from "../tasks/depends.js";
+import { discardParts, hasParts } from "../tasks/parts.js";
 import { runTaskOpen } from "./task-open.js";
+import { runParts } from "./task-parts.js";
 
 const MAX_CORRECTIONS = 2; // 1 intento + 2 correcciones = 3 en total
 const MAX_FIXES = 2; // correcciones cuando la spec no dice lo que se acordó
@@ -53,11 +60,14 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
   // --- 1. Preparar el borrador ---
   const root = findRepoRoot();
   if (!root) throw new NexaError("No estás dentro de un repo git. nexa trabaja con ramas y PRs: corre `git init` primero.");
-  const config = loadConfig();
+  let config = loadConfig();
 
   const slug = opts.slug ? slugify(opts.slug) : slugify(idea);
   if (!slug) throw new NexaError("No pude sacar un nombre de la idea. Usa --slug <nombre>.");
   const draft = draftPaths(root, slug);
+
+  // La entrevista y la spec se hacen leyendo tu carpeta: que no sea código viejo.
+  if (pullBase(root, config.base_branch)) config = loadConfig();
 
   if (ensureGitignored(root)) console.log("+ Agregué .nexa/ a tu .gitignore (los borradores no se suben a git)");
 
@@ -74,13 +84,13 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
     return;
   }
   if (opts.reuseInterview) {
-    if (!hasContent(draft.interview)) {
+    if (!hasContent(draft.interview) && !hasParts(draft)) {
       throw new NexaError(`--reuse-interview: no existe ${draft.rel.interview}. Corre "nexa task new" sin esa opción.`);
     }
     console.log(`= Reutilizando la entrevista de ${draft.rel.interview}`);
   } else {
     // Un borrador sin resumen ni spec es una entrevista que no terminó: no hay nada que perder.
-    const abandoned = !hasContent(draft.interview) && !existsSync(draft.spec);
+    const abandoned = !hasContent(draft.interview) && !existsSync(draft.spec) && !hasParts(draft);
     if (existsSync(draft.dir) && !abandoned) {
       if (!opts.force) {
         throw new NexaError(
@@ -93,6 +103,7 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
         );
       }
     }
+    discardParts(root, draft);
     rmSync(draft.dir, { recursive: true, force: true });
     mkdirSync(draft.dir, { recursive: true });
 
@@ -105,6 +116,9 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
     // --- 2. Entrevista (interactiva) ---
     await interview(config, root, idea, draft);
   }
+
+  // --- Si se dividió, una spec y un task por parte ---
+  if (hasParts(draft)) return runParts(config, root, draft, opts.open, idea);
 
   // --- 3 y 4. Redactor + check-spec, con correcciones ---
   const result = await drawSpec(config, root, draft);
@@ -139,6 +153,7 @@ function printChatGuide(config: ReturnType<typeof loadConfig>, idea: string, dra
   const guide = renderPrompt("planner", {
     idea,
     archivo_entrevista: draft.interview,
+    division: divisionGuide(draft.interview),
     perfil: profileSection(config.profile),
     regla_navegador: plannerBrowserRule(config.commands.e2e),
     cierre: chatClosing(draft.interview, draft.slug, idea, config.profile, open),
@@ -150,6 +165,7 @@ function printChatGuide(config: ReturnType<typeof loadConfig>, idea: string, dra
 function printContinueGuide(config: ReturnType<typeof loadConfig>, idea: string, draft: DraftPaths, open: boolean) {
   const guide = renderPrompt("planner-edit", {
     archivo_entrevista: draft.interview,
+    division: divisionGuide(draft.interview),
     archivo_spec: draft.spec,
     perfil: profileSection(config.profile),
     regla_navegador: plannerBrowserRule(config.commands.e2e),
@@ -168,13 +184,14 @@ async function interview(config: ReturnType<typeof loadConfig>, root: string, id
   const prompt = renderPrompt("planner", {
     idea,
     archivo_entrevista: draft.rel.interview,
+    division: divisionGuide(draft.rel.interview),
     perfil: profileSection(config.profile),
     regla_navegador: plannerBrowserRule(config.commands.e2e),
     cierre: terminalClosing(draft.rel.interview),
   });
   const r = await runAgent(config, "planner", prompt, { mode: "interactive", cwd: root });
 
-  if (!hasContent(draft.interview)) {
+  if (!hasContent(draft.interview) && !hasParts(draft)) {
     throw new NexaError(
       `La entrevista terminó (código ${r.exitCode}) sin escribir ${draft.rel.interview}.\n` +
         "  Vuelve a correr el comando y, al final de la plática, confirma que el alcance está claro.",
@@ -185,13 +202,19 @@ async function interview(config: ReturnType<typeof loadConfig>, root: string, id
 
 // root: la carpeta donde trabaja el redactor (tu proyecto, o el worktree de un task abierto).
 // Al terminar, bien o mal, deja en el historial cuántas correcciones hicieron falta y por qué.
-export async function drawSpec(config: ReturnType<typeof loadConfig>, root: string, draft: DraftPaths): Promise<CheckResult> {
+// context: lo que el redactor debe saber además del resumen (las otras partes de un trabajo dividido).
+export async function drawSpec(config: ReturnType<typeof loadConfig>, root: string, draft: DraftPaths, context = ""): Promise<CheckResult> {
+  // Una dependencia que no se entiende se perdería en silencio: se corrige antes de escribir nada.
+  const unclear = hasContent(draft.interview) ? parseDependencies(readFileSync(draft.interview, "utf8")).problems : [];
+  if (unclear.length) {
+    throw new NexaError(`No entiendo de qué depende este task, según ${draft.rel.interview}: "${unclear[0]}".\n  ${HOW_TO_WRITE}, en su sección "Depende de", y repite el comando.`);
+  }
   const main = mainRepoRoot(root);
   rememberProject(main);
   const started = Date.now();
   const log: SpecLog = { resultado: "error", formato: 0, comparada: false, faltan: 0, contradicen: 0, agregados: 0, diferencias: [] };
   try {
-    const result = await writeSpec(config, root, draft, log);
+    const result = await writeSpec(config, root, draft, log, context);
     log.resultado = "aprobada";
     return result;
   } finally {
@@ -199,7 +222,7 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
   }
 }
 
-async function writeSpec(config: ReturnType<typeof loadConfig>, root: string, draft: DraftPaths, log: SpecLog): Promise<CheckResult> {
+async function writeSpec(config: ReturnType<typeof loadConfig>, root: string, draft: DraftPaths, log: SpecLog, context: string): Promise<CheckResult> {
   const agent = config.roles.spec_writer.agent;
   let corrections = "";
   let last: CheckResult | null = null;
@@ -226,6 +249,7 @@ async function writeSpec(config: ReturnType<typeof loadConfig>, root: string, dr
       formato_spec: specFormatDescription(config.commands.e2e),
       reglas_navegador: specWriterBrowserRules(config.commands.e2e),
       regla_perfil: specWriterProfileRule(config.profile),
+      contexto: context,
       correcciones: corrections,
     });
 
@@ -252,6 +276,11 @@ async function writeSpec(config: ReturnType<typeof loadConfig>, root: string, dr
       console.log(`  ✗ no escribió ${draft.rel.spec}: ahí sigue la spec anterior`);
       log.formato++;
       continue;
+    }
+
+    // De qué depende lo copia nexa de la entrevista: no lo redacta la IA.
+    if (hasContent(draft.interview)) {
+      writeFileSync(draft.spec, copyDependencies(readFileSync(draft.interview, "utf8"), readFileSync(draft.spec, "utf8")));
     }
 
     last = checkSpec(readFileSync(draft.spec, "utf8"), { e2e: config.commands.e2e });

@@ -28,6 +28,7 @@ La persona que redacta puede hacer esto; cuéntalo como `cubierto` y no lo ponga
 - quitar una prueba innecesaria o una revisión manual, si lo dice en "Supuestos";
 - agregar la sección "Capturas", contexto del código o detalles técnicos que no cambian lo que se nota;
 - resolver una duda abierta o un punto ambiguo con una decisión razonable, si está en "Supuestos";
+- dejar "Depende de" y "División" como están: las copia nexa de la entrevista;
 - omitir una ruta que no existe, o contexto e historia de la plática que no piden nada.
 
 Ante la duda, si quien programe con la spec haría lo acordado, está `cubierto`.

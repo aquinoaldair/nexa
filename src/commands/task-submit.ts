@@ -28,6 +28,7 @@ import { pickPr } from "../tasks/clean.js";
 import { editBlocker } from "../tasks/edit.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
 import { gitChanges, newChanges } from "../tasks/git.js";
+import { divisionOf, parseDependencies } from "../tasks/depends.js";
 import { dependencyNotice, usesDocker } from "../tasks/deps-notice.js";
 import { CAPTURES_DIR, readCaptures } from "../tasks/captures.js";
 import { recordEvent } from "../tasks/history.js";
@@ -229,7 +230,8 @@ async function publishPr(ctx: TaskContext, check: CheckVerdict, evaluation: Pass
   const repoUrl = forge.repoUrl();
   const subjects = git("log", "--no-merges", "--format=%s", `origin/${config.base_branch}..${sha}`).split("\n").filter(Boolean);
   const title = prTitle(subjects, spec.title!);
-  const parsedSpec = parseSpec(readFileSync(join(root, specRel), "utf8"));
+  const specText = readFileSync(join(root, specRel), "utf8");
+  const parsedSpec = parseSpec(specText);
   const manual = manualChecks(parsedSpec);
   // Las capturas solo cuentan si la spec las pide y hay pruebas de navegador para tomarlas.
   const captures = captureRequests(parsedSpec).length && config.commands.e2e ? uploadCaptures(root, forge, sha) : undefined;
@@ -243,6 +245,8 @@ async function publishPr(ctx: TaskContext, check: CheckVerdict, evaluation: Pass
     checks: check.checks,
     manualChecks: manual,
     dependencyNotice: deps,
+    division: divisionOf(specText),
+    dependsOn: parseDependencies(specText).deps.map((d) => d.text),
     captures,
   });
 

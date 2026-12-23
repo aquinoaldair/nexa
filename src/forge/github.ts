@@ -4,6 +4,17 @@ import { NexaError } from "../errors.js";
 import { issueNumberFromUrl } from "../tasks/names.js";
 import type { Cli, Forge, ForgePr, PrDates } from "./types.js";
 
+interface GhPr {
+  number: number;
+  state: ForgePr["state"];
+  headRefName: string;
+  headRefOid: string;
+  baseRefName: string;
+  url: string;
+}
+const GH_PR_FIELDS = "number,state,headRefName,headRefOid,baseRefName,url";
+const toPr = (p: GhPr): ForgePr => ({ number: p.number, state: p.state, branch: p.headRefName, headSha: p.headRefOid, url: p.url, base: p.baseRefName });
+
 export function github(gh: Cli): Forge {
   const tryGh = (args: string[], input?: string) => {
     try {
@@ -43,6 +54,11 @@ export function github(gh: Cli): Forge {
         .filter((p) => branches.includes(p.headRefName))
         .map((p) => ({ number: p.number, state: p.state, branch: p.headRefName, headSha: p.headRefOid, url: p.url }));
     },
+    taskPrs(task) {
+      const found = JSON.parse(gh(["pr", "list", "--state", "all", "--limit", "500", "--json", GH_PR_FIELDS])) as GhPr[];
+      return found.filter((p) => p.headRefName.startsWith(`task/${task}-`)).map(toPr);
+    },
+    pullRequest: (number) => toPr(JSON.parse(gh(["pr", "view", String(number), "--json", GH_PR_FIELDS])) as GhPr),
     prDates(numbers) {
       if (!numbers.length) return [];
       const all = JSON.parse(gh(["pr", "list", "--state", "all", "--limit", "500", "--json", "number,state,createdAt,mergedAt"])) as PrDates[];

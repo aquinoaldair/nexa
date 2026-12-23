@@ -134,6 +134,14 @@ describe("GitLab (glab api)", () => {
     expect(calls[0]!.args.at(-1)).toBe(`${project}/merge_requests?state=all&per_page=100&source_branch=task%2F1-a`);
   });
 
+  it("los MRs de un task salen de su issue, sin los que solo lo mencionan", () => {
+    const mr = (iid: number, source_branch: string) => ({ iid, state: "merged", source_branch, target_branch: "main", sha: "s", web_url: "w" });
+    const { cli, calls } = fakeCli(() => JSON.stringify([mr(6, "task/5-a"), mr(7, "task/6-b"), mr(8, "task/50-c")]));
+    expect(gitlab(cli, remote).taskPrs(5)).toEqual([{ number: 6, state: "MERGED", branch: "task/5-a", headSha: "s", url: "w", base: "main" }]);
+    expect(calls[0]!.args.at(-1)).toBe(`${project}/issues/5/related_merge_requests?per_page=100`);
+    expect(gitlab(fakeCli(() => JSON.stringify(mr(45, "x"))).cli, remote).pullRequest(45)).toMatchObject({ number: 45, base: "main" });
+  });
+
   it("cuándo se abrieron y se unieron los MRs pedidos, en una sola consulta", () => {
     const { cli, calls } = fakeCli(() => JSON.stringify([{ iid: 5, state: "merged", created_at: "a", merged_at: "b" }]));
     expect(gitlab(cli, remote).prDates([5, 6])).toEqual([{ number: 5, state: "MERGED", createdAt: "a", mergedAt: "b" }]);

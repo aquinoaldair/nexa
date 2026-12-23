@@ -1,5 +1,7 @@
 // `nexa task run <número>`: todo el ciclo con IA, coordinado por nexa:
 //
+//   antes de empezar: ¿ya se unió lo que este task necesita? y traer lo último de la rama base
+//
 //   por cada intento (máximo 5):
 //     1. El coder programa en el worktree (sesión nueva, llave "full", con límite de tiempo)
 //     2. ¿Tocó la spec?            → se detiene en seco (el contrato solo lo cambias tú)
@@ -30,6 +32,8 @@ import { feedbackFromCheck, feedbackFromLeftovers, feedbackFromReview, feedbackF
 import { firstLine, INTERRUPTED, nexaVersion, parseNumstat, recordAttempt, recordEvent, type AttemptEntry, type DiffStats } from "../tasks/history.js";
 import { branchProblem, ensureWorktree, mainRoot, taskNumber } from "../tasks/find-worktree.js";
 import { checkLeftovers, noteLeftovers } from "../tasks/leftovers.js";
+import { updateWorktree } from "../tasks/base.js";
+import { dependencyProblem, HOW_TO_WRITE, parseDependencies } from "../tasks/depends.js";
 import { lockTask } from "../tasks/lock.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { rememberProject } from "../tasks/projects.js";
@@ -106,21 +110,28 @@ async function runLocked(number: number, progress: Progress, onClose: (fn: () =>
   // Si lo abrió alguien con profile: product, todavía no tiene worktree: se crea aquí, desde su rama.
   const root = ensureWorktree(number);
   progress.step = "la spec o la configuración";
-  const ctx = taskContext(root);
+  let ctx = taskContext(root);
   progress.step = "el PR ya terminó, o no se pudo consultar";
   // ¿El task sigue vivo? Con su PR unido o cerrado, correrlo abriría otro que nadie pidió.
   const openPr = ensurePrAlive(ctx);
+  // ¿Ya está en la rama base lo que este task necesita? Se pregunta una vez; nexa no se queda esperando.
+  progress.step = "depende de otro PR que falta unir";
+  ensureDependencies(ctx);
   // Antes de tocar nada: lo que no tiene commit, ¿es tuyo o lo dejó el coder en una corrida anterior?
   progress.step = "cambios sin commit";
   const leftovers = checkLeftovers(root, number);
   onClose(() => noteLeftovers(root)); // desde aquí, lo que quede sin commit lo dejó esta corrida
+  // Programar sobre lo último de la rama base, no sobre lo que había al abrir el task.
+  progress.step = "no se pudo traer lo último de la rama base";
+  console.log(`Task #${number}: ${ctx.spec.title}`);
+  const toMerge = updateWorktree(root, ctx.branch, ctx.config.base_branch);
+  ctx = taskContext(root); // pudo cambiar la configuración o la spec
   progress.step = "setup falló";
   const { config } = ctx;
   const minutes = config.limits.coder_minutes;
   const coder = resolveRole(config, "coder");
   const coderEffort = appliedEffort(coder, "headless");
 
-  console.log(`Task #${number}: ${ctx.spec.title}`);
   console.log(`  Worktree: ${root}`);
   console.log(`  Coder:    ${roleLabel(config, "coder", "headless")} (hasta ${minutes} min por intento, máximo ${MAX_ATTEMPTS} intentos)`);
   if (openPr) console.log(`  · Ya tiene el ${prLabel(root, config.forge)} #${openPr.number} abierto: la entrega lo actualiza`);
@@ -191,7 +202,7 @@ async function runLocked(number: number, progress: Progress, onClose: (fn: () =>
   progress.step = "los servicios de Docker";
   const docker = acquireTaskServices(root, config.docker, String(number));
   try {
-    let feedback = leftovers.length ? feedbackFromLeftovers(leftovers) : "";
+    let feedback = [leftovers.length ? feedbackFromLeftovers(leftovers) : "", toMerge ?? ""].filter(Boolean).join("\n");
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       console.log(`\nIntento ${attempt}/${MAX_ATTEMPTS}`);
       progress.attempt = attempt;
@@ -307,6 +318,30 @@ async function runLocked(number: number, progress: Progress, onClose: (fn: () =>
   } finally {
     releaseTaskServices(root, config.docker, String(number));
   }
+}
+
+function ensureDependencies(ctx: TaskContext): void {
+  const { deps, problems } = parseDependencies(readFileSync(join(ctx.root, ctx.specRel), "utf8"));
+  if (problems.length) {
+    throw new NexaError(`No entiendo de qué depende el task #${ctx.number}: "${problems[0]}". No empecé.\n  ${HOW_TO_WRITE}, en "Depende de" de ${ctx.specRel}.`);
+  }
+  if (!deps.length) return;
+  const forge = openForge(ctx.root, ctx.config.forge);
+  const missing = deps.flatMap((d) => {
+    try {
+      return dependencyProblem(forge, ctx.config.base_branch, d) ?? [];
+    } catch (e) {
+      return `${d.text}: no pude comprobar si ya se unió (¿existe?). ${(e as Error).message.replace(/\s+/g, " ").slice(0, 200)}`;
+    }
+  });
+  if (missing.length) {
+    throw new NexaError(
+      `El task #${ctx.number} necesita algo que todavía no está en ${ctx.config.base_branch}. No empecé:\n` +
+        `${missing.map((m) => `    ⛔ ${m}`).join("\n")}\n` +
+        `  Cuando esté unido, vuelve a correr: nexa task run ${ctx.number}`,
+    );
+  }
+  console.log(`✓ Lo que necesita ya está en ${ctx.config.base_branch}: ${deps.map((d) => d.text).join("; ")}`);
 }
 
 // Los comandos tal como corren (con {docker} ya cambiado por el docker run), para que el coder los copie.

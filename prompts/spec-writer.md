@@ -14,7 +14,7 @@ No estuviste en la entrevista con la persona. Todo lo que se acordó está en es
 
 4. Al terminar, responde solo con una línea: `SPEC ESCRITO`.
 
-## Formato obligatorio
+{{contexto}}## Formato obligatorio
 
 {{formato_spec}}
 
@@ -31,6 +31,7 @@ No estuviste en la entrevista con la persona. Todo lo que se acordó está en es
 - No pidas pruebas que no hacen falta. Si el cambio es el contenido de un archivo (un nombre, una versión, una opción de configuración), el criterio se comprueba leyendo ese archivo: no pidas una prueba nueva que lo lea. Si el resumen pide una prueba así, no la incluyas y anótalo en "Supuestos".
 - No escribas criterios sobre las pruebas mismas ("existen pruebas nuevas en `tests/Unit`", "la suite pasa incluidas las nuevas"): nexa corre los comandos del proyecto (build, lint, pruebas) en cada intento, y una prueba solo hace falta si comprueba un comportamiento.
 {{reglas_navegador}}
+- No escribas las secciones "Depende de" ni "División": las pone nexa. Si el encargo depende de otro trabajo, ese código quizá todavía no está en el proyecto, pero estará cuando se programe este: descríbelo por lo que hace, no lo pongas como algo que falta ni pidas hacerlo aquí.
 - Un criterio por comportamiento. Si un "Entonces" necesita la palabra "y" para dos cosas distintas, probablemente son dos criterios.
 - En "Contexto del código" pon rutas reales desde la raíz del proyecto, con lo que hay en cada una que importa para el encargo.
 - Si algo quedó ambiguo, no preguntes: toma la opción más razonable y anótala en "Supuestos", para que la persona la vea y pueda corregirla.

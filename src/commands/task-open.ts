@@ -25,6 +25,8 @@ import { run } from "../exec.js";
 import { openCommanderTask } from "../commander/task.js";
 import { checkSpec } from "../spec/check.js";
 import { parseSpec } from "../spec/parse.js";
+import { dependencyWarning, openBlocker, parseDependencies } from "../tasks/depends.js";
+import { noteOpened } from "../tasks/parts.js";
 import { taskBranches } from "../tasks/clean.js";
 import { nexaVersion } from "../tasks/history.js";
 import { draftPaths, NEXA_DIR, type DraftPaths } from "../tasks/drafts.js";
@@ -57,7 +59,10 @@ export async function runTaskOpen(slug: string): Promise<number> {
   if (!check.ok) {
     throw new NexaError(`check-spec rechaza la spec (${check.errors.length} errores). Revísala con: nexa check-spec ${draft.rel.spec}`);
   }
+  const blocked = openBlocker(specText);
+  if (blocked) throw new NexaError(`${blocked}\n  No abrí nada.`);
   ok(`Spec aprobada por check-spec: ${check.title}`);
+  const waits = parseDependencies(specText).deps.map((d) => d.text);
 
   // ¿Dónde viven los issues y los PRs, y nexa tiene acceso? (GitHub o GitLab, por el remoto origin)
   const forge = openForge(root, config.forge);
@@ -98,7 +103,7 @@ export async function runTaskOpen(slug: string): Promise<number> {
 
     // ---------- La tarea en commander, si el proyecto la pide (nunca lanza) ----------
     const commanderNote = config.commander
-      ? await openCommanderTask(config.commander, parseSpec(specText), issueUrl, names.branch, nexaVersion())
+      ? await openCommanderTask(config.commander, parseSpec(specText), issueUrl, names.branch, nexaVersion(), console.log, dependencyWarning(specText))
       : null;
 
     // ---------- E. Link a la spec en el issue ----------
@@ -126,6 +131,7 @@ export async function runTaskOpen(slug: string): Promise<number> {
   }
 
   // ---------- F. Tirar el borrador ----------
+  noteOpened(root, slug, number, check.title!); // los borradores que dependían de este ya saben su número
   rmSync(draft.dir, { recursive: true, force: true });
   ok("Borrador eliminado (el task ya está abierto)");
 
@@ -133,12 +139,14 @@ export async function runTaskOpen(slug: string): Promise<number> {
     console.log(`\n✓ Task #${number} abierto: ${check.title}`);
     console.log(`  Issue: ${issueUrl}`);
     console.log(`  Rama:  ${names.branch}, con la spec (el worktree se crea en la máquina de quien lo programe)`);
+    if (waits.length) console.log(`  ⛔ Espera a que esté unido: ${waits.join("; ")}`);
     console.log(`  Siguiente: quien programa lo corre con nexa task run ${number}`);
     return number;
   }
 
   // ---------- G. Preparar el worktree ----------
-  const setupCmd = config.commands.setup;
+  // Si espera a otro PR no se prepara: task run lo hace al empezar, ya con el código de ese PR.
+  const setupCmd = waits.length ? undefined : config.commands.setup;
   let setupFailed = false;
   if (setupCmd) {
     console.log(`  · Preparando el worktree: ${setupCmd}`);
@@ -155,6 +163,11 @@ export async function runTaskOpen(slug: string): Promise<number> {
     console.log(`  Arregla lo que falló y, dentro del worktree, corre: nexa task setup`);
     console.log(`  Después: nexa task run ${number}`);
     process.exitCode = 1;
+    return number;
+  }
+  if (waits.length) {
+    console.log(`  ⛔ No lo ejecutes hasta que esté unido: ${waits.join("; ")}`);
+    console.log(`  Después: nexa task run ${number}   (nexa lo comprueba antes de empezar)`);
     return number;
   }
   console.log(`  Siguiente: nexa task run ${number}   (la IA programa, nexa revisa y abre el PR)`);

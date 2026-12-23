@@ -9,6 +9,28 @@
 import type { Profile } from "../config/schema.js";
 import { shellQuote } from "../project/coverage.js";
 
+// Cómo dividir un trabajo grande: la misma sección en la entrevista nueva y al retomarla.
+export function divisionGuide(interviewFile: string): string {
+  const dir = interviewFile.replace(/[^/]+$/, "partes/");
+  return `## Si el trabajo es grande, divídelo
+
+Divídelo cuando trae varias entregas que sirven por separado, o cuando juntaría más de unos 8 resultados que comprobar. Un cambio normal se queda en un solo encargo: no dividas por dividir.
+
+- **Por función, no por capa:** cada parte termina en algo que se puede probar y unir sola. "Registrar pagos" y "recordar pagos por correo", sí; "la base de datos" y "las pantallas", no.
+- **Dependencias solo de verdad:** una parte depende de otra si no puede funcionar sin ella. Si solo tocan los mismos archivos, no es una dependencia. Las que no dependen se pueden programar a la vez.
+- **Propón la división** con sus partes, el orden, qué depende de qué y por qué, y espera a que la persona la apruebe. Explícale que una parte que depende de otra no se programa hasta que el PR de la primera esté unido.
+- **Entrevista completa:** aclara todas las partes ahora. No habrá otra entrevista por parte.
+
+Si la persona aprueba la división, al terminar escribe:
+
+1. En \`${interviewFile}\`, el resumen general: el objetivo, la lista de partes y lo que queda fuera de todas.
+2. Un archivo por parte en \`${dir}\`, numerados desde 1 en el orden en que se harán: \`1-registrar-pagos.md\`, \`2-recordatorio-por-correo.md\`… Cada uno lleva la estructura completa del resumen y se entiende solo. En "Depende de", nombra las partes anteriores así: \`- Parte 1\`.
+
+Si ya no se divide, borra la carpeta \`${dir}\`.
+
+`;
+}
+
 export function terminalClosing(file: string): string {
   return `Después dile a la persona, textualmente:\n\n"Listo, el resumen quedó en ${file}. Cierra esta sesión (por ejemplo con /exit) para que nexa continúe."`;
 }
@@ -35,6 +57,9 @@ export function chatClosing(file: string, slug: string, idea: string, profile: P
       (product ? "crea el issue y sube la rama con la spec, para que lo tome quien programa." : "crea el issue, la rama y el worktree.") +
       " Tarda unos minutos: dale tiempo de sobra (en segundo plano, si puedes) y no lo cortes.",
     "",
+    "Si el trabajo se dividió en partes, el comando es el mismo: nexa escribe y revisa la spec de todas, y si todas quedan aprobadas abre un task por parte, en orden. " +
+      "Tarda unos minutos por parte. Al terminar, dile a la persona cuáles se pueden correr ya y cuáles esperan a que se una el PR de otra.",
+    "",
     (product
       ? "Al terminar, cuéntale a la persona, en palabras sencillas y sin tecnicismos, lo que nexa imprimió: el título, qué se va a comprobar (los criterios de aceptación), las advertencias si hay, y el número y el link del task."
       : "Al terminar, cuéntale a la persona lo que nexa imprimió: el título de la spec, sus criterios de aceptación, las advertencias si hay, y el número y el link del task.") +
@@ -60,6 +85,8 @@ function draftClosing(file: string, slug: string, idea: string, product: boolean
     `Al terminar, cuéntale a la persona${product ? ", en palabras sencillas y sin tecnicismos," : ""} lo que nexa imprimió: el título, los criterios de ` +
       "aceptación, las advertencias si hay, y dónde quedó la spec para que la lea. No escribas tú la spec ni la corrijas. " +
       "Si nexa la rechazó, dale el mensaje de nexa con la solución que trae.",
+    "",
+    "Si el trabajo se dividió en partes, el comando es el mismo y deja una spec por parte; el comando para abrirlo las abre todas, en orden.",
     "",
     `No abras el task por tu cuenta. Cuando la persona lo pida, se abre con \`nexa task open ${slug}\`. Si antes quiere ` +
       `cambiar algo, con \`nexa task edit ${slug} --no-open\`.`,

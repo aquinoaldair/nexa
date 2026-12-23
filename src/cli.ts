@@ -9,7 +9,7 @@ import { runCheckSpec } from "./commands/check-spec.js";
 import { runConfig } from "./commands/config.js";
 import { runInit } from "./commands/init.js";
 import { runTaskNew } from "./commands/task-new.js";
-import { runTaskOpen } from "./commands/task-open.js";
+import { runOpen } from "./commands/task-parts.js";
 import { runTaskCheck } from "./commands/task-check.js";
 import { runTaskSubmit } from "./commands/task-submit.js";
 import { runTaskRun } from "./commands/task-run.js";
@@ -84,11 +84,9 @@ task
 
 task
   .command("open")
-  .description("Abre el task de una spec aprobada: issue en GitHub o GitLab, rama, worktree y spec archivada")
+  .description("Abre el task de una spec aprobada (o todos, si el trabajo se dividió): issue en GitHub o GitLab, rama, worktree y spec archivada")
   .argument("<nombre>", "nombre del borrador (la carpeta dentro de .nexa/drafts/)")
-  .action(async (slug) => {
-    await runTaskOpen(slug);
-  });
+  .action((slug) => runOpen(slug));
 
 task
   .command("setup")

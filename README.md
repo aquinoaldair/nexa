@@ -26,6 +26,8 @@ nexa coordina agentes de IA para definir la spec, implementar el cambio, ejecuta
 Escribir código es solo una parte del desarrollo de software. nexa coordina todo el proceso, desde la definición del alcance hasta la revisión del código, integrándose con las herramientas que ya utiliza tu proyecto.
 
 - **Desarrollo basado en especificaciones.** Cada idea se convierte en una spec con criterios de aceptación claros antes de escribir código.
+- **Trabajos grandes, en partes.** Si una idea es muy grande, nexa propone dividirla en varios tasks, con su orden y sus dependencias, en una sola entrevista. Un task que depende de otro no se ejecuta hasta que su pull request esté unido.
+- **Siempre sobre código actual.** nexa trae los últimos cambios de la rama principal antes de planear y antes de programar.
 - **Validación automatizada.** nexa ejecuta los comandos de build, lint y pruebas configurados en tu proyecto.
 - **Revisión independiente.** Una sesión de IA independiente evalúa el cambio frente a la spec. Si detecta problemas, nexa solicita correcciones al agente de desarrollo.
 - **Entornos aislados.** Cada tarea cuenta con su propia rama y worktree. Con Docker, también dispone de una copia independiente de la base de datos, lo que permite ejecutar pruebas en paralelo sin afectar tu entorno de desarrollo.
@@ -67,7 +69,8 @@ Cada idea pasa por estos pasos:
 | Revisión de formato | `check-spec` revisa que la spec tenga todas sus partes, con reglas fijas, sin IA | automático |
 | Revisión de contenido | El **revisor** (IA, en una sesión nueva) compara la spec con lo que acordaste en la entrevista | automático |
 | Abrir el task | Con la spec aprobada: issue en GitHub o GitLab, rama y un `git worktree` aparte | automático |
-| Implementación | El **coder** (IA) programa y hace commits en el worktree | `nexa task run` o `/nexa-run` |
+| Preparación | Comprueba que esté unido [lo que el task necesita](docs/guia.md#dependencias) y trae lo último de la rama principal | `nexa task run` o `/nexa-run` |
+| Implementación | El **coder** (IA) programa y hace commits en el worktree | automático |
 | Verificación | `task check`: worktree limpio, commits, conflictos y pruebas, sin IA | automático |
 | Code review | El **revisor** (IA, en una sesión nueva) compara el cambio contra la spec | automático |
 | Pull Request | El PR, con el reporte de las verificaciones y, si el cambio se ve, [capturas](docs/guia.md#capturas) | automático |
@@ -188,6 +191,8 @@ O en la terminal:
 nexa task new "poder restar un gol cuando se marcó por error" --slug restar-goles
 #  → spec aprobada, issue #3, rama task/3-restar-goles, worktree en ../<repo>-tasks/3-restar-goles/
 ```
+
+Si el trabajo es grande, te propone [dividirlo en varios tasks](docs/guia.md#partes) y abre uno por parte.
 
 No te pregunta antes de abrirlo. Si quieres cambiar algo de la spec, `nexa task edit 3` la actualiza en su rama y en el issue. Si prefieres revisarla antes de abrir, usa `--no-open` y ábrelo después con `nexa task open restar-goles`.
 

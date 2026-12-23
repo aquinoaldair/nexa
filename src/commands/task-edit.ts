@@ -28,14 +28,21 @@ import { issueBody } from "../tasks/names.js";
 import { commanderLine } from "../commander/task.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { createTaskWorktree } from "../tasks/find-worktree.js";
-import { editClosing } from "../tasks/interview.js";
+import { divisionGuide, editClosing } from "../tasks/interview.js";
 import { profileSection } from "../tasks/profile.js";
+import { DIVISION_SECTION, divisionOf, setSection } from "../tasks/depends.js";
+import { pullBase } from "../tasks/base.js";
+import { hasParts, partsText } from "../tasks/parts.js";
+import { runParts } from "./task-parts.js";
 import { drawSpec, finishDraft, printPlan } from "./task-new.js";
 
 interface Options {
   sinEntrevista?: boolean;
   open: boolean; // false con --no-open: un borrador se queda sin abrir
 }
+
+const NO_DIVISION =
+  "Este task ya está abierto: no lo dividas. Si el cambio pide mucho más trabajo, propón dejarlo como un task nuevo.\n\n";
 
 type Config = ReturnType<typeof loadConfig>;
 
@@ -62,14 +69,17 @@ async function editDraft(config: Config, root: string, slug: string, opts: Optio
     );
   }
 
+  pullBase(root, config.base_branch); // la plática y la spec leen tu carpeta
   if (!opts.sinEntrevista) {
-    const changed = await editInterview(config, root, draft);
-    if (!changed && existsSync(draft.spec)) {
+    const partsBefore = partsText(draft);
+    const changed = await editInterview(config, root, draft, divisionGuide(draft.rel.interview));
+    if (!changed && partsText(draft) === partsBefore && existsSync(draft.spec)) {
       console.log("\nLa entrevista no cambió: la spec se queda como estaba.");
       return;
     }
   }
 
+  if (hasParts(draft)) return runParts(config, root, draft, opts.open);
   const result = await drawSpec(config, root, draft);
   await finishDraft(draft, result, opts.open);
 }
@@ -177,7 +187,8 @@ function changesIn(cwd: string, dir: string): boolean {
 }
 
 // La plática para cambiar lo acordado. Devuelve si el resumen cambió.
-async function editInterview(config: Config, cwd: string, draft: DraftPaths): Promise<boolean> {
+// division: cómo dividirlo, si todavía es un borrador; un task ya abierto no se divide.
+async function editInterview(config: Config, cwd: string, draft: DraftPaths, division = NO_DIVISION): Promise<boolean> {
   const before = readFileSync(draft.interview, "utf8");
   const agent = config.roles.planner.agent;
   console.log(`\n▶ Volvemos a la entrevista con ${agent}.`);
@@ -188,13 +199,20 @@ async function editInterview(config: Config, cwd: string, draft: DraftPaths): Pr
   const prompt = renderPrompt("planner-edit", {
     archivo_entrevista: draft.rel.interview,
     archivo_spec: draft.rel.spec,
+    division,
     perfil: profileSection(config.profile),
     regla_navegador: plannerBrowserRule(config.commands.e2e),
     cierre: editClosing(draft.rel.interview),
   });
   await runAgent(config, "planner", prompt, { mode: "interactive", cwd });
 
-  const after = existsSync(draft.interview) ? readFileSync(draft.interview, "utf8") : "";
+  let after = existsSync(draft.interview) ? readFileSync(draft.interview, "utf8") : "";
+  // Qué parte es de un trabajo dividido no se platica: si se perdió al reescribir el resumen, se repone.
+  const part = divisionOf(before);
+  if (part && after.trim() && !divisionOf(after)) {
+    after = setSection(after, DIVISION_SECTION, part);
+    writeFileSync(draft.interview, after);
+  }
   if (!after.trim()) {
     writeFileSync(draft.interview, before); // nunca perder lo acordado
     throw new NexaError(`La entrevista dejó vacío ${draft.rel.interview}; lo dejé como estaba.`);

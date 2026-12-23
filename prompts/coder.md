@@ -13,7 +13,7 @@ La spec completa, lo que se acordó y cómo se va a revisar, está en:
 ## Qué hacer
 
 1. Lee la spec completa, en especial "Criterios de aceptación" y "Fuera de alcance". Si junto a la spec hay un `entrevista.md`, léelo también para entender el contexto.
-2. Lee el código del proyecto que vas a tocar, para seguir su estilo.
+2. Lee el código del proyecto que vas a tocar, para seguir su estilo. El worktree trae lo último de la rama base, y la spec pudo escribirse antes: si una ruta o un nombre ya cambió, guíate por el código actual.
 3. Implementa exactamente lo que pide la spec. Nada de lo que está en "Fuera de alcance", y no cambies código que no haga falta.
 4. Si el proyecto tiene pruebas, escribe pruebas que comprueben **el comportamiento** de cada criterio ejecutando el código (una ruta, una función, un comando), con el número del task y el id del criterio en el nombre. Por ejemplo, una prueba llamada `#{{numero}} CA-1: …`. Los criterios se numeran por task, así que otros tasks también tienen un CA-1.
    - No escribas pruebas que lean los archivos del propio proyecto para buscar texto (por ejemplo `file_get_contents` de tu código, de `composer.json` o de `package.json`): no prueban que algo funcione y se rompen con cualquier cambio inocente. Si un criterio solo se comprueba leyendo el código o un archivo de configuración, no le escribas prueba: el revisor lo revisa leyendo el archivo. Si aun así la spec pide esa prueba de forma explícita, escríbela: la spec manda sobre esta regla.

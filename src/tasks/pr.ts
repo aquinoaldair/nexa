@@ -28,6 +28,8 @@ export interface PrBodyInput {
   checks: { name: string; ok: boolean; skipped?: boolean; detail: string }[];
   manualChecks?: string[]; // la "Revisión manual" de la spec: lo que solo una persona puede comprobar
   dependencyNotice?: string | null; // si el PR cambia dependencias: qué instalar después de unirlo
+  division?: string | null; // "Parte 2 de 3 de «pagos»"
+  dependsOn?: string[]; // lo que necesitaba tener unido
   captures?: PrCaptures; // solo si la spec pide capturas
 }
 
@@ -59,10 +61,12 @@ function capturesSection({ images, stale, failed = 0, notUploaded }: PrCaptures)
 // Celda de tabla en markdown: un solo renglón y sin romper columnas.
 const cell = (s: string) => s.replace(/\s+/g, " ").replace(/\|/g, "\\|").trim();
 
-export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [], dependencyNotice = null, captures }: PrBodyInput): string {
+export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [], dependencyNotice = null, division, dependsOn = [], captures }: PrBodyInput): string {
   const lines: string[] = [];
   lines.push(`Closes #${issue}`, "");
   lines.push(`📐 [Spec del task](${specUrl})`, "");
+  if (division) lines.push(`🧩 ${division}`, "");
+  if (dependsOn.length) lines.push(`🔗 Depende de: ${dependsOn.join("; ")}`, "");
   // Sin pruebas, el ✅ del revisor es una opinión: quien une el PR tiene que saberlo antes de unir.
   const notRun = (name: string) => checks.some((c) => c.name === name && c.skipped && c.ok);
   if (notRun("test")) {

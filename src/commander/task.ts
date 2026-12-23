@@ -43,12 +43,12 @@ function asId(v: number | string): number | null {
 }
 
 // Los argumentos de create-proyecto-tarea-tool, a partir de la spec. Lógica pura.
-export function taskArguments(spec: ParsedSpec, where: CommanderProject, issueUrl: string): Record<string, unknown> {
+export function taskArguments(spec: ParsedSpec, where: CommanderProject, issueUrl: string, warning: string | null = null): Record<string, unknown> {
   const section = (heading: string) => spec.sections.find((s) => s.key === normalizeHeading(heading))?.body.trim() ?? "";
   const outOfScope = section("Fuera de alcance");
   const args: Record<string, unknown> = {
     titulo: spec.title ?? "Task de nexa",
-    descripcion: [section("Problema"), `Issue: ${issueUrl}`].filter(Boolean).join("\n\n"),
+    descripcion: [warning ?? "", section("Problema"), `Issue: ${issueUrl}`].filter(Boolean).join("\n\n"),
     alcance: [section("Qué debe hacer"), outOfScope && `Fuera de alcance:\n${outOfScope}`].filter(Boolean).join("\n\n"),
     criterio_aceptacion: spec.criteria
       .map((c) => [`${c.id ? `${c.id} — ` : ""}${c.title}`, `- Dado ${c.dado ?? ""}`, `- Cuando ${c.cuando ?? ""}`, `- Entonces ${c.entonces ?? ""}`].join("\n"))
@@ -93,8 +93,9 @@ export async function createCommanderTask(
   spec: ParsedSpec,
   issueUrl: string,
   branch: string,
+  warning: string | null = null,
 ): Promise<{ task: CreatedTask | null; warning?: string }> {
-  const task = createdTask(await client.call(CREATE, taskArguments(spec, where, issueUrl)));
+  const task = createdTask(await client.call(CREATE, taskArguments(spec, where, issueUrl, warning)));
   if (!task) return { task: null, warning: "commander creó la tarea, pero no me dijo su número: vincula la rama a mano" };
   try {
     await client.call(UPDATE, { tarea_id: task.id, git_branch: branch });
@@ -113,6 +114,7 @@ export async function openCommanderTask(
   branch: string,
   clientVersion: string,
   log: (line: string) => void = console.log,
+  waits: string | null = null, // "⛔ No ejecutar hasta…", si depende de otro task
 ): Promise<string | null> {
   if (!settings.url) {
     log("  ⚠ Este proyecto crea tareas en commander, pero tu config personal no tiene commander.url: no creé la tarea.");
@@ -120,7 +122,7 @@ export async function openCommanderTask(
   }
   try {
     const client = await connectMcp(settings.url, clientVersion);
-    const { task, warning } = await createCommanderTask(client, settings, spec, issueUrl, branch);
+    const { task, warning } = await createCommanderTask(client, settings, spec, issueUrl, branch, waits);
     if (task) log(`  ✓ Tarea en commander: #${task.id}${task.url ? ` · ${task.url}` : ""}`);
     if (warning) log(`  ⚠ ${warning}`);
     if (!task) return null;

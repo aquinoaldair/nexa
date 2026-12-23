@@ -6,6 +6,7 @@
 //   worktree  ~/personal/marcador-demo-tasks/1-mostrar-quien-va-ganando/
 //   spec      specs/1-mostrar-quien-va-ganando/spec.md   (dentro de la rama)
 
+import { dependencyWarning } from "./depends.js";
 import { basename, dirname, join } from "node:path";
 
 export interface TaskNames {
@@ -45,5 +46,6 @@ export function issueBody(specText: string, specUrl?: string, extra?: string | n
   const where = specUrl
     ? `📐 Spec archivada en [${specUrl.split("/blob/")[1] ?? specUrl}](${specUrl}).`
     : "📐 La spec se está archivando en su rama…";
-  return `${specText.trim()}\n\n---\n${where}\n${extra ? `\n${extra}\n` : ""}\n_Creado con nexa._\n`;
+  const warning = dependencyWarning(specText);
+  return `${warning ? `> ${warning}\n\n` : ""}${specText.trim()}\n\n---\n${where}\n${extra ? `\n${extra}\n` : ""}\n_Creado con nexa._\n`;
 }

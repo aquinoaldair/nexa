@@ -12,6 +12,7 @@ export interface ForgePr {
   branch: string;
   headSha: string; // el último commit del PR
   url: string;
+  base?: string; // a qué rama va; solo en taskPrs y pullRequest
 }
 
 export interface PrDates {
@@ -32,6 +33,8 @@ export interface Forge {
   issueClosed(number: number): boolean | null; // null: no se pudo saber
   issueBody(number: number): string | null; // el texto del issue; null: no se pudo leer
   prs(branches: string[]): ForgePr[]; // los PRs de esas ramas, en cualquier estado
+  taskPrs(task: number): ForgePr[]; // los PRs de un task por su número, aunque su rama ya no exista
+  pullRequest(number: number): ForgePr; // uno por su número; lanza si no existe o no se pudo leer
   prDates(numbers: number[]): PrDates[]; // cuándo se abrieron y se unieron esos PRs
   updatePr(number: number, title: string, body: string): void;
   createPr(base: string, branch: string, title: string, body: string): string; // la URL del PR
