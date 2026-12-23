@@ -295,7 +295,7 @@ Después vincula la rama del task a la tarea y agrega al issue una línea con el
 |---|---|
 | Al abrir el task | Backlog |
 | Al empezar `nexa task run` | En progreso |
-| Al abrir o actualizar el PR (MR) | Revisión, con un comentario con el link del PR al abrirlo |
+| Al abrir o actualizar el PR (MR) | Revisión, con un comentario con el link del PR al abrirlo (y cuántas [capturas](#capturas) trae) |
 | Al limpiar con `nexa task clean` un task con el PR unido | Hecho, con un comentario con el link del PR |
 
 Para encontrar la tarea, nexa lee su número en la línea "📋 Tarea en commander" del issue, así que funciona aunque el task lo haya abierto otra persona. Antes de moverla confirma que la tarea tenga vinculada la rama del task; si no, no la toca. nexa no vigila GitHub ni GitLab: el paso a Hecho llega con `task clean`, que es lo que se corre después de unir.
@@ -462,6 +462,7 @@ Es el contrato del task, con encabezados en español:
 ## Contexto del código        (recomendada)
 ## Supuestos                  (recomendada)
 ## Revisión manual            (opcional)
+## Capturas                   (opcional, solo con pruebas de navegador)
 ```
 
 `nexa check-spec` rechaza una spec sin secciones obligatorias, sin criterios, o con un criterio sin `Dado`, `Cuando` o `Entonces`. También avisa de frases vagas en "Entonces", como "funciona correctamente". En [`examples/`](../examples/) hay una spec aprobada y uno rechazado.
@@ -486,6 +487,24 @@ Sin `e2e`, `check-spec` rechaza criterios como "abrir la página en el navegador
 
 El comando `e2e` es del proyecto: nexa solo lo corre. Debe **levantar la app con el código de la carpeta donde se corre** (el worktree del task, no tus contenedores) y salir con error si una prueba falla. `nexa init` lo detecta si usas Playwright o Cypress; si tienes un script `e2e` en `package.json`, usa ese.
 
+<a id="capturas"></a>
+
+**📸 Capturas en el PR.** Un cambio que se ve (un diseño, un estilo, una pantalla nueva) se revisa mejor viéndolo. Si el proyecto tiene `e2e`, el redactor agrega a la spec una sección **"Capturas"** con las pantallas que quien revise debe ver, sin que nadie lo pida:
+
+```markdown
+## Capturas
+- Página principal (`/`)
+- Menú abierto en `/dashboard`, solo en celular
+```
+
+- **El coder las toma** al final de cada intento, con las pruebas de navegador del proyecto: la app de prueba y sus datos, nunca datos reales. Si la viñeta no dice tamaño, en computadora (1280×800) y en celular (375×667), con la página completa. Las deja en `.nexa/capturas/` del worktree, fuera de git, y el script con el que las tomó no va en ningún commit.
+- **nexa las revisa:** solo sube imágenes PNG o JPEG de verdad (por su contenido, no por el nombre), de hasta 5 MB y como mucho 12. Cada intento empieza sin capturas, para que las del PR sean del último código.
+- **El PR las muestra arriba**, en "📸 Así se ve", antes de la tabla del revisor. En GitLab nexa las sube al proyecto, igual que si las arrastraras a la descripción. GitHub no permite subir imágenes a un PR por su API: el PR dice cuántas hay y que quedaron en el worktree.
+- **Nunca bloquean:** si el coder no dejó capturas o una no sube, nexa lo avisa y el PR se abre igual. Si se tomaron antes del último commit (por ejemplo, corregiste a mano y entregaste con `task submit`), el PR lo dice.
+- **En commander**, el comentario al abrir el MR dice cuántas trae: "MR abierto con 2 capturas: <link>". commander no guarda imágenes, así que se ven en el MR.
+
+Sin `e2e`, nadie en nexa abre la página: no hay capturas, y `check-spec` avisa si una spec las pide.
+
 Si el PR cambia dependencias (`composer.lock`, `package-lock.json`…), la lista empieza con lo que tienes que instalar en tu carpeta principal después de unirlo, por ejemplo `composer install` y `npm ci`. Al unir llega el código nuevo, pero no sus librerías. nexa solo pone los instaladores, nunca el `setup` completo: pasos como `cp .env.example .env` borrarían tu `.env` real.
 
 ### Qué crea nexa y dónde
@@ -499,6 +518,7 @@ mi-proyecto/
 │   ├── setup/  setup.json          ← log de setup y la huella de las dependencias (en cada worktree)
 │   ├── review/                     ← cambios preparados y formularios del revisor
 │   ├── run/                        ← salida de cada intento del coder
+│   ├── capturas/                   ← las capturas del PR, si la spec las pide (en cada worktree)
 │   └── historial.jsonl             ← una línea por intento de task run (en el repo principal)
 └── specs/<n>-<nombre>/             ← la spec archivada (en la rama del task)
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkSpec } from "./check.js";
-import { manualChecks, parseSpec } from "./parse.js";
+import { captureRequests, manualChecks, parseSpec } from "./parse.js";
 
 // Una spec completa y correcta. Cada test la modifica para romper UNA regla.
 const VALID = `# Mostrar el marcador durante la transmisión
@@ -226,5 +226,32 @@ describe("criteriaOverview", () => {
   it("una línea por criterio, con el id alineado y su título", async () => {
     const { criteriaOverview } = await import("./parse.js");
     expect(criteriaOverview(parseSpec(VALID))).toEqual(["CA-1  Sumar un gol al local", "CA-2  Restar un gol"]);
+  });
+});
+
+describe("checkSpec: capturas", () => {
+  const withCaptures = (body: string) => `${VALID}\n## Capturas\n${body}\n`;
+
+  it("lee una pantalla por viñeta", () => {
+    const spec = withCaptures("- Página principal (`/`)\n- Menú abierto en `/dashboard`, solo en celular");
+    expect(captureRequests(parseSpec(spec))).toEqual(["Página principal (`/`)", "Menú abierto en `/dashboard`, solo en celular"]);
+    expect(captureRequests(parseSpec(VALID))).toEqual([]);
+  });
+
+  it("con pruebas de navegador, no advierte nada", () => {
+    const r = checkSpec(withCaptures("- Página principal (`/`)"), { e2e: "npm run e2e" });
+    expect(r.ok).toBe(true);
+    expect(r.warnings.filter((w) => w.message.includes("Capturas"))).toEqual([]);
+  });
+
+  it("sin pruebas de navegador, avisa que nadie las va a tomar (pero no rechaza la spec)", () => {
+    const r = checkSpec(withCaptures("- Página principal (`/`)"));
+    expect(r.ok).toBe(true);
+    expect(r.warnings.map((w) => w.message).join("\n")).toMatch(/Capturas.*nadie va a tomar/);
+  });
+
+  it("una sección sin viñetas se advierte", () => {
+    const r = checkSpec(withCaptures("La página principal."), { e2e: "npm run e2e" });
+    expect(r.warnings.map((w) => w.message).join("\n")).toMatch(/no tiene viñetas/);
   });
 });

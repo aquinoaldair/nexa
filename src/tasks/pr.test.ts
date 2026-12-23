@@ -102,4 +102,46 @@ describe("prBody", () => {
     const sinManual = prBody({ issue: 1, specUrl: "u", sha: "s", review: ev, checks: e2eOff, dependencyNotice: "Deps" });
     expect(sinManual).not.toContain("Con pruebas de navegador");
   });
+
+  describe("capturas", () => {
+    const base = { issue: 1, specUrl: "u", sha: "8346741abcdef", review: ev, checks: [] };
+
+    it("sin capturas en la spec, no hay sección", () => {
+      expect(body).not.toContain("Así se ve");
+    });
+
+    it("van arriba, antes del revisor, cada una con su título", () => {
+      const con = prBody({
+        ...base,
+        captures: {
+          images: [
+            { title: "Página principal · computadora (1280×800)", url: "/uploads/a1/inicio-computadora.png" },
+            { title: "Página principal · celular | 375", url: "/uploads/b2/inicio-celular.png" },
+          ],
+        },
+      });
+      expect(con).toContain(
+        "## 📸 Así se ve\n\n**Página principal · computadora (1280×800)**\n\n![Página principal · computadora (1280×800)](/uploads/a1/inicio-computadora.png)\n",
+      );
+      expect(con).toContain("![Página principal · celular \\| 375](/uploads/b2/inicio-celular.png)");
+      expect(con.indexOf("Así se ve")).toBeLessThan(con.indexOf("## Revisor"));
+      expect(con).not.toContain("antes de los últimos cambios");
+    });
+
+    it("dice si se tomaron antes del commit del PR y si alguna no subió", () => {
+      const con = prBody({ ...base, captures: { images: [{ title: "a", url: "/u/a.png" }], stale: "abc1234ffff", failed: 1 } });
+      expect(con).toContain("_Se tomaron en el commit abc1234, antes de los últimos cambios._");
+      expect(con).toContain("_1 captura no se pudo subir._");
+    });
+
+    it("si la spec las pedía y no hay, lo avisa", () => {
+      expect(prBody({ ...base, captures: { images: [] } })).toContain("> ⚠️ La spec pedía capturas, pero el coder no dejó ninguna.");
+    });
+
+    it("si la forja no permite subirlas, dice dónde quedaron", () => {
+      const gh = prBody({ ...base, captures: { images: [], notUploaded: { count: 2, reason: "GitHub no permite subir imágenes a un PR por su API" } } });
+      expect(gh).toContain("2 capturas en `.nexa/capturas/` del worktree: GitHub no permite subir imágenes a un PR por su API.");
+      expect(gh).not.toContain("no dejó ninguna");
+    });
+  });
 });

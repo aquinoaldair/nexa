@@ -50,6 +50,8 @@ export function github(gh: Cli): Forge {
     },
     createPr: (base, branch, title, body) =>
       gh(["pr", "create", "--base", base, "--head", branch, "--title", title, "--body-file", "-"], body),
+    // GitHub no tiene API para subir imágenes a un PR: solo se pueden arrastrar en la página.
+    uploadImage: () => null,
     closeIssueHint: (number) => `gh issue close ${number} --reason "not planned"`,
   };
 }

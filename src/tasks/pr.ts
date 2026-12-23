@@ -28,12 +28,38 @@ export interface PrBodyInput {
   checks: { name: string; ok: boolean; skipped?: boolean; detail: string }[];
   manualChecks?: string[]; // la "Revisión manual" de la spec: lo que solo una persona puede comprobar
   dependencyNotice?: string | null; // si el PR cambia dependencias: qué instalar después de unirlo
+  captures?: PrCaptures; // solo si la spec pide capturas
+}
+
+// Las capturas que pidió la spec, ya subidas a la forja.
+export interface PrCaptures {
+  images: { title: string; url: string }[];
+  stale?: string | null; // el commit en el que se tomaron, si no es el del PR
+  failed?: number; // cuántas no se pudieron subir
+  notUploaded?: { count: number; reason: string }; // la forja no permite subirlas (GitHub)
+}
+
+// "## 📸 Así se ve": lo primero que ve quien revisa un cambio que se ve.
+function capturesSection({ images, stale, failed = 0, notUploaded }: PrCaptures): string[] {
+  const lines = ["## 📸 Así se ve", ""];
+  if (notUploaded) {
+    lines.push(`${notUploaded.count} captura${notUploaded.count === 1 ? "" : "s"} en \`.nexa/capturas/\` del worktree: ${notUploaded.reason}.`, "");
+    return lines;
+  }
+  if (!images.length && !failed) {
+    lines.push("> ⚠️ La spec pedía capturas, pero el coder no dejó ninguna.", "");
+    return lines;
+  }
+  for (const img of images) lines.push(`**${cell(img.title)}**`, "", `![${cell(img.title)}](${img.url})`, "");
+  if (failed) lines.push(`_${failed} captura${failed === 1 ? "" : "s"} no se pudo subir._`, "");
+  if (stale) lines.push(`_Se tomaron en el commit ${stale.slice(0, 7)}, antes de los últimos cambios._`, "");
+  return lines;
 }
 
 // Celda de tabla en markdown: un solo renglón y sin romper columnas.
 const cell = (s: string) => s.replace(/\s+/g, " ").replace(/\|/g, "\\|").trim();
 
-export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [], dependencyNotice = null }: PrBodyInput): string {
+export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [], dependencyNotice = null, captures }: PrBodyInput): string {
   const lines: string[] = [];
   lines.push(`Closes #${issue}`, "");
   lines.push(`📐 [Spec del task](${specUrl})`, "");
@@ -46,6 +72,7 @@ export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [],
       "",
     );
   }
+  if (captures) lines.push(...capturesSection(captures));
   lines.push("## Revisor: criterio por criterio", "");
   lines.push("| | Criterio | Evidencia |", "|---|---|---|");
   for (const c of review.review.criterios) lines.push(`| ${c.cumple ? "✅" : "❌"} | ${c.id} | ${cell(c.evidencia)} |`);
@@ -64,7 +91,10 @@ export function prBody({ issue, specUrl, sha, review, checks, manualChecks = [],
     lines.push("Las pruebas y el revisor no pueden comprobar esto:", "");
     for (const m of pending) lines.push(`- [ ] ${m}`);
     if (manualChecks.length && notRun("e2e")) {
-      lines.push("", "_Con pruebas de navegador (`e2e:` en .nexa.yml), nexa comprobaría lo que se ve y se hace en la página._");
+      lines.push(
+        "",
+        "_Con pruebas de navegador (`e2e:` en .nexa.yml), nexa comprobaría lo que se ve y se hace en la página, y pondría capturas aquí._",
+      );
     }
     lines.push("");
   }

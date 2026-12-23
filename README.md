@@ -69,7 +69,7 @@ Cada idea pasa por estos pasos:
 | Implementación | El **coder** (IA) programa y hace commits en el worktree | `nexa task run` o `/nexa-run` |
 | Verificación | `task check`: worktree limpio, commits, conflictos y pruebas, sin IA | automático |
 | Code review | El **revisor** (IA, en una sesión nueva) compara el cambio contra la spec | automático |
-| Pull Request | El PR, con el reporte de las verificaciones | automático |
+| Pull Request | El PR, con el reporte de las verificaciones y, si el cambio se ve, [capturas](docs/guia.md#capturas) | automático |
 | Merge | **Tú** unes el PR y el issue se cierra solo | GitHub o GitLab |
 
 ```mermaid

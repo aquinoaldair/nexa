@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fillTemplate, renderPrompt } from "./render.js";
-import { coderBrowserRule, ONLY_NEW_LOOK, plannerBrowserRule, specWriterBrowserRules } from "../spec/browser.js";
+import { coderBrowserRule, coderCapturesRule, ONLY_NEW_LOOK, plannerBrowserRule, specWriterBrowserRules } from "../spec/browser.js";
 import { chatClosing, drawCommand, terminalClosing } from "../tasks/interview.js";
 import { profileSection, specWriterProfileRule, UNCONFIRMED } from "../tasks/profile.js";
 import { specFormatDescription } from "../spec/format.js";
@@ -146,12 +146,43 @@ describe("prompts reales", () => {
       comandos: "   - test: `npm test`",
       regla_navegador: coderBrowserRule(e2e),
       regla_docker: "",
+      regla_capturas: "",
+      excepcion_capturas: "",
       correcciones: "",
     });
     expect(renderPrompt("coder", vars())).not.toContain("pruebas de navegador");
     const con = renderPrompt("coder", vars("npm run e2e"));
     expect(con).toContain("**pruebas de navegador**");
     expect(con).toMatch(/clases de CSS\.\n5\. Corre/);
+    expect(con).toContain("- No toques la carpeta `.nexa/`.");
+  });
+
+  it("el coder toma capturas solo si la spec las pide y hay pruebas de navegador", () => {
+    const vars = (requested: boolean, e2e?: string) => {
+      const c = coderCapturesRule(requested, e2e, "/w/7-x/.nexa/capturas");
+      return {
+        numero: "7",
+        rama: "task/7-x",
+        titulo: "X",
+        archivo_spec: "specs/7-x/spec.md",
+        comandos: "   - test: `npm test`",
+        regla_navegador: coderBrowserRule(e2e),
+        regla_docker: "",
+        regla_capturas: c.rule,
+        excepcion_capturas: c.exception,
+        correcciones: "",
+      };
+    };
+    expect(renderPrompt("coder", vars(true))).not.toContain("Capturas");
+    expect(renderPrompt("coder", vars(false, "npm run e2e"))).not.toContain("Capturas");
+    const con = renderPrompt("coder", vars(true, "npm run e2e"));
+    expect(con).toContain("**Capturas para el PR.**");
+    expect(con).toContain("`/w/7-x/.nexa/capturas`");
+    expect(con).toContain("capturas.json");
+    expect(con).toContain("(1280×800)");
+    expect(con).toMatch(/limpio\)\.\n {3}- \*\*Capturas para el PR/);
+    expect(con).toMatch(/limpio\.\n7\. Al terminar/);
+    expect(con).toContain("- No toques la carpeta `.nexa/`, salvo la carpeta de las capturas.");
   });
 });
 
@@ -207,5 +238,19 @@ describe("revisión manual: solo cuando el cambio toca cómo se ve algo", () => 
     }
     expect(ONLY_NEW_LOOK).toContain("una X en una casilla que ya está en el documento");
     expect(specWriterBrowserRules()).toContain('Si el resumen trae una así, no la pongas y dilo en una línea en "Supuestos".');
+  });
+});
+
+describe("capturas en la spec", () => {
+  it("el formato y el redactor las piden solo si hay pruebas de navegador", () => {
+    const con = specFormatDescription("npm run e2e");
+    expect(con).toContain("## Revisión manual\n## Capturas\n```");
+    expect(con).toContain('Opcional: "Capturas"');
+    expect(con).toContain("(1280×800)");
+    const sin = specFormatDescription();
+    expect(sin).not.toContain("Capturas");
+
+    expect(specWriterBrowserRules("npm run e2e")).toMatch(/"## Capturas": solo cuando el cambio crea o modifica cómo se ve algo/);
+    expect(specWriterBrowserRules()).not.toContain("Capturas");
   });
 });

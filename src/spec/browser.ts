@@ -22,6 +22,14 @@ export const ONLY_NEW_LOOK =
   "que ya está en el documento, o un texto en un campo que ya está en la pantalla), no hay revisión manual: basta con " +
   "que una prueba compruebe el dato.";
 
+// Los tamaños de una captura cuando la spec no dice otro.
+export const CAPTURE_SIZES = "en computadora (1280×800) y en celular (375×667)";
+
+// Cuándo lleva capturas el PR: la misma regla que la revisión manual, pero aquí no le quita nada a nadie.
+const CAPTURES_WHEN =
+  "solo cuando el cambio crea o modifica cómo se ve algo (un diseño, un estilo, una pantalla nueva). Si el cambio " +
+  "no se ve (lógica, datos, configuración), no va.";
+
 // Para el entrevistador (planner y planner-edit), dentro de "Cómo sabremos que funciona".
 export function plannerBrowserRule(e2e?: string): string {
   if (!e2e) {
@@ -60,6 +68,9 @@ export function specWriterBrowserRules(e2e?: string): string {
       "Si algo pasa igual en escritorio y en celular, es un solo criterio.",
     '- "## Revisión manual" es solo para un juicio de gusto que ninguna prueba puede medir (si un color o un tamaño ' +
       `se ve bien). Casi siempre se omite. ${ONLY_NEW_LOOK} Si el resumen trae una así, no la pongas y dilo en una línea en "Supuestos".`,
+    `- "## Capturas": ${CAPTURES_WHEN} Pon una viñeta por pantalla que quien revise el PR debe ver, con su ` +
+      "dirección y, si hace falta, cómo llegar a lo que se muestra. El coder las toma con las pruebas de navegador " +
+      "y nexa las pone en el PR. No son criterios, y nadie las tiene que pedir: si el cambio se ve, van.",
   ].join("\n");
 }
 
@@ -89,6 +100,17 @@ export function formatManualBullet(manualSection: string, e2e?: string): string 
     "  tamaño se ve bien). No son criterios: van al PR como pendientes para la persona. Lo que se ve o se hace en la\n" +
     "  página es un criterio: este proyecto tiene pruebas de navegador. Y solo cuando el cambio crea o modifica cómo\n" +
     "  se ve algo: si solo cambia qué datos aparecen en algo que ya se ve bien, no va."
+  );
+}
+
+// La viñeta de "Capturas" en la descripción del formato: solo con pruebas de navegador, que son las que las toman.
+export function formatCapturesBullet(capturesSection: string, e2e?: string): string {
+  if (!e2e) return "";
+  return (
+    `\n- Opcional: "${capturesSection}", ${CAPTURES_WHEN.replace(/\. /, ".\n  ")} Una viñeta por pantalla que debe verse\n` +
+    "  en el PR, con su dirección y, si hace falta, cómo llegar a lo que se muestra. Por ejemplo:\n" +
+    '  "- Página principal (`/`)" o "- Menú abierto en `/dashboard`, solo en celular". Si no dice tamaño, se toma\n' +
+    `  ${CAPTURE_SIZES}. No son criterios: el coder las toma y nexa las pone en el PR.`
   );
 }
 
@@ -125,4 +147,23 @@ const AUTOMATABLE = new RegExp(
 
 export function looksAutomatable(item: string): boolean {
   return AUTOMATABLE.test(item);
+}
+
+// Para el coder, cuando la spec pide capturas: cómo tomarlas y dónde dejarlas. `dir` es la carpeta completa
+// (.nexa/capturas/ del worktree), que nexa ya creó y vació. Sin pruebas de navegador no hay con qué tomarlas.
+export function coderCapturesRule(requested: boolean, e2e: string | undefined, dir: string): { rule: string; exception: string } {
+  if (!requested || !e2e) return { rule: "", exception: "" };
+  return {
+    rule:
+      '   - **Capturas para el PR.** La spec tiene una sección "Capturas": quien revise el PR quiere ver cómo quedó. ' +
+      `Después de tu último commit, tómalas con las pruebas de navegador del proyecto (\`${e2e}\`), con la app y los ` +
+      "datos de prueba que ya usan, nunca con datos reales:\n" +
+      `     - Una imagen PNG por pantalla y por tamaño. Si la viñeta no dice tamaño, tómala ${CAPTURE_SIZES}, con la página completa.\n` +
+      `     - Guárdalas en esta carpeta, con su ruta completa: \`${dir}\`. Ya existe y no está en git. Si las pruebas ` +
+      "corren en un contenedor, revisa que esa ruta se vea dentro (casi siempre montan la carpeta del proyecto).\n" +
+      "     - Escribe ahí mismo `capturas.json`: la lista en el orden en que deben verse, con un título corto para cada una. " +
+      'Por ejemplo: `[{"archivo": "inicio-computadora.png", "titulo": "Página principal · computadora (1280×800)"}]`.\n' +
+      "     - El script con el que las tomes no va en ningún commit: bórralo al terminar y deja `git status` limpio.\n",
+    exception: ", salvo la carpeta de las capturas",
+  };
 }

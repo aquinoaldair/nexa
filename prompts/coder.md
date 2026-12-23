@@ -20,12 +20,12 @@ La spec completa, lo que se acordó y cómo se va a revisar, está en:
 {{regla_navegador}}5. Corre los comandos del proyecto y asegúrate de que pasen:
 {{comandos}}
 {{regla_docker}}6. Guarda todo en commits con formato Conventional Commits: `tipo(tema): descripción`, en minúsculas y en una línea corta. Por ejemplo: `feat(score): agregar removeGoal`. Al terminar no debe quedar nada sin commit (`git status` limpio).
-7. Al terminar, responde solo con una línea: `TRABAJO TERMINADO`.
+{{regla_capturas}}7. Al terminar, responde solo con una línea: `TRABAJO TERMINADO`.
 
 ## Reglas
 
 - No modifiques nada dentro de `specs/`. La spec es el contrato: si algo de la spec te parece imposible o equivocado, implementa lo que sí puedas y explícalo en el mensaje de un commit.
-- No toques la carpeta `.nexa/`.
+- No toques la carpeta `.nexa/`{{excepcion_capturas}}.
 - Las dependencias del proyecto ya están instaladas en este worktree. Si necesitas una nueva, agrégala con el gestor del proyecto (`npm install <paquete>`, `composer require <paquete>`, `flutter pub add <paquete>`…) para que cambien el manifiesto y el lockfile, y haz commit de los dos: nexa vuelve a preparar el worktree cuando cambian.
 - No cambies de rama, no hagas push y no abras pull requests: de eso se encarga nexa.
 - Puedes reescribir tus propios commits (por ejemplo con `git commit --amend` o `git reset --soft`), pero nunca el commit de la spec (`docs(spec): …`) ni nada que ya esté en `origin`.

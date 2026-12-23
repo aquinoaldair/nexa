@@ -2,8 +2,8 @@
 // Se GENERA a partir de las mismas listas que usa check-spec (check.ts): así lo que se le pide
 // a la IA y lo que check-spec revisa nunca pueden contradecirse.
 
-import { formatHowToCheck, formatManualBullet } from "./browser.js";
-import { MANUAL_SECTION, RECOMMENDED_SECTIONS, REQUIRED_SECTIONS } from "./check.js";
+import { formatCapturesBullet, formatHowToCheck, formatManualBullet } from "./browser.js";
+import { CAPTURES_SECTION, MANUAL_SECTION, RECOMMENDED_SECTIONS, REQUIRED_SECTIONS } from "./check.js";
 
 // e2e: el comando de pruebas de navegador del proyecto, si tiene (cambia qué cuenta como revisión manual).
 export function specFormatDescription(e2e?: string): string {
@@ -18,12 +18,12 @@ export function specFormatDescription(e2e?: string): string {
 ${required}
 
 ${recommended}
-## ${MANUAL_SECTION}
+## ${MANUAL_SECTION}${e2e ? `\n## ${CAPTURES_SECTION}` : ""}
 \`\`\`
 
 - Obligatorias (ninguna puede faltar ni quedar vacía): el título y ${REQUIRED_SECTIONS.map((s) => `"${s}"`).join(", ")}.
 - Recomendadas: ${RECOMMENDED_SECTIONS.map((s) => `"${s}"`).join(", ")}.
-${formatManualBullet(MANUAL_SECTION, e2e)}
+${formatManualBullet(MANUAL_SECTION, e2e)}${formatCapturesBullet(CAPTURES_SECTION, e2e)}
 
 Dentro de "Criterios de aceptación", cada criterio va así, numerados desde CA-1 sin saltos ni repetidos:
 

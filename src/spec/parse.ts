@@ -143,13 +143,23 @@ export function criteriaOverview(spec: ParsedSpec): string[] {
   return spec.criteria.map((c) => `${(c.id ?? "").padEnd(width)}  ${c.title}`.trim());
 }
 
-// Los pendientes de la sección "Revisión manual" (lo que solo una persona puede comprobar),
-// uno por viñeta, para ponerlos en el PR como lista.
-export function manualChecks(spec: ParsedSpec): string[] {
-  const s = spec.sections.find((x) => x.key === normalizeHeading("Revisión manual"));
+// Las viñetas de una sección, una por renglón ("- algo" o "- [ ] algo").
+function sectionBullets(spec: ParsedSpec, heading: string): string[] {
+  const s = spec.sections.find((x) => x.key === normalizeHeading(heading));
   if (!s) return [];
   return s.body
     .split("\n")
     .map((l) => l.match(/^\s*[-*]\s+(?:\[[ xX]\]\s+)?(.+)$/)?.[1]?.trim())
     .filter((l): l is string => Boolean(l));
+}
+
+// Los pendientes de la sección "Revisión manual" (lo que solo una persona puede comprobar),
+// uno por viñeta, para ponerlos en el PR como lista.
+export function manualChecks(spec: ParsedSpec): string[] {
+  return sectionBullets(spec, "Revisión manual");
+}
+
+// Las pantallas de la sección "Capturas": lo que quien revise el PR debe ver, una por viñeta.
+export function captureRequests(spec: ParsedSpec): string[] {
+  return sectionBullets(spec, "Capturas");
 }

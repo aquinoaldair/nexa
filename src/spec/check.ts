@@ -2,7 +2,7 @@
 // Son reglas fijas, sin IA: el mismo spec siempre da el mismo resultado.
 
 import { looksAutomatable } from "./browser.js";
-import { manualChecks, normalizeHeading, parseSpec, type ParsedSpec } from "./parse.js";
+import { captureRequests, manualChecks, normalizeHeading, parseSpec, type ParsedSpec } from "./parse.js";
 
 // Si falta una, la spec se rechaza.
 export const REQUIRED_SECTIONS = ["Problema", "Qué debe hacer", "Criterios de aceptación", "Fuera de alcance"];
@@ -10,6 +10,8 @@ export const REQUIRED_SECTIONS = ["Problema", "Qué debe hacer", "Criterios de a
 export const RECOMMENDED_SECTIONS = ["Contexto del código", "Supuestos"];
 // Opcional: lo que solo una persona puede comprobar. No son criterios; van al PR como pendientes.
 export const MANUAL_SECTION = "Revisión manual";
+// Opcional, solo con pruebas de navegador: las pantallas que el coder captura para el PR.
+export const CAPTURES_SECTION = "Capturas";
 
 // Señales de un criterio que solo una persona puede comprobar: un criterio así se marcaría "no cumple"
 // en cada intento. `browser`: deja de ser señal si el proyecto tiene pruebas de navegador, que sí
@@ -161,6 +163,18 @@ export function checkParsed(spec: ParsedSpec, opts: CheckOptions = {}): CheckRes
           `Si es así, es un criterio y no un pendiente para la persona`,
       );
     }
+  }
+
+  // --- Capturas: las toma el coder con las pruebas de navegador (solo advertencia) ---
+  const captures = spec.sections.find((x) => x.key === normalizeHeading(CAPTURES_SECTION));
+  if (captures && !opts.e2e) {
+    warn(
+      captures.line,
+      `"## ${CAPTURES_SECTION}": el proyecto no tiene pruebas de navegador (commands.e2e en .nexa.yml), así que ` +
+        "nadie va a tomar estas capturas",
+    );
+  } else if (captures && captureRequests(spec).length === 0) {
+    warn(captures.line, `"## ${CAPTURES_SECTION}" no tiene viñetas: escribe una por pantalla, o quita la sección`);
   }
 
   // --- Numeración: CA-1, CA-2, CA-3... sin huecos (solo advertencia) ---

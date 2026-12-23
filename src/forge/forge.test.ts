@@ -142,3 +142,28 @@ describe("GitLab (glab api)", () => {
     expect(() => gitlab(cli, remote).repoUrl()).toThrow(/glab auth status --hostname vcs\.789\.com\.mx/);
   });
 });
+
+describe("subir imágenes para el PR", () => {
+  it("GitLab las sube al proyecto con --form y devuelve su dirección", () => {
+    const remote = { host: "gitlab.example.com", path: "equipo/tienda" };
+    const { cli, calls } = fakeCli(() =>
+      JSON.stringify({ alt: "inicio", url: "/uploads/abc123/inicio.png", markdown: "![inicio](/uploads/abc123/inicio.png)" }),
+    );
+    expect(gitlab(cli, remote).uploadImage("/w/.nexa/capturas/inicio.png")).toBe("/uploads/abc123/inicio.png");
+    expect(calls[0]!.args).toEqual([
+      "api", "--hostname", "gitlab.example.com", "-X", "POST", "projects/equipo%2Ftienda/uploads", "--form", "file=@/w/.nexa/capturas/inicio.png",
+    ]);
+    expect(calls[0]!.input).toBeUndefined();
+  });
+
+  it("GitLab sin dirección en la respuesta es un error, no una imagen rota", () => {
+    const { cli } = fakeCli(() => "{}");
+    expect(() => gitlab(cli, { host: "gitlab.example.com", path: "equipo/tienda" }).uploadImage("/w/a.png")).toThrow(/dirección/);
+  });
+
+  it("GitHub no tiene API para eso: null, sin llamar a gh", () => {
+    const { cli, calls } = fakeCli(() => "");
+    expect(github(cli).uploadImage("/w/a.png")).toBeNull();
+    expect(calls).toEqual([]);
+  });
+});

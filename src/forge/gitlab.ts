@@ -88,6 +88,13 @@ export function gitlab(glab: Cli, remote: Remote): Forge {
       );
       return mr.web_url;
     },
+    uploadImage(path) {
+      // Igual que arrastrar la imagen a la descripción en la página: queda en el proyecto y se ve con su sesión.
+      const out = glab(["api", "--hostname", remote.host, "-X", "POST", `${project}/uploads`, "--form", `file=@${path}`]);
+      const url = json<{ url?: string }>(out).url;
+      if (!url) throw new Error("GitLab no devolvió la dirección de la imagen");
+      return url;
+    },
     closeIssueHint: (number) =>
       `glab api --hostname ${remote.host} -X PUT ${project}/issues/${number} -f state_event=close`,
   };

@@ -17,16 +17,18 @@ import type { ResolvedConfig } from "../config/schema.js";
 import { NexaError } from "../errors.js";
 import { moveCommanderTask } from "../commander/task.js";
 import { openForge, prLabel } from "../forge/index.js";
+import type { Forge } from "../forge/types.js";
 import { run } from "../exec.js";
 import { renderPrompt } from "../prompts/render.js";
 import { evaluateReview, type Evaluation, type Finding } from "../review/review.js";
 import { checkSpec, type CheckResult } from "../spec/check.js";
-import { manualChecks, parseSpec } from "../spec/parse.js";
+import { captureRequests, manualChecks, parseSpec } from "../spec/parse.js";
 import { parseTaskBranch } from "../tasks/checks.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
 import { gitChanges, newChanges } from "../tasks/git.js";
 import { dependencyNotice, usesDocker } from "../tasks/deps-notice.js";
-import { prBody, prTitle } from "../tasks/pr.js";
+import { CAPTURES_DIR, readCaptures } from "../tasks/captures.js";
+import { prBody, prTitle, type PrCaptures } from "../tasks/pr.js";
 import { checkTask, printLine, type CheckVerdict } from "./task-check.js";
 
 const REVIEWER_TIMEOUT_MS = 10 * 60 * 1000;
@@ -180,7 +182,10 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
   const repoUrl = forge.repoUrl();
   const subjects = git("log", "--no-merges", "--format=%s", `origin/${config.base_branch}..${sha}`).split("\n").filter(Boolean);
   const title = prTitle(subjects, spec.title!);
-  const manual = manualChecks(parseSpec(readFileSync(join(root, specRel), "utf8")));
+  const parsedSpec = parseSpec(readFileSync(join(root, specRel), "utf8"));
+  const manual = manualChecks(parsedSpec);
+  // Las capturas solo cuentan si la spec las pide y hay pruebas de navegador para tomarlas.
+  const captures = captureRequests(parsedSpec).length && config.commands.e2e ? uploadCaptures(root, forge, sha) : undefined;
   const changedFiles = git("diff", "--name-only", `origin/${config.base_branch}...${sha}`).split("\n").filter(Boolean);
   const deps = dependencyNotice(changedFiles, (f) => existsSync(join(root, f)), usesDocker(config.commands), config.docker);
   const body = prBody({
@@ -191,6 +196,7 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
     checks: check.checks,
     manualChecks: manual,
     dependencyNotice: deps,
+    captures,
   });
 
   // ¿Ya hay un PR abierto para esta rama? (pasa al volver a entregar después de corregir)
@@ -205,8 +211,41 @@ export async function publishWork(ctx: TaskContext, check: CheckVerdict, evaluat
   }
   const url = forge.createPr(config.base_branch, branch, title, body);
   console.log(`  ✓ ${forge.pr} creado: ${title}`);
-  await moveCommanderTask(config.commander, forge, number, branch, "REVISION", `${forge.pr} abierto: ${url}`);
+  const shots = captures?.images.length ?? 0;
+  const withShots = shots ? ` con ${shots} captura${shots === 1 ? "" : "s"}` : "";
+  await moveCommanderTask(config.commander, forge, number, branch, "REVISION", `${forge.pr} abierto${withShots}: ${url}`);
   return url;
+}
+
+// Sube las capturas que dejó el coder. Si una falla, se avisa y se sigue: son para mirar, no bloquean el PR.
+function uploadCaptures(root: string, forge: Forge, sha: string): PrCaptures {
+  const set = readCaptures(root);
+  for (const p of set.problems) console.log(`  ⚠ Capturas: ${p}`);
+  const stale = set.commit && set.commit !== sha ? set.commit : null;
+  if (!set.captures.length) {
+    console.log("  ⚠ La spec pide capturas, pero el coder no dejó ninguna: el " + forge.pr + " lo dice.");
+    return { images: [], stale };
+  }
+  const images: PrCaptures["images"] = [];
+  let failed = 0;
+  for (const c of set.captures) {
+    let url: string | null;
+    try {
+      url = forge.uploadImage(c.path);
+    } catch (e) {
+      failed++;
+      console.log(`  ⚠ No pude subir la captura ${c.file}: ${oneLine((e as Error).message).slice(0, 200)}`);
+      continue;
+    }
+    if (url === null) {
+      const reason = `${forge.name} no permite subir imágenes a un ${forge.pr} por su API`;
+      console.log(`  · Capturas: ${reason}; quedan en ${join(root, CAPTURES_DIR)}`);
+      return { images: [], stale, notUploaded: { count: set.captures.length, reason } };
+    }
+    images.push({ title: c.title, url });
+  }
+  if (images.length) console.log(`  ✓ ${images.length} captura${images.length === 1 ? "" : "s"} en el ${forge.pr}`);
+  return { images, stale, failed };
 }
 
 export function printReview(e: PassedEvaluation, pad = "  ") {

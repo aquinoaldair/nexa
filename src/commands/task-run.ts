@@ -23,7 +23,9 @@ import { acquireTaskServices, releaseTaskServices } from "../project/task-servic
 import { renderPrompt } from "../prompts/render.js";
 import { run } from "../exec.js";
 import { NEXA_DIR } from "../tasks/drafts.js";
-import { coderBrowserRule } from "../spec/browser.js";
+import { coderBrowserRule, coderCapturesRule } from "../spec/browser.js";
+import { captureRequests, parseSpec } from "../spec/parse.js";
+import { markCaptures, resetCaptures } from "../tasks/captures.js";
 import { feedbackFromCheck, feedbackFromReview, feedbackFromTimeout } from "../tasks/feedback.js";
 import { nexaVersion, parseNumstat, recordAttempt, type AttemptEntry, type DiffStats } from "../tasks/history.js";
 import { ensureWorktree, taskNumber } from "../tasks/find-worktree.js";
@@ -66,6 +68,8 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   // La foto de la spec: si cambia, el coder tocó el contrato.
   const specPath = join(root, ctx.specRel);
   const specOriginal = readFileSync(specPath, "utf8");
+  // Capturas para el PR: solo si la spec las pide y hay pruebas de navegador con qué tomarlas.
+  const wantsCaptures = captureRequests(parseSpec(specOriginal)).length > 0 && Boolean(config.commands.e2e);
   const logDir = join(root, NEXA_DIR, "run");
   mkdirSync(logDir, { recursive: true });
 
@@ -106,6 +110,8 @@ export async function runTaskRun(numberArg: string): Promise<void> {
       const seg = () => ({ coder: coderSec, ...(reviewSec !== undefined ? { revisor: reviewSec } : {}), total: secondsSince(attemptStarted) });
       try {
         // ---------- 1. El coder programa ----------
+        // Las capturas de un intento anterior ya no valen: el coder las vuelve a tomar al final de este.
+        const captures = coderCapturesRule(wantsCaptures, config.commands.e2e, wantsCaptures ? resetCaptures(root) : "");
         const prompt = renderPrompt("coder", {
           numero: String(number),
           rama: ctx.branch,
@@ -114,6 +120,8 @@ export async function runTaskRun(numberArg: string): Promise<void> {
           comandos: commandsList(ctx, docker),
           regla_docker: coderDockerRule(docker),
           regla_navegador: coderBrowserRule(ctx.config.commands.e2e),
+          regla_capturas: captures.rule,
+          excepcion_capturas: captures.exception,
           correcciones: feedback,
         });
         console.log(`  ▶ Coder ${attempt === 1 ? "programando" : "corrigiendo"}...`);
@@ -147,6 +155,15 @@ export async function runTaskRun(numberArg: string): Promise<void> {
           throw new NexaError(
             `El coder modificó la spec (${ctx.specRel}). El contrato solo lo cambias tú, así que nexa se detiene.\n` +
               `  Revisa qué hizo con git diff y git log en ${root}, descarta ese cambio y vuelve a correr: nexa task run ${number}`,
+          );
+        }
+
+        if (wantsCaptures) {
+          const shots = markCaptures(root, run("git", ["rev-parse", "HEAD"], { cwd: root }));
+          console.log(
+            shots
+              ? `    📸 ${shots} captura${shots === 1 ? "" : "s"} para el ${prLabel(root, config.forge)}`
+              : `    ⚠ La spec pide capturas y el coder no dejó ninguna (el ${prLabel(root, config.forge)} lo dirá)`,
           );
         }
 

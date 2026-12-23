@@ -27,6 +27,8 @@ export interface Forge {
   prs(branches: string[]): ForgePr[]; // los PRs de esas ramas, en cualquier estado
   updatePr(number: number, title: string, body: string): void;
   createPr(base: string, branch: string, title: string, body: string): string; // la URL del PR
+  // Sube una imagen para usarla en el PR y devuelve su dirección; null: esta forja no permite subirlas por API.
+  uploadImage(path: string): string | null;
   closeIssueHint(number: number): string; // el comando para cerrar un issue a mano
 }
 
