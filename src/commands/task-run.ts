@@ -27,22 +27,47 @@ import { coderBrowserRule, coderCapturesRule } from "../spec/browser.js";
 import { captureRequests, parseSpec } from "../spec/parse.js";
 import { markCaptures, resetCaptures } from "../tasks/captures.js";
 import { feedbackFromCheck, feedbackFromLeftovers, feedbackFromReview, feedbackFromTimeout } from "../tasks/feedback.js";
-import { nexaVersion, parseNumstat, recordAttempt, type AttemptEntry, type DiffStats } from "../tasks/history.js";
+import { firstLine, INTERRUPTED, nexaVersion, parseNumstat, recordAttempt, recordEvent, type AttemptEntry, type DiffStats } from "../tasks/history.js";
 import { branchProblem, ensureWorktree, mainRoot, taskNumber } from "../tasks/find-worktree.js";
 import { checkLeftovers, noteLeftovers } from "../tasks/leftovers.js";
 import { lockTask } from "../tasks/lock.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
+import { rememberProject } from "../tasks/projects.js";
 import { runSetup, setupReason } from "../tasks/setup.js";
 import { checkTask, printLine, PROJECT_CHECKS } from "./task-check.js";
 import { ensurePrAlive, printReview, publishWork, reviewerLabel, reviewWork, taskContext, type TaskContext } from "./task-submit.js";
 
 export const MAX_ATTEMPTS = 5;
 
+// En qué va la corrida, para anotar en el historial las que no llegan a dejar un intento.
+interface Progress {
+  started: string; // cuándo empezó: identifica la corrida
+  step: string; // si algo la detiene antes del primer intento, este es el motivo
+  attempt: number; // 0: todavía no empieza
+  recorded: boolean; // su final ya está en el historial
+}
+
 export async function runTaskRun(numberArg: string): Promise<void> {
   const number = taskNumber(numberArg, "nexa task run 3");
+  const main = mainRoot();
+  rememberProject(main);
+  const progress: Progress = { started: new Date().toISOString(), step: "ya se estaba ejecutando", attempt: 0, recorded: false };
+  const stopped = (motivo: string, detalle?: string) => {
+    if (progress.recorded) return;
+    progress.recorded = true;
+    recordEvent(main, { tipo: "detenida", corrida: progress.started, task: number, motivo, intento: progress.attempt, ...(detalle ? { detalle } : {}) });
+  };
+  try {
+    await runAlone(main, number, progress, () => stopped(INTERRUPTED));
+  } catch (e) {
+    stopped(progress.step, firstLine(e));
+    throw e;
+  }
+}
 
+async function runAlone(main: string, number: number, progress: Progress, interrupted: () => void): Promise<void> {
   // Una corrida por task: dos coders en el mismo worktree se pisarían.
-  const unlock = lockTask(mainRoot(), number);
+  const unlock = lockTask(main, number);
   // Lo que hay que dejar en orden pase lo que pase: también con Ctrl+C o si se cierra la terminal.
   let closing: (() => void) | null = () => {};
   const close = () => {
@@ -57,26 +82,39 @@ export async function runTaskRun(numberArg: string): Promise<void> {
   // En el siguiente turno: antes, quien tenga algo corriendo (el agente, los servicios) lo apaga.
   const onSignal = () => void setImmediate(() => process.exit(130));
   const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
-  process.on("exit", close);
+  // Si nexa sale desde aquí sin terminar la corrida, es que la cortaron.
+  const onExit = () => {
+    try {
+      interrupted();
+    } finally {
+      close();
+    }
+  };
+  process.on("exit", onExit);
   for (const s of signals) process.on(s, onSignal);
   try {
-    await runLocked(number, (fn) => (closing = fn));
+    await runLocked(number, progress, (fn) => (closing = fn));
   } finally {
-    process.off("exit", close);
+    process.off("exit", onExit);
     for (const s of signals) process.off(s, onSignal);
     close();
   }
 }
 
-async function runLocked(number: number, onClose: (fn: () => void) => void): Promise<void> {
+async function runLocked(number: number, progress: Progress, onClose: (fn: () => void) => void): Promise<void> {
+  progress.step = "el worktree o su rama";
   // Si lo abrió alguien con profile: product, todavía no tiene worktree: se crea aquí, desde su rama.
   const root = ensureWorktree(number);
+  progress.step = "la spec o la configuración";
   const ctx = taskContext(root);
+  progress.step = "el PR ya terminó, o no se pudo consultar";
   // ¿El task sigue vivo? Con su PR unido o cerrado, correrlo abriría otro que nadie pidió.
   const openPr = ensurePrAlive(ctx);
   // Antes de tocar nada: lo que no tiene commit, ¿es tuyo o lo dejó el coder en una corrida anterior?
+  progress.step = "cambios sin commit";
   const leftovers = checkLeftovers(root, number);
   onClose(() => noteLeftovers(root)); // desde aquí, lo que quede sin commit lo dejó esta corrida
+  progress.step = "setup falló";
   const { config } = ctx;
   const minutes = config.limits.coder_minutes;
   const coder = resolveRole(config, "coder");
@@ -125,17 +163,17 @@ async function runLocked(number: number, onClose: (fn: () => void) => void): Pro
 
   // El historial: una línea por intento, en el repo principal para que sobreviva al worktree.
   const historyRoot = mainRepoRoot(root);
-  const runStarted = new Date().toISOString();
   const record = (
     attempt: number,
     resultado: AttemptEntry["resultado"],
     seg: AttemptEntry["seg"],
     extra: Partial<AttemptEntry> = {},
-  ) =>
+  ) => {
+    progress.recorded = resultado === "entregado" || resultado === "error" || attempt === MAX_ATTEMPTS;
     recordAttempt(historyRoot, {
       v: 1,
       at: new Date().toISOString(),
-      corrida: runStarted,
+      corrida: progress.started,
       nexa: nexaVersion(),
       task: number,
       titulo: ctx.spec.title!,
@@ -146,14 +184,17 @@ async function runLocked(number: number, onClose: (fn: () => void) => void): Pro
       cambio: diffStats(root, config.base_branch),
       ...extra,
     });
+  };
 
   // Si las pruebas hablan con servicios de Docker Compose (la base), el task usa su propia copia:
   // se levanta antes del coder (él también corre las pruebas) y se borra al terminar.
+  progress.step = "los servicios de Docker";
   const docker = acquireTaskServices(root, config.docker, String(number));
   try {
     let feedback = leftovers.length ? feedbackFromLeftovers(leftovers) : "";
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       console.log(`\nIntento ${attempt}/${MAX_ATTEMPTS}`);
+      progress.attempt = attempt;
       const attemptStarted = Date.now();
       let coderSec = 0;
       let reviewSec: number | undefined;
@@ -292,13 +333,6 @@ function diffStats(root: string, baseBranch: string): DiffStats | undefined {
 
 function secondsSince(ms: number): number {
   return Math.round((Date.now() - ms) / 1000);
-}
-
-// El motivo en una línea. Si la primera termina en ":", la causa viene en la siguiente.
-function firstLine(e: unknown): string {
-  const lines = (e instanceof Error ? e.message : String(e)).split("\n").map((l) => l.trim()).filter(Boolean);
-  const head = lines[0] ?? "error";
-  return (head.endsWith(":") && lines[1] ? `${head} ${lines[1]}` : head).slice(0, 160);
 }
 
 function formatDuration(ms: number): string {

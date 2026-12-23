@@ -56,6 +56,20 @@ describe("GitHub (gh)", () => {
     expect(github(cli).prs(["task/2-a"])).toEqual([{ number: 3, state: "MERGED", branch: "task/2-a", headSha: "abc", url: "u3" }]);
   });
 
+  it("cuándo se abrieron y se unieron los PRs pedidos", () => {
+    const { cli } = fakeCli(() =>
+      JSON.stringify([
+        { number: 3, state: "MERGED", createdAt: "a", mergedAt: "b" },
+        { number: 4, state: "OPEN", createdAt: "c", mergedAt: null },
+        { number: 9, state: "OPEN", createdAt: "d", mergedAt: null },
+      ]),
+    );
+    expect(github(cli).prDates([3, 4])).toEqual([
+      { number: 3, state: "MERGED", createdAt: "a", mergedAt: "b" },
+      { number: 4, state: "OPEN", createdAt: "c", mergedAt: null },
+    ]);
+  });
+
   it("actualiza el PR con la API (no con gh pr edit) y el archivo va en /blob/", () => {
     const { cli, calls } = fakeCli(() => "");
     const f = github(cli);
@@ -118,6 +132,12 @@ describe("GitLab (glab api)", () => {
       { number: 6, state: "OPEN", branch: "task/2-b", headSha: "s6", url: "w6" },
     ]);
     expect(calls[0]!.args.at(-1)).toBe(`${project}/merge_requests?state=all&per_page=100&source_branch=task%2F1-a`);
+  });
+
+  it("cuándo se abrieron y se unieron los MRs pedidos, en una sola consulta", () => {
+    const { cli, calls } = fakeCli(() => JSON.stringify([{ iid: 5, state: "merged", created_at: "a", merged_at: "b" }]));
+    expect(gitlab(cli, remote).prDates([5, 6])).toEqual([{ number: 5, state: "MERGED", createdAt: "a", mergedAt: "b" }]);
+    expect(calls.map((c) => c.args.at(-1))).toEqual([`${project}/merge_requests?state=all&per_page=100&iids%5B%5D=5&iids%5B%5D=6`]);
   });
 
   it("crea el MR hacia la rama base y actualiza uno abierto", () => {

@@ -89,6 +89,7 @@ esac`,
     ...process.env,
     PATH: `${bin}:${process.env.PATH}`,
     XDG_CONFIG_HOME: join(dir, "cfg"),
+    XDG_STATE_HOME: join(dir, "state"),
     GIT_SSH_COMMAND: join(bin, "ssh-falso"),
     GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t",
   };
@@ -132,7 +133,8 @@ esac`,
     return wt;
   };
   const remoteTasks = () => git(repo, "ls-remote", "--heads", "origin", "refs/heads/task/*");
-  return { env, dir, repo, git, nexa, start, startIn, calls, behave, draft, task, remoteTasks };
+  const history = () => readFileSync(join(repo, ".nexa/historial.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  return { history, env, dir, repo, git, nexa, start, startIn, calls, behave, draft, task, remoteTasks };
 }
 
 const WORKS = 'echo hecho >> a.txt; git add a.txt; git commit -qm "feat(a): agregar algo"';
@@ -398,5 +400,94 @@ describe.concurrent("task run", () => {
     const r = await w.nexa("task", "run", "13");
     expect(r.out).toContain("Retomo 1 archivo sin commit");
     expect(r.out).toContain("✓ ENTREGADO");
+  }, T);
+});
+
+describe.concurrent("stats", () => {
+  it("cuenta lo que no dejaba rastro: setup que falla, candado, task submit y specs corregidas", async () => {
+    const w = world();
+    const wt = w.task(13, "pago");
+    w.behave("coder", WORKS);
+    w.behave("revisor", APPROVES);
+
+    // 1. setup falla: no hay intento.
+    const config = readFileSync(join(wt, ".nexa.yml"), "utf8");
+    writeFileSync(join(wt, ".nexa.yml"), config + '  setup: "false"\n');
+    w.git(wt, "commit", "-qam", "chore: setup");
+    expect((await w.nexa("task", "run", "13")).out).toContain("setup falló");
+    writeFileSync(join(wt, ".nexa.yml"), config);
+    w.git(wt, "commit", "-qam", "chore: sin setup");
+
+    // 2. El PR falla (un intento con error) y se entrega con submit.
+    writeFileSync(join(w.dir, "falla-pr"), "");
+    await w.nexa("task", "run", "13");
+    rmSync(join(w.dir, "falla-pr"));
+    expect((await w.startIn(wt, "task", "submit").done).code).toBe(0);
+
+    // 3. Una corrida entregada.
+    expect((await w.nexa("task", "run", "13")).code).toBe(0);
+    writeFileSync(join(w.dir, "prs.json"), JSON.stringify([{ number: 30, state: "MERGED", createdAt: "2026-12-10T10:00:00Z", mergedAt: "2026-12-10T12:00:00Z" }]));
+
+    // 4. Un redactor que no escribe nada.
+    w.draft("nada", { "entrevista.md": "# algo" });
+    await w.nexa("task", "new", "nada", "--slug", "nada", "--reuse-interview");
+
+    const events = w.history().filter((e) => e.v === 2);
+    expect(events).toMatchObject([
+      { tipo: "detenida", motivo: "setup falló", intento: 0, task: 13 },
+      { tipo: "submit", task: 13, pr: "https://github.com/yo/obra/pull/30" },
+      { tipo: "spec", nombre: "nada", resultado: "rechazada", formato: 3, comparada: false },
+    ]);
+
+    // Desde otra carpeta: el proyecto se recuerda.
+    const r = await w.startIn(w.dir, "stats", "--json").done;
+    const { total, proyectos } = JSON.parse(r.out);
+    expect(total.corridas).toMatchObject({ total: 3, entregadas: 1, detenidas: 1, noEmpezaron: 1, sinFinal: 0 });
+    expect(total).toMatchObject({ entregasConSubmit: 1, prs: { total: 1, unidos: 1, segMediana: 7200 } });
+    expect(proyectos[0].nombre).toBe("obra");
+    expect(r.out).not.toContain(w.dir);
+    const text = await w.nexa("stats");
+    expect(text.out).toContain("Entregadas:           1 de 3");
+    expect(text.out).toContain("mediana 2h 0m");
+    expect((await w.nexa("task", "history")).out).not.toContain("no se pudo leer");
+  }, T);
+
+  it("una corrida que cortas a la mitad queda como interrumpida, una sola vez", async () => {
+    const w = world();
+    w.task(13, "pago");
+    w.behave("coder", "sleep 30");
+    const r = w.start("task", "run", "13");
+    while (!w.calls("coder").length) await new Promise((ok) => setTimeout(ok, 50));
+    const second = await w.nexa("task", "run", "13");
+    expect(second.out).toContain("ya se está ejecutando");
+    r.child.kill("SIGINT");
+    await r.done;
+    expect(w.history()).toMatchObject([
+      { tipo: "detenida", motivo: "ya se estaba ejecutando", intento: 0 },
+      { tipo: "detenida", motivo: "interrumpida", intento: 1 },
+    ]);
+    expect(w.history()).toHaveLength(2);
+  }, T);
+
+  it("si el historial no se puede escribir, el task se entrega igual; si la forja falla, stats avisa", async () => {
+    const w = world();
+    w.task(13, "pago");
+    w.behave("coder", WORKS);
+    w.behave("revisor", APPROVES);
+    mkdirSync(join(w.repo, ".nexa/historial.jsonl"), { recursive: true });
+    writeFileSync(join(w.dir, "state"), ""); // ni la lista de proyectos
+    const r = await w.nexa("task", "run", "13");
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("✓ ENTREGADO");
+
+    rmSync(join(w.repo, ".nexa/historial.jsonl"), { recursive: true });
+    rmSync(join(w.dir, "state"));
+    await w.nexa("task", "run", "13");
+    writeFileSync(join(w.dir, "prs.json"), "no es json");
+    const s = await w.nexa("stats");
+    expect(s.code).toBe(0);
+    expect(s.out).toContain("No pude consultar los PRs");
+    expect((await w.nexa("stats", "--sin-red")).out).not.toContain("No pude consultar");
+    expect((await w.nexa("stats", "--dias", "ayer")).code).toBe(1);
   }, T);
 });

@@ -229,7 +229,8 @@ Después de unirlo, `nexa task clean` quita su worktree y sus ramas.
 | Ejecutar el ciclo completo | `nexa task run <número>` | `/nexa-run <número>` |
 | Comprobar un task | `nexa task check [<número>]` | `/nexa-check <número>` |
 | Entregar lo que corregiste a mano | `nexa task submit` (dentro del worktree) | |
-| Ver el historial | `nexa task history` | |
+| Ver el historial de un repo | `nexa task history` | |
+| Ver cómo van todos tus proyectos | `nexa stats` | |
 | Limpiar tasks terminados | `nexa task clean [<número>]` | |
 | Ver la configuración final | `nexa config` | |
 

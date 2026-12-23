@@ -14,6 +14,13 @@ export interface ForgePr {
   url: string;
 }
 
+export interface PrDates {
+  number: number;
+  state: ForgePr["state"];
+  createdAt: string;
+  mergedAt: string | null;
+}
+
 export interface Forge {
   kind: ForgeKind;
   name: string; // "GitHub" / "GitLab", para los mensajes
@@ -25,6 +32,7 @@ export interface Forge {
   issueClosed(number: number): boolean | null; // null: no se pudo saber
   issueBody(number: number): string | null; // el texto del issue; null: no se pudo leer
   prs(branches: string[]): ForgePr[]; // los PRs de esas ramas, en cualquier estado
+  prDates(numbers: number[]): PrDates[]; // cuándo se abrieron y se unieron esos PRs
   updatePr(number: number, title: string, body: string): void;
   createPr(base: string, branch: string, title: string, body: string): string; // la URL del PR
   // Sube una imagen para usarla en el PR y devuelve su dirección; null: esta forja no permite subirlas por API.

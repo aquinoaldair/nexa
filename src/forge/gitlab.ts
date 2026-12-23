@@ -79,6 +79,15 @@ export function gitlab(glab: Cli, remote: Remote): Forge {
         })),
       );
     },
+    prDates(numbers) {
+      const pages: number[][] = [];
+      for (let i = 0; i < numbers.length; i += 100) pages.push(numbers.slice(i, i + 100));
+      return pages.flatMap((page) =>
+        json<(GitlabMr & { created_at: string; merged_at: string | null })[]>(
+          api("GET", `/merge_requests?state=all&per_page=100${page.map((n) => `&iids%5B%5D=${n}`).join("")}`),
+        ).map((mr) => ({ number: mr.iid, state: MR_STATE[mr.state] ?? "CLOSED", createdAt: mr.created_at, mergedAt: mr.merged_at })),
+      );
+    },
     updatePr(number, title, body) {
       api("PUT", `/merge_requests/${number}`, { title, description: body });
     },

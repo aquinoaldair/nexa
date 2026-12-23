@@ -2,7 +2,7 @@
 
 import { NexaError } from "../errors.js";
 import { issueNumberFromUrl } from "../tasks/names.js";
-import type { Cli, Forge, ForgePr } from "./types.js";
+import type { Cli, Forge, ForgePr, PrDates } from "./types.js";
 
 export function github(gh: Cli): Forge {
   const tryGh = (args: string[], input?: string) => {
@@ -42,6 +42,13 @@ export function github(gh: Cli): Forge {
       return all
         .filter((p) => branches.includes(p.headRefName))
         .map((p) => ({ number: p.number, state: p.state, branch: p.headRefName, headSha: p.headRefOid, url: p.url }));
+    },
+    prDates(numbers) {
+      if (!numbers.length) return [];
+      const all = JSON.parse(gh(["pr", "list", "--state", "all", "--limit", "500", "--json", "number,state,createdAt,mergedAt"])) as PrDates[];
+      return all
+        .filter((p) => numbers.includes(p.number))
+        .map((p) => ({ number: p.number, state: p.state, createdAt: p.createdAt, mergedAt: p.mergedAt || null }));
     },
     updatePr(number, title, body) {
       // Con la API directa y no con `gh pr edit`: algunas versiones de gh fallan al editar

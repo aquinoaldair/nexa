@@ -30,6 +30,9 @@ import { NEXA_DIR } from "../tasks/drafts.js";
 import { gitChanges, newChanges } from "../tasks/git.js";
 import { dependencyNotice, usesDocker } from "../tasks/deps-notice.js";
 import { CAPTURES_DIR, readCaptures } from "../tasks/captures.js";
+import { recordEvent } from "../tasks/history.js";
+import { mainRepoRoot } from "../tasks/project-command.js";
+import { rememberProject } from "../tasks/projects.js";
 import { prBody, prTitle, type PrCaptures } from "../tasks/pr.js";
 import { shellQuote } from "../project/coverage.js";
 import { checkTask, printLine, type CheckVerdict } from "./task-check.js";
@@ -89,6 +92,9 @@ export async function runTaskSubmit(): Promise<void> {
 
   console.log("\n3. Publicar");
   const delivery = await publishWork(ctx, check, evaluation);
+  const main = mainRepoRoot(root);
+  rememberProject(main);
+  recordEvent(main, { tipo: "submit", task: ctx.number, pr: delivery.url });
   console.log(`\n✓ ENTREGADO · ${delivery.url}`);
   delivery.notes.forEach((n) => console.log(`  · ${n}`));
   const pr = prLabel(ctx.root, ctx.config.forge);

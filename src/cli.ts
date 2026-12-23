@@ -18,6 +18,7 @@ import { runTaskEdit } from "./commands/task-edit.js";
 import { runTaskHistory } from "./commands/task-history.js";
 import { runTaskSetup } from "./commands/task-setup.js";
 import { runSkillsInstall, runSkillsRemove } from "./commands/skills.js";
+import { runStats } from "./commands/stats.js";
 import { runUpdate } from "./commands/update.js";
 import { NexaError } from "./errors.js";
 
@@ -56,6 +57,15 @@ program
   .description("Actualiza nexa a la última versión publicada")
   .option("--check", "solo dice si hay una versión nueva, sin cambiar nada")
   .action((opts) => runUpdate(opts));
+
+program
+  .command("stats")
+  .description("Cómo van tus tasks en todos los proyectos de esta máquina: entregas, tiempos, qué falla y PRs unidos")
+  .option("--dias <n>", 'los últimos n días, o "todo"', "30")
+  .option("--repo", "solo el repo donde estás")
+  .option("--sin-red", "no preguntar a GitHub o GitLab si los PRs se unieron")
+  .option("--json", "las mismas cuentas en JSON")
+  .action((opts) => runStats(opts));
 
 // Subcomandos agrupados: nexa task new | open | check | submit | run
 const task = program.command("task").description("Planear y ejecutar tasks");

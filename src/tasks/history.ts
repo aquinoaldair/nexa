@@ -1,4 +1,6 @@
-// El historial de `nexa task run`: una línea por intento en <repo>/.nexa/historial.jsonl.
+// El historial de nexa: <repo>/.nexa/historial.jsonl. Una línea por intento de `nexa task run` (v: 1) y una
+// por cada hecho sin intento (v: 2): una corrida que no empezó o se cortó, una entrega con `task submit` y
+// cada spec que se escribió.
 //
 // Es la bitácora de los tasks: cuántos intentos toma cada task, qué los hace fallar
 // y qué tan grande quedó el cambio. Sirve para mejorar nexa con datos, no con impresiones.
@@ -47,6 +49,52 @@ export interface AttemptEntry {
   pr?: string;
 }
 
+// Una corrida que no dejó intento: algo la detuvo antes de empezar, o se cortó a la mitad.
+export interface StoppedEvent {
+  v: 2;
+  tipo: "detenida";
+  at: string;
+  corrida: string;
+  nexa: string;
+  task: number;
+  motivo: string; // STOP_REASONS, o "interrumpida"
+  intento: number; // 0: ni empezó
+  detalle?: string;
+}
+
+export interface SubmitEvent {
+  v: 2;
+  tipo: "submit";
+  at: string;
+  nexa: string;
+  task: number;
+  pr: string;
+}
+
+// Lo que pasó mientras se escribía una spec.
+export interface SpecLog {
+  resultado: "aprobada" | "rechazada" | "error"; // error: el redactor no pudo trabajar (sin cuota, por ejemplo)
+  formato: number; // versiones que rechazó check-spec, o que no se escribieron
+  comparada: boolean; // otra IA la comparó con la entrevista
+  faltan: number; // acuerdos que alguna versión no traía
+  contradicen: number;
+  agregados: number; // cosas que nadie acordó
+  diferencias: string[];
+}
+
+export interface SpecEvent extends SpecLog {
+  v: 2;
+  tipo: "spec";
+  at: string;
+  nexa: string;
+  nombre: string;
+  seg: number;
+}
+
+export type HistoryEvent = StoppedEvent | SubmitEvent | SpecEvent;
+
+export const INTERRUPTED = "interrumpida";
+
 export function historyPath(mainRoot: string): string {
   return join(mainRoot, NEXA_DIR, HISTORY_FILE);
 }
@@ -54,6 +102,16 @@ export function historyPath(mainRoot: string): string {
 // Agrega un intento al historial. Si no se puede escribir, avisa pero no detiene la corrida:
 // perder una línea de bitácora no justifica tirar el trabajo del coder.
 export function recordAttempt(mainRoot: string, entry: AttemptEntry): void {
+  append(mainRoot, entry);
+}
+
+type Bare<T> = T extends HistoryEvent ? Omit<T, "v" | "at" | "nexa"> : never;
+
+export function recordEvent(mainRoot: string, event: Bare<HistoryEvent>): void {
+  append(mainRoot, { v: 2, at: new Date().toISOString(), nexa: nexaVersion(), ...event });
+}
+
+function append(mainRoot: string, entry: object): void {
   try {
     mkdirSync(join(mainRoot, NEXA_DIR), { recursive: true });
     appendFileSync(historyPath(mainRoot), JSON.stringify(entry) + "\n");
@@ -63,22 +121,24 @@ export function recordAttempt(mainRoot: string, entry: AttemptEntry): void {
 }
 
 // Lee el historial. Las líneas que no se entienden se cuentan aparte en vez de tronar.
-export function readHistory(mainRoot: string): { entries: AttemptEntry[]; unreadable: number } {
+export function readHistory(mainRoot: string): { entries: AttemptEntry[]; events: HistoryEvent[]; unreadable: number } {
   const path = historyPath(mainRoot);
-  if (!existsSync(path)) return { entries: [], unreadable: 0 };
+  if (!existsSync(path)) return { entries: [], events: [], unreadable: 0 };
   const entries: AttemptEntry[] = [];
+  const events: HistoryEvent[] = [];
   let unreadable = 0;
   for (const line of readFileSync(path, "utf8").split("\n")) {
     if (!line.trim()) continue;
     try {
-      const e = JSON.parse(line) as AttemptEntry;
-      if (e.v === 1 && typeof e.task === "number" && typeof e.corrida === "string") entries.push(e);
+      const e = JSON.parse(line) as AttemptEntry | HistoryEvent;
+      if (e.v === 2 && ["detenida", "submit", "spec"].includes(e.tipo) && typeof e.at === "string") events.push(e);
+      else if (e.v === 1 && typeof e.task === "number" && typeof e.corrida === "string") entries.push(e);
       else unreadable++;
     } catch {
       unreadable++;
     }
   }
-  return { entries, unreadable };
+  return { entries, events, unreadable };
 }
 
 // Salida de `git diff --numstat`: "<agregadas>\t<borradas>\t<archivo>" por línea ("-" en binarios).
@@ -189,6 +249,13 @@ export function summarize(entries: AttemptEntry[], maxAttempts: number): History
     fallas: [...fallas].map(([motivo, veces]) => ({ motivo, veces })).sort((a, b) => b.veces - a.veces || a.motivo.localeCompare(b.motivo)),
     entregasSinPruebas: entregadas.filter((c) => c.cambio && c.cambio.pruebas === 0).length,
   };
+}
+
+// El motivo de un error en una línea. Si la primera termina en ":", la causa viene en la siguiente.
+export function firstLine(e: unknown): string {
+  const lines = (e instanceof Error ? e.message : String(e)).split("\n").map((l) => l.trim()).filter(Boolean);
+  const head = lines[0] ?? "error";
+  return (head.endsWith(":") && lines[1] ? `${head} ${lines[1]}` : head).slice(0, 160);
 }
 
 export function formatSeconds(s: number): string {

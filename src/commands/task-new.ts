@@ -27,6 +27,9 @@ import { evaluateFidelity, type Fidelity } from "../review/fidelity.js";
 import { draftPaths, ensureGitignored, NEXA_DIR, slugify, type DraftPaths } from "../tasks/drafts.js";
 import { porcelainPath } from "../tasks/edit.js";
 import { gitChanges } from "../tasks/git.js";
+import { recordEvent, type SpecLog } from "../tasks/history.js";
+import { mainRepoRoot } from "../tasks/project-command.js";
+import { rememberProject } from "../tasks/projects.js";
 import { CHAT_PREFACE, chatClosing, terminalClosing } from "../tasks/interview.js";
 import { profileSection, specWriterProfileRule } from "../tasks/profile.js";
 import { runTaskOpen } from "./task-open.js";
@@ -181,7 +184,22 @@ async function interview(config: ReturnType<typeof loadConfig>, root: string, id
 }
 
 // root: la carpeta donde trabaja el redactor (tu proyecto, o el worktree de un task abierto).
+// Al terminar, bien o mal, deja en el historial cuántas correcciones hicieron falta y por qué.
 export async function drawSpec(config: ReturnType<typeof loadConfig>, root: string, draft: DraftPaths): Promise<CheckResult> {
+  const main = mainRepoRoot(root);
+  rememberProject(main);
+  const started = Date.now();
+  const log: SpecLog = { resultado: "error", formato: 0, comparada: false, faltan: 0, contradicen: 0, agregados: 0, diferencias: [] };
+  try {
+    const result = await writeSpec(config, root, draft, log);
+    log.resultado = "aprobada";
+    return result;
+  } finally {
+    recordEvent(main, { tipo: "spec", nombre: draft.slug, seg: Math.round((Date.now() - started) / 1000), ...log });
+  }
+}
+
+async function writeSpec(config: ReturnType<typeof loadConfig>, root: string, draft: DraftPaths, log: SpecLog): Promise<CheckResult> {
   const agent = config.roles.spec_writer.agent;
   let corrections = "";
   let last: CheckResult | null = null;
@@ -223,6 +241,7 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
     if (!hasContent(draft.spec)) {
       corrections = correctionsBlock(draft, [`No existe el archivo ${draft.rel.spec}, o está vacío. Debes escribirlo.`]);
       console.log(`  ✗ no escribió ${draft.rel.spec}`);
+      log.formato++;
       continue;
     }
 
@@ -231,6 +250,7 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
         `${draft.rel.spec} es la spec anterior: no la escribiste tú. Escríbela completa a partir del resumen, aunque quede igual.`,
       ]);
       console.log(`  ✗ no escribió ${draft.rel.spec}: ahí sigue la spec anterior`);
+      log.formato++;
       continue;
     }
 
@@ -238,6 +258,11 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
     if (last.ok) {
       const f = await compareWithInterview(config, root, draft);
       if (!f) return last; // no se pudo comparar: ya se avisó
+      log.comparada = true;
+      log.faltan += f.missing;
+      log.contradicen += f.contradicts;
+      log.agregados += f.added.length;
+      log.diferencias.push(...f.blocking, ...f.added);
       if (!f.blocking.length && !f.added.length) {
         console.log(`  ✓ dice lo que se acordó (${f.agreements} punto${f.agreements === 1 ? "" : "s"})`);
         return last;
@@ -256,6 +281,7 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
         continue;
       }
       if (f.blocking.length) {
+        log.resultado = "rechazada";
         throw new NexaError(
           `La spec no recoge todo lo acordado, y el redactor no lo resolvió en ${MAX_FIXES} correcciones. No publiqué nada:\n` +
             f.blocking.map((p) => `    - ${p}`).join("\n") +
@@ -269,9 +295,11 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
 
     console.log(`  ✗ check-spec lo rechazó (${last.errors.length} error${last.errors.length === 1 ? "" : "es"})`);
     last.errors.forEach((f) => console.log(`    ${describe(f)}`));
+    log.formato++;
     corrections = correctionsBlock(draft, last.errors.map(describe));
   }
 
+  log.resultado = "rechazada";
   if (!last) {
     throw new NexaError(
       `${agent} no escribió la spec en ${MAX_CORRECTIONS + 1} intentos, así que no abrí ni cambié nada.\n` +

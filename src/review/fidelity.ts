@@ -15,7 +15,7 @@ const FormSchema = z.object({
 
 export type Fidelity =
   | { valid: false; problems: string[] }
-  | { valid: true; agreements: number; blocking: string[]; added: string[] };
+  | { valid: true; agreements: number; missing: number; contradicts: number; blocking: string[]; added: string[] };
 
 export function evaluateFidelity(text: string): Fidelity {
   let raw: unknown;
@@ -33,6 +33,8 @@ export function evaluateFidelity(text: string): Fidelity {
   return {
     valid: true,
     agreements: acuerdos.length,
+    missing: acuerdos.filter((a) => a.estado === "falta").length,
+    contradicts: acuerdos.filter((a) => a.estado === "contradice").length,
     blocking: acuerdos
       .filter((a) => a.estado !== "cubierto")
       .map((a) => `${a.estado === "falta" ? "Falta" : "Contradice lo acordado"}: ${line(a.acuerdo)} (${line(a.detalle)})`),

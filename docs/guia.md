@@ -135,6 +135,7 @@ nexa cambia `{docker}` por el `docker run` completo, para que `.nexa.yml` quede 
 | `nexa task submit` | `task check`, luego el revisor y, si pasa, push del commit revisado y PR (o actualiza el PR si ya existe). Sirve también para entregar un trabajo que ya pasó cuando solo falló abrir el PR: no vuelve a programar. | ✅ |
 | `nexa task run <n>` | Todo el ciclo: coder → check → revisor → PR, con hasta 5 intentos. Se puede correr desde el repo o desde cualquier worktree. Si el task no tiene worktree en tu máquina (lo abrió alguien con [`profile: product`](#producto)), lo crea desde su rama. Solo hay una corrida por task a la vez, y no empieza si la carpeta tiene otra rama o [cambios sin commit que pueden ser tuyos](#seguridad). Con el PR unido o cerrado tampoco empieza: otro cambio es otro task. | ✅ |
 | `nexa task history [--json]` | Resumen del historial de `task run` en este repo. | — |
+| `nexa stats [--dias <n>] [--repo] [--sin-red] [--json]` | [Estadísticas](#stats) de todos tus proyectos: entregas, tiempos, qué falla, specs corregidas y PRs unidos. Últimos 30 días; `--dias todo` para todo. | — |
 | `nexa task clean [<n>] [--yes]` | Quita los tasks terminados: worktree, rama local y rama en el remoto. Sin número, solo los que tienen su PR unido; con número, también uno cerrado sin unir o sin PR. No toca un PR abierto, cambios sin commit ni commits que no estén en el PR; pregunta antes, salvo que uses `--yes`. | — |
 
 ### Utilidades
@@ -214,6 +215,31 @@ $ nexa task history
 ```
 
 Cada línea guarda el task, el número de intento, el coder (agente, modelo y esfuerzo), cómo terminó (`entregado`, `falla_check`, `no_pasa`, `tiempo` o `error`), los segundos del coder y del revisor, el tamaño del cambio, qué revisiones o criterios fallaron y, si se entregó, el PR.
+
+También deja una línea lo que no llega a ser un intento: una corrida que no empezó o que cortaste (con su motivo), una entrega con `task submit` y cada spec que se escribe, con las correcciones que necesitó.
+
+<a id="stats"></a>
+**`nexa stats`** junta el historial de todos los proyectos donde has usado nexa en esta máquina:
+
+```
+$ nexa stats
+  Proyectos
+    tienda   7 de 8 corridas entregadas · mediana 6m 36s · 5 de 5 PR unidos
+    blog     7 de 7 corridas entregadas · mediana 1m 32s · 6 de 7 PR unidos
+
+  Por qué no empezaron
+      2 × setup falló
+      1 × cambios sin commit
+
+  Specs
+    Aprobadas:            6 de 6 · 4 sin correcciones
+    Con diferencias:      2 de 6 comparadas con la entrevista (faltaba 2 · contradecía 0 · nadie lo acordó 1)
+```
+
+- **Una corrida es un `task run`:** el mismo task puede tener varias. El tiempo para entregar suma sus intentos, sin contar setup.
+- **Entregado no es unido:** los PRs unidos se preguntan a GitHub o GitLab en ese momento. nexa no espera ni vigila nada. Con `--sin-red` no pregunta.
+- **Un proyecto que ya usabas** aparece cuando corres `nexa stats` (u otro task) dentro de él. La lista de carpetas está en `~/.local/state/nexa/proyectos`.
+- **Con pocas corridas, léelo como una pista:** por eso muestra cantidades y no porcentajes.
 
 - **Solo vive en tu máquina:** nada sale a internet.
 - **Los archivos de prueba se reconocen por el nombre** (`*.test.ts`, `*Test.php`, `*_test.dart`, `tests/`…). Es una aproximación.
@@ -528,7 +554,7 @@ mi-proyecto/
 │   ├── review/                     ← cambios preparados y formularios del revisor
 │   ├── run/                        ← salida de cada intento del coder
 │   ├── capturas/                   ← las capturas del PR, si la spec las pide (en cada worktree)
-│   └── historial.jsonl             ← una línea por intento de task run (en el repo principal)
+│   └── historial.jsonl             ← una línea por intento de task run, corrida detenida, submit y spec (en el repo principal)
 └── specs/<n>-<nombre>/             ← la spec archivada (en la rama del task)
 
 mi-proyecto-tasks/                  ← worktrees, AL LADO del repo

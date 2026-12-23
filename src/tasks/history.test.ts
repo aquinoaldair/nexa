@@ -86,7 +86,7 @@ describe("recordAttempt y readHistory", () => {
 
   it("sin historial devuelve vacío", () => {
     const dir = mkdtempSync(join(tmpdir(), "nexa-history-"));
-    expect(readHistory(dir)).toEqual({ entries: [], unreadable: 0 });
+    expect(readHistory(dir)).toEqual({ entries: [], events: [], unreadable: 0 });
   });
 });
 
