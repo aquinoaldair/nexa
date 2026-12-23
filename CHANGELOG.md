@@ -2,6 +2,34 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.29.0 — 2026-12-23
+
+### Nuevo
+
+- **spec:** otra IA compara la spec con lo que acordaste en la entrevista (fb40996)
+
+  Antes: nexa solo revisaba que la spec tuviera todas sus partes. Si al redactor
+  se le olvidaba un acuerdo, o agregaba algo que nadie pidió, se programaba así.
+  Y en el chat no se podía continuar una entrevista guardada.
+
+  Ahora: el revisor compara la spec con la entrevista antes de abrir el task. Si
+  falta o contradice algo, el redactor lo corrige; si no lo logra, nexa no publica
+  nada y te muestra las diferencias. Con --chat --continue, la entrevista se
+  retoma donde se quedó.
+
+### Arreglos
+
+- **run:** no repite un task terminado ni trabajo que ya está listo (a069e92)
+
+  Antes: correr un task con el PR ya unido programaba otra vez y abría otro PR. Si
+  solo fallaba abrir el PR, repetir el task ponía al coder a trabajar de nuevo. Y
+  si el coder tocaba la spec y se le acababa el tiempo, se gastaba otro intento.
+
+  Ahora: con el PR unido o cerrado, nexa no empieza. Si solo falla el PR, te da el
+  comando que entrega sin programar otra vez. La spec se revisa también cuando se
+  acaba el tiempo. Y al entregar dice qué no se comprobó, si actualizó un PR que
+  ya existía, si faltan capturas y qué te toca revisar.
+
 ## v0.28.0 — 2026-12-23
 
 ### Nuevo
