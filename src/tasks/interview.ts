@@ -14,12 +14,14 @@ export function terminalClosing(file: string): string {
 }
 
 // El comando que escribe la spec con la entrevista ya guardada y, si queda aprobada, abre el task.
-export function drawCommand(slug: string, idea: string): string {
-  return `nexa task new --slug ${slug} --reuse-interview ${shellQuote(idea)}`;
+// open: false conserva el --no-open con el que se pidió la guía: es otro proceso y no lo recuerda.
+export function drawCommand(slug: string, idea: string, open = true): string {
+  return `nexa task new --slug ${slug} --reuse-interview ${open ? "" : "--no-open "}${shellQuote(idea)}`;
 }
 
-export function chatClosing(file: string, slug: string, idea: string, profile: Profile = "dev"): string {
+export function chatClosing(file: string, slug: string, idea: string, profile: Profile = "dev", open = true): string {
   const product = profile === "product";
+  if (!open) return draftClosing(file, slug, idea, product);
   return [
     `Después dile a la persona que el resumen quedó en ${file} y que nexa va a escribir la spec y abrir el task. Corre, desde la carpeta del proyecto:`,
     "",
@@ -38,6 +40,25 @@ export function chatClosing(file: string, slug: string, idea: string, profile: P
       ? "Dile que quien programa lo corre con `nexa task run <número>`."
       : "Dile que el siguiente paso es `nexa task run <número>`.") +
       " Si quiere cambiar algo de lo acordado, se hace con `nexa task edit <número>`: actualiza la spec en su rama y en el issue.",
+  ].join("\n");
+}
+
+// La persona pidió solo el borrador: se escribe la spec y no se publica nada.
+function draftClosing(file: string, slug: string, idea: string, product: boolean): string {
+  return [
+    `Después dile a la persona que el resumen quedó en ${file} y que nexa va a escribir la spec, sin publicar nada. Corre, desde la carpeta del proyecto:`,
+    "",
+    `    ${drawCommand(slug, idea, false)}`,
+    "",
+    "Conserva `--no-open`: la persona pidió solo el borrador. nexa escribe la spec y la revisa, pero no crea el issue ni sube " +
+      "la rama. Tarda unos minutos: dale tiempo de sobra (en segundo plano, si puedes) y no lo cortes.",
+    "",
+    `Al terminar, cuéntale a la persona${product ? ", en palabras sencillas y sin tecnicismos," : ""} lo que nexa imprimió: el título, los criterios de ` +
+      "aceptación, las advertencias si hay, y dónde quedó la spec para que la lea. No escribas tú la spec ni la corrijas. " +
+      "Si nexa la rechazó, dale el mensaje de nexa con la solución que trae.",
+    "",
+    `No abras el task por tu cuenta. Cuando la persona lo pida, se abre con \`nexa task open ${slug}\`. Si antes quiere ` +
+      `cambiar algo, con \`nexa task edit ${slug} --no-open\`.`,
   ].join("\n");
 }
 

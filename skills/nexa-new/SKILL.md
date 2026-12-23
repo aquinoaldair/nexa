@@ -17,6 +17,7 @@ En la terminal, `nexa task new` abre una sesión aparte para la entrevista. Aqu�
    ```
    nexa task new "<idea>" --chat
    ```
+   - Si el usuario quiere solo la spec o leerla antes de publicar ("solo el borrador", "quiero revisarla antes", "no lo subas todavía"), agrega `--no-open`: nexa la escribe y no publica nada.
    - nexa prepara el borrador e imprime la guía de la entrevista: cómo entrevistar, dónde guardar el resumen y qué correr después.
    - Si nexa dice que ya existe un borrador con ese nombre, pregúntale al usuario qué prefiere, y repite el comando con su opción:
      - rehacer la spec con la entrevista guardada: `--reuse-interview`, sin `--chat`;
@@ -26,11 +27,13 @@ En la terminal, `nexa task new` abre una sesión aparte para la entrevista. Aqu�
 3. **Entrevista al usuario** siguiendo esa guía, aquí en el chat. Lo que ya se dijo en esta conversación cuenta: no lo vuelvas a preguntar, confírmalo.
 4. **Sigue la guía hasta el final:**
    - guarda el resumen donde dice;
-   - corre el comando que da: escribe la spec y, si queda aprobada, abre el task;
+   - corre el comando que da, tal cual: escribe la spec y, si queda aprobada, abre el task (con `--no-open`, solo deja el borrador);
    - cuéntale al usuario el resultado: la spec y el número del task.
 
 ## Reglas
 
 - Mientras dura la entrevista, no programes ni cambies archivos del proyecto: el único archivo que escribes es el resumen.
 - No escribas tú la spec (`spec.md`): la escribe nexa.
-- Al pedir esta skill, el usuario ya pidió el task: nexa crea el issue en cuanto la spec queda aprobada, sin preguntar. Si quiere cambiar algo después, se hace con `nexa task edit <número>`.
+- Al pedir esta skill, el usuario ya pidió el task: nexa crea el issue en cuanto la spec queda aprobada, sin preguntar. La excepción es cuando pidió solo el borrador: entonces no lo abras hasta que lo pida (`nexa task open <nombre>`). Si cambia de opinión a media entrevista, agrega `--no-open` al comando final.
+- Si nexa abrió el task pero falló el setup, el task ya existe: no repitas `task new`. Dile qué falló y que, al arreglarlo, corra `nexa task setup` dentro del worktree.
+- Si quiere cambiar algo después, se hace con `nexa task edit <número>`.

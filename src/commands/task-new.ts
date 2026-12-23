@@ -10,7 +10,7 @@
 //
 // La IA solo aparece en 2 y 3. Todo lo demás es código de nexa, siempre igual.
 
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
 import { runAgent } from "../agents/run.js";
 import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
@@ -29,6 +29,7 @@ import { runTaskOpen } from "./task-open.js";
 
 const MAX_CORRECTIONS = 2; // 1 intento + 2 correcciones = 3 en total
 const SPEC_WRITER_TIMEOUT_MS = 10 * 60 * 1000;
+const OLD_SPEC = new Date("2000-01-01T00:00:00Z"); // la fecha que marca una spec anterior a este redactor
 
 interface TaskNewOptions {
   slug?: string;
@@ -75,7 +76,7 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
 
     // --- 2a. En el chat: el agente de esa sesión hace la entrevista y corre lo que sigue ---
     if (opts.chat) {
-      printChatGuide(config, root, idea, draft);
+      printChatGuide(config, idea, draft, opts.open);
       return;
     }
 
@@ -112,13 +113,13 @@ function hasContent(file: string): boolean {
 
 // La misma guía del planner, para el agente del chat (skill /nexa-new). Con la ruta completa del
 // resumen: ese agente puede estar en cualquier carpeta del proyecto.
-function printChatGuide(config: ReturnType<typeof loadConfig>, root: string, idea: string, draft: DraftPaths) {
+function printChatGuide(config: ReturnType<typeof loadConfig>, idea: string, draft: DraftPaths, open: boolean) {
   const guide = renderPrompt("planner", {
     idea,
     archivo_entrevista: draft.interview,
     perfil: profileSection(config.profile),
     regla_navegador: plannerBrowserRule(config.commands.e2e),
-    cierre: chatClosing(draft.interview, draft.slug, idea, config.profile),
+    cierre: chatClosing(draft.interview, draft.slug, idea, config.profile, open),
   });
   console.log(`${CHAT_PREFACE}\n\n---\n\n${guide}`);
 }
@@ -154,6 +155,12 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
   let corrections = "";
   let last: CheckResult | null = null;
 
+  // Si ya había una spec (de otra entrevista, o la de antes de editar), no cuenta como la de ahora hasta
+  // que el redactor la escriba. Se marca con una fecha imposible: así se nota aunque el texto quede igual.
+  const hadSpec = existsSync(draft.spec);
+  if (hadSpec) utimesSync(draft.spec, OLD_SPEC, OLD_SPEC);
+  const isOldSpec = () => hadSpec && existsSync(draft.spec) && statSync(draft.spec).mtime.getTime() === OLD_SPEC.getTime();
+
   // Una sola foto del repo ANTES de empezar. Después de cada intento comparamos contra ella:
   // el redactor solo debería tocar su borrador (.nexa/ no aparece en git status).
   const baseline = gitChanges(root);
@@ -187,6 +194,14 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
       continue;
     }
 
+    if (isOldSpec()) {
+      corrections = correctionsBlock(draft, [
+        `${draft.rel.spec} es la spec anterior: no la escribiste tú. Escríbela completa a partir del resumen, aunque quede igual.`,
+      ]);
+      console.log(`  ✗ no escribió ${draft.rel.spec}: ahí sigue la spec anterior`);
+      continue;
+    }
+
     last = checkSpec(readFileSync(draft.spec, "utf8"), { e2e: config.commands.e2e });
     if (last.ok) return last;
 
@@ -195,6 +210,13 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
     corrections = correctionsBlock(draft, last.errors.map(describe));
   }
 
+  if (!last) {
+    throw new NexaError(
+      `${agent} no escribió la spec en ${MAX_CORRECTIONS + 1} intentos, así que no abrí ni cambié nada.\n` +
+        `  La entrevista sigue en ${draft.rel.interview}` +
+        (hadSpec ? ` y la spec anterior en ${draft.rel.spec} (no corresponde a lo que se acaba de pedir).` : "."),
+    );
+  }
   throw new NexaError(
     `La spec sigue rechazada después de ${MAX_CORRECTIONS} correcciones.\n` +
       `  Puedes arreglarlo a mano en ${draft.rel.spec} y revisarlo con: nexa check-spec ${draft.rel.spec}`,

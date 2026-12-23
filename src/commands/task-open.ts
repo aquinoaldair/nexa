@@ -21,10 +21,11 @@ import { join } from "node:path";
 import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
-import { run, tryRun } from "../exec.js";
+import { run } from "../exec.js";
 import { openCommanderTask } from "../commander/task.js";
 import { checkSpec } from "../spec/check.js";
 import { parseSpec } from "../spec/parse.js";
+import { taskBranches } from "../tasks/clean.js";
 import { nexaVersion } from "../tasks/history.js";
 import { draftPaths, NEXA_DIR, type DraftPaths } from "../tasks/drafts.js";
 import { openForge } from "../forge/index.js";
@@ -67,10 +68,18 @@ export async function runTaskOpen(slug: string): Promise<number> {
   run("git", ["fetch", "--quiet", "origin", base], { cwd: root });
   ok(`Base actualizada: origin/${base}`);
 
-  // ¿Este borrador ya se abrió antes? Buscamos cualquier rama task/<n>-<nombre> o su worktree.
-  const existing = tryRun("git", ["branch", "--all", "--list", `*task/*-${slug}`], { cwd: root });
-  if (existing) throw new NexaError(`Ya existe una rama para este task:\n  ${existing}`);
-  const tableTaken = existsSync(worksRoot(root)) && readdirSync(worksRoot(root)).some((d) => d.endsWith(`-${slug}`));
+  // ¿Ya hay un task con este nombre, aquí o en otra máquina?
+  const existing = findTaskBySlug(root, slug);
+  if (existing) {
+    throw new NexaError(
+      `Ya existe el task #${existing.number} con ese nombre (rama ${existing.branch}). El borrador sigue en ${draft.rel.dir}/.\n` +
+        `  · Si es el mismo trabajo, cámbialo con: nexa task edit ${existing.number}\n` +
+        `  · Si es otro, dale otro nombre al borrador y ábrelo:\n` +
+        `      mv ${draft.rel.dir} ${draft.rel.dir}-2 && nexa task open ${slug}-2`,
+    );
+  }
+  const tableTaken =
+    existsSync(worksRoot(root)) && readdirSync(worksRoot(root)).some((d) => d.replace(/^\d+-/, "") === slug && d !== slug);
   if (tableTaken) throw new NexaError(`Ya existe un worktree para "${slug}" en ${worksRoot(root)}`);
   ok("No hay otro task con ese nombre");
 
@@ -93,9 +102,16 @@ export async function runTaskOpen(slug: string): Promise<number> {
       : null;
 
     // ---------- E. Link a la spec en el issue ----------
+    // Si falla, el task ya está completo (issue, rama y spec): solo falta el link, no hay que deshacer nada.
     const specUrl = forge.fileUrl(repoUrl, names.branch, `${names.specsDir}/spec.md`);
-    forge.editIssue(number, { body: issueBody(specText, specUrl, commanderNote) });
-    ok("Issue actualizado con el link a la spec");
+    try {
+      forge.editIssue(number, { body: issueBody(specText, specUrl, commanderNote) });
+      ok("Issue actualizado con el link a la spec");
+    } catch (e) {
+      console.log(`  ⚠ No pude poner el link a la spec en el issue #${number}; el task quedó bien. Agrégalo a mano si lo quieres:`);
+      console.log(`    ${specUrl}${commanderNote ? `\n    ${commanderNote}` : ""}`);
+      console.log(`    ${(e as Error).message}`);
+    }
   } catch (e) {
     throw new NexaError(
       `${(e as Error).message}\n\n` +
@@ -168,6 +184,22 @@ function archiveWithoutWorktree(root: string, base: string, names: TaskNames, dr
   const sha = commitFiles(root, `origin/${base}`, files, message);
   run("git", ["push", "--quiet", "origin", `${sha}:refs/heads/${names.branch}`], { cwd: root });
   ok(`Spec archivada en ${names.specsDir}/ y subida a la rama ${names.branch}`);
+}
+
+// El task con ese nombre exacto ("ventas" no es "reporte-ventas"), en tus ramas o en las que el remoto
+// tiene AHORA: otra persona pudo subir la suya después de tu último fetch. Si el remoto no contesta,
+// lanza un error: no saber no es lo mismo que estar libre.
+export function findTaskBySlug(root: string, slug: string): { branch: string; number: number } | null {
+  const local = run("git", ["for-each-ref", "--format=%(refname:short)", "refs/heads/task/"], { cwd: root }).split("\n");
+  let remote: string[];
+  try {
+    remote = run("git", ["ls-remote", "--heads", "origin", "refs/heads/task/*"], { cwd: root })
+      .split("\n")
+      .map((l) => l.replace(/^\S+\s+refs\/heads\//, ""));
+  } catch (e) {
+    throw new NexaError(`No pude revisar en el remoto si ya hay un task con ese nombre, así que no abrí nada.\n  ${(e as Error).message}`);
+  }
+  return taskBranches([...local, ...remote]).find((t) => t.slug === slug) ?? null;
 }
 
 function listDrafts(root: string): string[] {

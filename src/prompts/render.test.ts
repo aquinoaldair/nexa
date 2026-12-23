@@ -229,6 +229,19 @@ describe("el comando que escribe la spec y abre el task, en el chat", () => {
   });
 });
 
+describe("task new --chat --no-open", () => {
+  it("la guía conserva --no-open y no habla de abrir el task", () => {
+    for (const profile of ["dev", "product"] as const) {
+      const c = chatClosing("/r/e.md", "filtro", "filtro 'por' fecha; $(x)", profile, false);
+      expect(c).toContain(`nexa task new --slug filtro --reuse-interview --no-open 'filtro '\\''por'\\'' fecha; $(x)'`);
+      expect(c).toContain("nexa task open filtro");
+      expect(c).not.toContain("nexa task run");
+      expect(c).not.toContain("abre el task:");
+    }
+    expect(chatClosing("/r/e.md", "filtro", "filtro")).not.toContain("--no-open");
+  });
+});
+
 describe("revisión manual: solo cuando el cambio toca cómo se ve algo", () => {
   it("el entrevistador, el redactor y el formato de la spec lo dicen igual, con y sin pruebas de navegador", () => {
     for (const e2e of [undefined, "npm run e2e"]) {
