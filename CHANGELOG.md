@@ -2,6 +2,46 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.28.0 — 2026-12-23
+
+### Nuevo
+
+- **entrevista:** pregunta por los casos que cambian el resultado (4aef481)
+
+  Antes: la entrevista podía cerrar sin aclarar límites, permisos o qué pasa si
+  algo falla, y el redactor tenía que suponerlo.
+
+  Ahora: pregunta por esos casos solo cuando aplican y el código no los responde.
+  Antes de cerrar resume los casos especiales y señala las decisiones que se
+  contradicen. El resumen no lleva contraseñas ni datos personales reales.
+
+### Arreglos
+
+- **run:** corre el task correcto, una vez a la vez y sin tocar tu trabajo (e248453)
+
+  Antes: si la carpeta del task 13 tenía activa la rama del 14, nexa programaba
+  el 14. Dos corridas del mismo task lanzaban dos coders en la misma carpeta. Y
+  el coder empezaba aunque hubiera archivos tuyos sin commit.
+
+  Ahora: nexa comprueba la rama antes de empezar, al terminar el coder y antes de
+  publicar. Solo hay una corrida por task. Si hay cambios sin commit que pueden
+  ser tuyos, los muestra y no empieza; los que dejó el coder en una corrida
+  cortada los retoma solo. Al cerrar la terminal, el coder también se detiene.
+
+  Los flujos de new, open y run tienen pruebas de punta a punta con el CLI real.
+
+- **new:** respeta el borrador, no reusa una spec vieja y ve los tasks de otras máquinas (6ddfdd7)
+
+  Antes: si pedías solo el borrador en el chat, nexa abría el issue de todos
+  modos. Si el redactor no escribía nada, la spec anterior pasaba por nueva. Si
+  otra persona acababa de subir un task con el mismo nombre, se abría otro. Y si
+  solo fallaba el link en el issue, nexa recomendaba borrar un task completo.
+
+  Ahora: --no-open se conserva hasta el final. La spec anterior no cuenta hasta
+  que el redactor la escriba. Los nombres se comparan con las ramas que el remoto
+  tiene en ese momento, y "ventas" ya no choca con "reporte-ventas". Si falla el
+  link, nexa avisa y el task queda abierto.
+
 ## v0.27.0 — 2026-12-22
 
 ### Nuevo
