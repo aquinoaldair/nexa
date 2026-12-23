@@ -2,6 +2,22 @@
 
 Cada versión, de la más nueva a la más vieja. Lo genera `npm run release` a partir de los commits.
 
+## v0.30.0 — 2026-12-23
+
+### Nuevo
+
+- **stats:** cómo van tus tasks en todos tus proyectos (8e6ea84)
+
+  Antes: nexa task history solo veía un repo, y solo los intentos. Una corrida que
+  no empezaba, una entrega con task submit o una spec corregida no dejaban rastro.
+  Tampoco se sabía si los PRs entregados se unieron.
+
+  Ahora: nexa stats junta los proyectos de tu máquina: corridas entregadas, tiempos,
+  qué falla, por qué no empezó una corrida, cuántas specs no decían lo acordado y
+  cuántos PRs se unieron. Los PRs se preguntan en ese momento a GitHub o GitLab;
+  el resto sale del historial local. Si el historial no se puede escribir, el task
+  sigue igual.
+
 ## v0.29.0 — 2026-12-23
 
 ### Nuevo
