@@ -4,14 +4,17 @@
 //   2. entrevista   planner, INTERACTIVO: platica contigo y escribe entrevista.md
 //   3. redactor    spec_writer, HEADLESS: lee la entrevista y escribe spec.md
 //   4. formato      check-spec; si rechaza, el redactor corrige (máx. MAX_CORRECTIONS veces)
+//      contenido    otra IA (reviewer) compara la entrevista con la spec; si falta o contradice algo, el
+//                   redactor lo corrige (máx. MAX_FIXES veces). Si no se logra, el task no se abre
 //   5. resumen
 //   6. abrirlo       corre `nexa task open` (con --no-open solo deja el borrador). No pregunta: si la
 //                    spec necesita un ajuste, se hace después con `nexa task edit <número>`
 //
-// La IA solo aparece en 2 y 3. Todo lo demás es código de nexa, siempre igual.
+// La IA solo aparece en 2, 3 y la comparación. Todo lo demás es código de nexa, siempre igual.
 
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
-import { runAgent } from "../agents/run.js";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { roleLabel, runAgent } from "../agents/run.js";
 import { loadConfig } from "../config/load.js";
 import { findRepoRoot } from "../config/paths.js";
 import { NexaError } from "../errors.js";
@@ -20,7 +23,8 @@ import { checkSpec, type CheckResult, type Finding } from "../spec/check.js";
 import { specFormatDescription } from "../spec/format.js";
 import { plannerBrowserRule, specWriterBrowserRules } from "../spec/browser.js";
 import { criteriaOverview, manualChecks, parseSpec } from "../spec/parse.js";
-import { draftPaths, ensureGitignored, slugify, type DraftPaths } from "../tasks/drafts.js";
+import { evaluateFidelity, type Fidelity } from "../review/fidelity.js";
+import { draftPaths, ensureGitignored, NEXA_DIR, slugify, type DraftPaths } from "../tasks/drafts.js";
 import { porcelainPath } from "../tasks/edit.js";
 import { gitChanges } from "../tasks/git.js";
 import { CHAT_PREFACE, chatClosing, terminalClosing } from "../tasks/interview.js";
@@ -28,6 +32,8 @@ import { profileSection, specWriterProfileRule } from "../tasks/profile.js";
 import { runTaskOpen } from "./task-open.js";
 
 const MAX_CORRECTIONS = 2; // 1 intento + 2 correcciones = 3 en total
+const MAX_FIXES = 2; // correcciones cuando la spec no dice lo que se acordó
+const COMPARE_TIMEOUT_MS = 10 * 60 * 1000;
 const SPEC_WRITER_TIMEOUT_MS = 10 * 60 * 1000;
 const OLD_SPEC = new Date("2000-01-01T00:00:00Z"); // la fecha que marca una spec anterior a este redactor
 
@@ -36,6 +42,7 @@ interface TaskNewOptions {
   reuseInterview?: boolean;
   force?: boolean;
   open: boolean; // false con --no-open: solo dejar el borrador
+  continue?: boolean; // con --chat: retomar una entrevista ya guardada
   chat?: boolean; // la entrevista la hace el agente del chat: se imprime su guía y nada más
 }
 
@@ -54,6 +61,15 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
   if (opts.chat && opts.reuseInterview) {
     throw new NexaError("--chat es para hacer la entrevista; --reuse-interview, para usar una ya hecha. Usa solo una.");
   }
+  if (opts.continue) {
+    if (opts.force || opts.reuseInterview) throw new NexaError("--continue retoma la entrevista guardada: no va con --force ni --reuse-interview.");
+    if (!hasContent(draft.interview)) {
+      throw new NexaError(`--continue: no hay una entrevista guardada en ${draft.rel.interview}. Empieza una sin esa opción.`);
+    }
+    if (!opts.chat) throw new NexaError(`En la terminal, la entrevista se retoma con: nexa task edit ${draft.slug}`);
+    printContinueGuide(config, idea, draft, opts.open);
+    return;
+  }
   if (opts.reuseInterview) {
     if (!hasContent(draft.interview)) {
       throw new NexaError(`--reuse-interview: no existe ${draft.rel.interview}. Corre "nexa task new" sin esa opción.`);
@@ -66,6 +82,9 @@ export async function runTaskNew(idea: string, opts: TaskNewOptions): Promise<vo
       if (!opts.force) {
         throw new NexaError(
           `Ya existe el borrador ${draft.rel.dir}.\n` +
+            (opts.chat
+              ? "  · Para continuar la entrevista donde se quedó: --chat --continue\n"
+              : `  · Para continuar la entrevista donde se quedó: nexa task edit ${draft.slug}\n`) +
             "  · Para volver a escribir la spec con la misma entrevista: --reuse-interview\n" +
             "  · Para empezar de cero (borra el borrador): --force",
         );
@@ -103,7 +122,7 @@ export async function finishDraft(draft: DraftPaths, result: CheckResult, open: 
   console.log("");
   const number = await runTaskOpen(draft.slug);
   if (result.warnings.length) {
-    console.log(`\n  Las advertencias de check-spec no impiden abrirlo. Para ajustar la spec: nexa task edit ${number}`);
+    console.log(`\n  Las advertencias no impiden abrirlo. Para ajustar la spec: nexa task edit ${number}`);
   }
 }
 
@@ -117,6 +136,18 @@ function printChatGuide(config: ReturnType<typeof loadConfig>, idea: string, dra
   const guide = renderPrompt("planner", {
     idea,
     archivo_entrevista: draft.interview,
+    perfil: profileSection(config.profile),
+    regla_navegador: plannerBrowserRule(config.commands.e2e),
+    cierre: chatClosing(draft.interview, draft.slug, idea, config.profile, open),
+  });
+  console.log(`${CHAT_PREFACE}\n\n---\n\n${guide}`);
+}
+
+// Retomar en el chat una entrevista guardada: la misma guía de task edit, con el cierre del chat.
+function printContinueGuide(config: ReturnType<typeof loadConfig>, idea: string, draft: DraftPaths, open: boolean) {
+  const guide = renderPrompt("planner-edit", {
+    archivo_entrevista: draft.interview,
+    archivo_spec: draft.spec,
     perfil: profileSection(config.profile),
     regla_navegador: plannerBrowserRule(config.commands.e2e),
     cierre: chatClosing(draft.interview, draft.slug, idea, config.profile, open),
@@ -166,8 +197,9 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
   const baseline = gitChanges(root);
   const warned = new Set<string>();
 
+  let fixes = 0; // correcciones de contenido; las de formato se cuentan con attempt
   for (let attempt = 1; attempt <= MAX_CORRECTIONS + 1; attempt++) {
-    const label = attempt === 1 ? "escribiendo la spec" : `corrigiendo la spec (corrección ${attempt - 1}/${MAX_CORRECTIONS})`;
+    const label = corrections ? "corrigiendo la spec" : "escribiendo la spec";
     console.log(`\n✎ ${agent} está ${label}... (trabaja solo; puede tardar unos minutos)`);
 
     const prompt = renderPrompt("spec-writer", {
@@ -203,7 +235,37 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
     }
 
     last = checkSpec(readFileSync(draft.spec, "utf8"), { e2e: config.commands.e2e });
-    if (last.ok) return last;
+    if (last.ok) {
+      const f = await compareWithInterview(config, root, draft);
+      if (!f) return last; // no se pudo comparar: ya se avisó
+      if (!f.blocking.length && !f.added.length) {
+        console.log(`  ✓ dice lo que se acordó (${f.agreements} punto${f.agreements === 1 ? "" : "s"})`);
+        return last;
+      }
+      console.log("  ✗ la spec no dice lo mismo que la entrevista:");
+      [...f.blocking, ...f.added].forEach((p) => console.log(`    - ${p}`));
+      if (fixes < MAX_FIXES) {
+        fixes++;
+        attempt = 0; // la versión corregida vuelve a tener sus intentos de formato
+        corrections = correctionsBlock(
+          draft,
+          [...f.blocking, ...f.added],
+          "Otra persona comparó tu spec con lo acordado y encontró diferencias. La entrevista manda: agrega lo que falta, corrige " +
+            "lo que contradice y quita lo que nadie acordó. Si crees que algo ya está, dilo de forma explícita en la spec.",
+        );
+        continue;
+      }
+      if (f.blocking.length) {
+        throw new NexaError(
+          `La spec no recoge todo lo acordado, y el redactor no lo resolvió en ${MAX_FIXES} correcciones. No publiqué nada:\n` +
+            f.blocking.map((p) => `    - ${p}`).join("\n") +
+            `\n  La spec está en ${draft.rel.spec} y la entrevista en ${draft.rel.interview}.\n` +
+            howToSettle(draft),
+        );
+      }
+      last.warnings.push(...f.added.map((message): Finding => ({ level: "warning", line: null, message })));
+      return last;
+    }
 
     console.log(`  ✗ check-spec lo rechazó (${last.errors.length} error${last.errors.length === 1 ? "" : "es"})`);
     last.errors.forEach((f) => console.log(`    ${describe(f)}`));
@@ -223,18 +285,72 @@ export async function drawSpec(config: ReturnType<typeof loadConfig>, root: stri
   );
 }
 
+// Qué hacer cuando la spec y la entrevista no quedan de acuerdo: depende de si el task ya está abierto.
+function howToSettle(draft: DraftPaths): string {
+  if (!draft.rel.dir.startsWith(NEXA_DIR)) {
+    return "  Corrige la spec a mano y haz commit, o descarta el cambio con git restore y repite nexa task edit.";
+  }
+  return (
+    `  · Para aclarar lo acordado: nexa task edit ${draft.slug}\n` +
+    `  · Si la spec está bien así, o después de corregirla a mano: nexa task open ${draft.slug}`
+  );
+}
+
+// Otra IA, sin haber escrito la spec, la compara con la entrevista. Si no se puede (sin cuota, formulario
+// mal llenado…) devuelve null y avisa: es una revisión extra y no debe detener el task.
+async function compareWithInterview(
+  config: ReturnType<typeof loadConfig>,
+  root: string,
+  draft: DraftPaths,
+): Promise<Extract<Fidelity, { valid: true }> | null> {
+  if (!hasContent(draft.interview)) return null;
+  console.log(`  ▶ Comparando la spec con la entrevista (${roleLabel(config, "reviewer", "headless")})...`);
+  const formRel = join(NEXA_DIR, "review", `spec-${draft.slug}.json`);
+  const form = join(root, formRel);
+  mkdirSync(join(root, NEXA_DIR, "review"), { recursive: true });
+  const originals = [draft.spec, draft.interview].map((file) => ({ file, text: readFileSync(file, "utf8") }));
+  let problems: string[] = [];
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      rmSync(form, { force: true });
+      const prompt = renderPrompt("spec-reviewer", {
+        archivo_entrevista: draft.rel.interview,
+        archivo_spec: draft.rel.spec,
+        archivo_revision: formRel,
+        correcciones: problems.length
+          ? `\n## Correcciones pendientes\n\nTu archivo anterior tenía estos problemas. Escríbelo completo otra vez:\n\n${problems.map((p) => `- ${p}`).join("\n")}\n`
+          : "",
+      });
+      const r = await runAgent(config, "reviewer", prompt, { mode: "headless", cwd: root, timeoutMs: COMPARE_TIMEOUT_MS });
+      // Solo compara: si tocó la spec o la entrevista, se dejan como estaban.
+      for (const o of originals) if (!existsSync(o.file) || readFileSync(o.file, "utf8") !== o.text) writeFileSync(o.file, o.text);
+      if (r.exitCode !== 0) {
+        problems = [`terminó con código ${r.exitCode}: ${(r.stderr || r.stdout).trim().split("\n").at(-1) ?? ""}`];
+        break;
+      }
+      const result: Fidelity = existsSync(form) ? evaluateFidelity(readFileSync(form, "utf8")) : { valid: false, problems: [`no escribiste ${formRel}`] };
+      if (result.valid) return result;
+      problems = result.problems;
+    }
+  } catch (e) {
+    problems = [(e as Error).message.split("\n")[0]!];
+  }
+  console.log(`  ⚠ No pude comparar la spec con la entrevista, así que sigo sin esa revisión: ${problems.join("; ").slice(0, 300)}`);
+  return null;
+}
+
 function describe(f: Finding): string {
   return f.line ? `línea ${f.line}: ${f.message}` : f.message;
 }
 
 // El bloque que se agrega al prompt del redactor cuando check-spec rechaza su versión.
-function correctionsBlock(draft: DraftPaths, problems: string[]): string {
+function correctionsBlock(draft: DraftPaths, problems: string[], why?: string): string {
   return [
     "",
     "## Correcciones pendientes",
     "",
-    `Un revisor automático de formato rechazó tu versión anterior de ${draft.rel.spec}. ` +
-      "Corrige exactamente estos problemas y conserva todo lo demás:",
+    (why ?? `Un revisor automático de formato rechazó tu versión anterior de ${draft.rel.spec}.`) +
+      " Corrige exactamente estos problemas y conserva todo lo demás:",
     "",
     ...problems.map((p) => `- ${p}`),
   ].join("\n");
@@ -260,7 +376,7 @@ export function printPlan(draft: DraftPaths, result: CheckResult) {
   const manual = manualChecks(parsed).length;
   if (manual) console.log(`  Revisión manual: ${manual} pendiente${manual === 1 ? "" : "s"} para ti en el PR`);
   if (result.warnings.length) {
-    console.log("  Advertencias de check-spec (no bloquean):");
+    console.log("  Advertencias (no bloquean):");
     result.warnings.forEach((f) => console.log(`    ⚠ ${describe(f)}`));
   }
 }

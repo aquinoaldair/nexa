@@ -20,14 +20,16 @@ En la terminal, `nexa task new` abre una sesión aparte para la entrevista. Aqu�
    - Si el usuario quiere solo la spec o leerla antes de publicar ("solo el borrador", "quiero revisarla antes", "no lo subas todavía"), agrega `--no-open`: nexa la escribe y no publica nada.
    - nexa prepara el borrador e imprime la guía de la entrevista: cómo entrevistar, dónde guardar el resumen y qué correr después.
    - Si nexa dice que ya existe un borrador con ese nombre, pregúntale al usuario qué prefiere, y repite el comando con su opción:
+     - continuar la entrevista donde se quedó: `--chat --continue`, con el mismo `--slug`;
      - rehacer la spec con la entrevista guardada: `--reuse-interview`, sin `--chat`;
-     - empezar de cero: `--force`;
+     - empezar de cero: `--force` (borra el borrador: dilo antes de usarlo);
      - usar otro nombre: `--slug <nombre>`.
    - nexa necesita red (GitHub o GitLab), su agente para escribir la spec y permiso para escribir fuera de esta carpeta (el worktree del task vive al lado del proyecto). Si tus comandos corren en un sandbox, corre nexa fuera, pidiendo el permiso si hace falta.
 3. **Entrevista al usuario** siguiendo esa guía, aquí en el chat. Lo que ya se dijo en esta conversación cuenta: no lo vuelvas a preguntar, confírmalo.
 4. **Sigue la guía hasta el final:**
    - guarda el resumen donde dice;
    - corre el comando que da, tal cual: escribe la spec y, si queda aprobada, abre el task (con `--no-open`, solo deja el borrador);
+   - otra IA compara la spec con la entrevista. Si nexa dice que no recoge todo lo acordado, no publicó nada: muéstrale al usuario las diferencias y las opciones que da nexa, y deja que él decida;
    - cuéntale al usuario el resultado: la spec y el número del task.
 
 ## Reglas

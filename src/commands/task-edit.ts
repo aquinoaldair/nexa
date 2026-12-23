@@ -28,6 +28,7 @@ import { issueBody } from "../tasks/names.js";
 import { commanderLine } from "../commander/task.js";
 import { mainRepoRoot } from "../tasks/project-command.js";
 import { createTaskWorktree } from "../tasks/find-worktree.js";
+import { editClosing } from "../tasks/interview.js";
 import { profileSection } from "../tasks/profile.js";
 import { drawSpec, finishDraft, printPlan } from "./task-new.js";
 
@@ -189,6 +190,7 @@ async function editInterview(config: Config, cwd: string, draft: DraftPaths): Pr
     archivo_spec: draft.rel.spec,
     perfil: profileSection(config.profile),
     regla_navegador: plannerBrowserRule(config.commands.e2e),
+    cierre: editClosing(draft.rel.interview),
   });
   await runAgent(config, "planner", prompt, { mode: "interactive", cwd });
 

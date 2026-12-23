@@ -65,6 +65,7 @@ Cada idea pasa por estos pasos:
 | Entrevista | Le cuentas tu idea a un **entrevistador** (IA), que pregunta hasta que el alcance queda claro | `nexa task new` o `/nexa-new` |
 | Spec | Un **redactor** (IA) escribe la spec, con criterios de aceptación | automático |
 | Revisión de formato | `check-spec` revisa que la spec tenga todas sus partes, con reglas fijas, sin IA | automático |
+| Revisión de contenido | El **revisor** (IA, en una sesión nueva) compara la spec con lo que acordaste en la entrevista | automático |
 | Abrir el task | Con la spec aprobada: issue en GitHub o GitLab, rama y un `git worktree` aparte | automático |
 | Implementación | El **coder** (IA) programa y hace commits en el worktree | `nexa task run` o `/nexa-run` |
 | Verificación | `task check`: worktree limpio, commits, conflictos y pruebas, sin IA | automático |
@@ -77,7 +78,9 @@ flowchart TD
     idea([💡 Tu idea]) --> plan[📐 Spec: entrevista + redactor]
     plan --> spec{check-spec}
     spec -- falta algo --> plan
-    spec -- completa --> open[🗂️ Issue, rama y worktree]
+    spec -- completa --> fiel{🔍 ¿Dice lo<br/>que acordaste?}
+    fiel -- no --> plan
+    fiel -- sí --> open[🗂️ Issue, rama y worktree]
     open --> coder[🤖 El coder programa]
     coder --> check{🧪 task check<br/>sin IA}
     check -- falla --> coder

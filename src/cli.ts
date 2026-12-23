@@ -66,6 +66,7 @@ task
   .argument("<idea>", 'lo que quieres hacer, entre comillas. Ej: "agregar el marcador"')
   .option("--slug <nombre>", "nombre del borrador (por defecto, sale de la idea)")
   .option("--reuse-interview", "reutiliza la entrevista existente y solo vuelve a escribir la spec")
+  .option("--continue", "con --chat: retoma una entrevista guardada donde se quedó (en la terminal: nexa task edit <nombre>)")
   .option("-f, --force", "borra el borrador existente y empieza de cero")
   .option("--no-open", "no abrir el task: solo dejar el borrador (después: nexa task open <nombre>)")
   .option("--chat", "la entrevista la hace el agente de tu chat: imprime su guía y no abre otra sesión (lo usa la skill /nexa-new)")

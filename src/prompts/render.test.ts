@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fillTemplate, renderPrompt } from "./render.js";
 import { coderBrowserRule, coderCapturesRule, ONLY_NEW_LOOK, plannerBrowserRule, specWriterBrowserRules } from "../spec/browser.js";
-import { chatClosing, drawCommand, terminalClosing } from "../tasks/interview.js";
+import { chatClosing, drawCommand, editClosing, terminalClosing } from "../tasks/interview.js";
 import { profileSection, specWriterProfileRule, UNCONFIRMED } from "../tasks/profile.js";
 import { specFormatDescription } from "../spec/format.js";
 import { REQUIRED_SECTIONS } from "../spec/check.js";
@@ -71,7 +71,7 @@ describe("prompts reales", () => {
     expect(product).toContain(`anótalo en "Decisiones tomadas" con la marca "${UNCONFIRMED}"`);
     expect(product.indexOf("## Con quién hablas")).toBeLessThan(product.indexOf("## Cómo entrevistar"));
     expect(product).toContain("ni se los menciones.\n\n## Cómo entrevistar");
-    const edit = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_spec: "s.md", perfil: profileSection("product"), regla_navegador: plannerBrowserRule() });
+    const edit = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_spec: "s.md", perfil: profileSection("product"), regla_navegador: plannerBrowserRule(), cierre: editClosing("e.md") });
     expect(edit.indexOf("## Con quién hablas")).toBeLessThan(edit.indexOf("## Cómo platicar"));
   });
 
@@ -188,7 +188,7 @@ describe("prompts reales", () => {
 
 describe("prompt planner-edit", () => {
   it("se rellena con la entrevista y la spec", () => {
-    const p = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_spec: "s.md", perfil: "", regla_navegador: plannerBrowserRule() });
+    const p = renderPrompt("planner-edit", { archivo_entrevista: "e.md", archivo_spec: "s.md", perfil: "", regla_navegador: plannerBrowserRule(), cierre: editClosing("e.md") });
     expect(p).toContain("`e.md`");
     expect(p).toContain("`s.md`");
     expect(p).not.toMatch(/\{\{\w+\}\}/);

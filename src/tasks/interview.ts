@@ -13,6 +13,10 @@ export function terminalClosing(file: string): string {
   return `Después dile a la persona, textualmente:\n\n"Listo, el resumen quedó en ${file}. Cierra esta sesión (por ejemplo con /exit) para que nexa continúe."`;
 }
 
+export function editClosing(file: string): string {
+  return `Después dile a la persona, textualmente:\n\n"Listo, el resumen quedó actualizado en ${file}. Cierra esta sesión (por ejemplo con /exit) para que nexa continúe."`;
+}
+
 // El comando que escribe la spec con la entrevista ya guardada y, si queda aprobada, abre el task.
 // open: false conserva el --no-open con el que se pidió la guía: es otro proceso y no lo recuerda.
 export function drawCommand(slug: string, idea: string, open = true): string {
